@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { createFrameLimiter } from "./frame-limiter.js";
 import type { PostFx } from "./postfx.js";
-import { QualityGovernor } from "./quality.js";
+import { QualityGovernor, type QualityLevel } from "./quality.js";
 
 /** Largest dt handed to a theme's update; longer gaps are clamped. */
 const MAX_DT = 0.1;
@@ -25,6 +25,10 @@ export interface RenderLoop {
   onFrame(fn: () => void): void;
   /** Register extra resize work; runs after the camera/renderer/postfx resize. */
   onResize(fn: () => void): void;
+  /** Register a callback run whenever the adaptive-quality governor changes level
+   *  (after the pixel ratio and bloom have been applied). Themes use it for
+   *  `simpleGeometry`. Not called for the initial level, which is always full. */
+  onQualityChange(fn: (level: QualityLevel) => void): void;
   /** Start the rAF loop. Call once, after the scene is built. */
   start(opts: RenderLoopStart): void;
 }
@@ -34,8 +38,9 @@ export interface RenderLoop {
  * loop on a page-visibility-aware `THREE.Timer` (so `t` doesn't jump after a
  * hidden tab), the resize handler (re-reading devicePixelRatio, e.g. after the
  * window moves to another display), a live reduced-motion flag, and an
- * adaptive-quality governor that steps the pixel ratio 1.75 → 1.25 → 1 and
- * finally drops bloom when frames run long, recovering slowly once they don't.
+ * adaptive-quality governor that steps the pixel ratio 1.75 → 1.25 → 1, then
+ * asks themes for simpler geometry (`onQualityChange`), and finally drops bloom
+ * when frames run long, recovering slowly once they don't.
  */
 export function createRenderLoop(canvas: HTMLCanvasElement): RenderLoop {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -54,6 +59,7 @@ export function createRenderLoop(canvas: HTMLCanvasElement): RenderLoop {
 
   const frameCallbacks: Array<() => void> = [];
   const resizeCallbacks: Array<() => void> = [];
+  const qualityCallbacks: Array<(level: QualityLevel) => void> = [];
   let started = false;
 
   return {
@@ -64,6 +70,7 @@ export function createRenderLoop(canvas: HTMLCanvasElement): RenderLoop {
     onReducedMotionChange: (fn) => void motionListeners.push(fn),
     onFrame: (fn) => void frameCallbacks.push(fn),
     onResize: (fn) => void resizeCallbacks.push(fn),
+    onQualityChange: (fn) => void qualityCallbacks.push(fn),
 
     start({ camera, update, postfx, scene }) {
       if (started) return;
@@ -96,6 +103,7 @@ export function createRenderLoop(canvas: HTMLCanvasElement): RenderLoop {
           if (changed) {
             postfx?.setBloomEnabled(changed.bloom);
             resize();
+            for (const fn of qualityCallbacks) fn(changed);
           }
         }
         lastFrameAt = now;

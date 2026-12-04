@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { expect, test } from "vitest";
 import type { SproutEvent } from "@grove/shared";
-import { CropSystem } from "../src/themes/farm/crops.js";
+import { CropSystem, wheatGeometries } from "../src/themes/farm/crops.js";
 import { PASS_SECONDS, Tractor } from "../src/themes/farm/tractor.js";
 
 const sprout = (kind: SproutEvent["kind"], coinId: string, height = 1): SproutEvent => ({
@@ -142,4 +142,48 @@ test("crops on older rows plant immediately", () => {
   crops.plant(sprout("nft", "00000003" + "00".repeat(28)), 4, 0);
   crops.update(0.01, 0.01, tractor);
   expect(crops.pendingCount()).toBe(0);
+});
+
+const triangles = (g: THREE.BufferGeometry) =>
+  (g.index ? g.index.count : g.getAttribute("position").count) / 3;
+
+test("the low-detail wheat is the same three shapes at a fraction of the triangles", () => {
+  const full = wheatGeometries();
+  const simple = wheatGeometries(true);
+  expect(simple.length).toBe(full.length);
+  for (let i = 0; i < full.length; i++) {
+    expect(triangles(simple[i])).toBeLessThan(triangles(full[i]) / 3);
+    // same stems and leans: the bounding boxes match closely, so a swap moves nothing
+    full[i].computeBoundingBox();
+    simple[i].computeBoundingBox();
+    const a = full[i].boundingBox!;
+    const b = simple[i].boundingBox!;
+    expect(b.min.y).toBeCloseTo(a.min.y, 1);
+    expect(b.max.y).toBeCloseTo(a.max.y, 0);
+  }
+});
+
+test("swapping wheat detail keeps every planted crop in place", () => {
+  const scene = new THREE.Scene();
+  const tractor = new Tractor(scene);
+  const crops = new CropSystem(scene, new THREE.Texture());
+  tractor.startRow(3, 0);
+  for (let i = 0; i < 6; i++) {
+    crops.plant(sprout("xch", `0000000${i}` + "00".repeat(28)), 0, i);
+  }
+  crops.update(1, 1, tractor);
+  const before = activeHeights(crops);
+  expect(before.length).toBe(6);
+  const meshes = crops.pickables() as THREE.InstancedMesh[];
+  const matrices = meshes.map((m) => Array.from(m.instanceMatrix.array));
+  const geometries = meshes.map((m) => m.geometry);
+
+  crops.setSimpleGeometry(true);
+  expect(crops.simpleGeometry).toBe(true);
+  expect(activeHeights(crops)).toEqual(before);
+  meshes.forEach((m, i) => expect(Array.from(m.instanceMatrix.array)).toEqual(matrices[i]));
+
+  crops.setSimpleGeometry(false);
+  expect(crops.simpleGeometry).toBe(false);
+  meshes.forEach((m, i) => expect(m.geometry).toBe(geometries[i]));
 });

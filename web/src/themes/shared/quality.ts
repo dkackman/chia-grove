@@ -10,13 +10,21 @@ export interface QualityLevel {
   maxPixelRatio: number;
   /** Whether the post-processing bloom pass runs. */
   bloom: boolean;
+  /**
+   * Whether themes should swap their densest instanced geometry for a simpler
+   * stand-in (farm: the wheat). Comes before dropping bloom: a few hundred
+   * fewer triangles per crop is hard to see from the camera, losing the glow
+   * is not.
+   */
+  simpleGeometry: boolean;
 }
 
 export const QUALITY_LEVELS: readonly QualityLevel[] = [
-  { maxPixelRatio: 1.75, bloom: true },
-  { maxPixelRatio: 1.25, bloom: true },
-  { maxPixelRatio: 1, bloom: true },
-  { maxPixelRatio: 1, bloom: false },
+  { maxPixelRatio: 1.75, bloom: true, simpleGeometry: false },
+  { maxPixelRatio: 1.25, bloom: true, simpleGeometry: false },
+  { maxPixelRatio: 1, bloom: true, simpleGeometry: false },
+  { maxPixelRatio: 1, bloom: true, simpleGeometry: true },
+  { maxPixelRatio: 1, bloom: false, simpleGeometry: true },
 ];
 
 export interface GovernorOptions {

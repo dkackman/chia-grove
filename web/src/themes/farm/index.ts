@@ -71,6 +71,9 @@ export const farm: Visualization = {
     createMarketSign(scene);
     const glow = glowTexture();
     const crops = new CropSystem(scene, glow);
+    // a slow device past the last pixel-ratio step trades the wheat's kernels
+    // and awns for a simpler ear before it loses bloom (see quality.ts)
+    loop.onQualityChange((level) => crops.setSimpleGeometry(level.simpleGeometry));
     const tractor = new Tractor(scene, reducedMotion, glow);
     loop.onReducedMotionChange((reduced) => {
       reducedMotion = reduced;
