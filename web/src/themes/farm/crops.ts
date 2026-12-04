@@ -9,26 +9,130 @@ import { plantPosition } from "./layout.js";
 import { FARM } from "./palette.js";
 import type { Tractor } from "./tractor.js";
 
-function wheatBlade(height: number): THREE.BufferGeometry {
-  const stalk = new THREE.CylinderGeometry(0.024, 0.036, height, 4);
-  stalk.translate(0, height / 2, 0);
-  // a plump ear, so a row reads as a band of grain rather than bare stalks
-  const head = new THREE.ConeGeometry(0.085, 0.36, 5);
-  head.translate(0, height + 0.13, 0);
-  return mergeGeometries([stalk, head]);
+/** Every wheat part goes through here: mergeGeometries needs all inputs
+ * non-indexed (or all indexed), and the polyhedron kernels are non-indexed. */
+function flat(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  return geometry.index ? geometry.toNonIndexed() : geometry;
 }
 
-export function wheatGeometries(): THREE.BufferGeometry[] {
-  const single = wheatBlade(1);
+/**
+ * A flat sliver standing up +y from the origin: one triangle, `width` across
+ * its base, tapering to a point. Used for the awns and the leaf, which are
+ * a pixel or two wide at the camera's distance — a tube there costs six
+ * triangles for nothing. Drawn by the double-sided wheat material, so it
+ * shows from behind too. Carries normal and uv so it merges with the rest.
+ */
+function sliver(length: number, width: number): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([-width / 2, 0, 0, width / 2, 0, 0, 0, length, 0], 3)
+  );
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2));
+  geo.computeVertexNormals();
+  return geo;
+}
 
-  const left = wheatBlade(0.8);
-  left.rotateZ(0.3);
-  const right = wheatBlade(0.9);
-  right.rotateZ(-0.26);
-  const cluster = mergeGeometries([wheatBlade(1), left, right]);
+/**
+ * A wheat ear built at the origin, growing up +y: two opposite rows of plump
+ * kernels (spikelets) alternating up a short rachis, each tipped with a long
+ * thin awn — the bearded look that reads as wheat rather than a cone.
+ */
+function wheatEar(length: number): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = [];
+  const tiers = 7;
+  const step = length / tiers;
+  for (let i = 0; i < tiers; i++) {
+    const t = i / (tiers - 1);
+    // fullest just below the middle, tapering to a point at the tip
+    const size = 0.75 + 0.35 * Math.sin(Math.PI * (0.15 + t * 0.7)) - t * 0.2;
+    const y = i * step;
+    const facing = (i % 2) * (Math.PI / 2); // each tier turns a quarter, like a real spike
+    for (const side of [-1, 1]) {
+      const kernel = new THREE.OctahedronGeometry(1, 0);
+      kernel.scale(0.032 * size, 0.06 * size, 0.026 * size);
+      kernel.rotateZ(-side * 0.38); // kernels lean outward and up
+      kernel.translate(side * 0.03 * size, y + 0.03, 0);
+      kernel.rotateY(facing);
+      parts.push(flat(kernel));
 
-  const bent = wheatBlade(0.95);
-  bent.rotateZ(0.14);
+      const awnLength = 0.16 + t * 0.06;
+      const awn = sliver(awnLength, 0.012);
+      awn.rotateZ(-side * (0.22 - t * 0.12)); // the beard fans out, tighter near the tip
+      awn.translate(side * 0.05 * size, y + 0.07, 0);
+      awn.rotateY(facing);
+      parts.push(flat(awn));
+    }
+  }
+  // a single terminal kernel and awn closing the ear
+  const tip = new THREE.OctahedronGeometry(1, 0);
+  tip.scale(0.022, 0.05, 0.02);
+  tip.translate(0, length + 0.03, 0);
+  parts.push(flat(tip));
+  const tipAwn = sliver(0.2, 0.01);
+  tipAwn.translate(0, length + 0.07, 0);
+  parts.push(flat(tipAwn));
+  return parts;
+}
+
+/**
+ * The low-detail ear the quality governor falls back to (`simpleGeometry`): one
+ * stretched octahedron for the grain and two slivers for the beard — 10
+ * triangles instead of ~120, the same silhouette from across the field.
+ */
+function simpleEar(length: number): THREE.BufferGeometry[] {
+  const grain = new THREE.OctahedronGeometry(1, 0);
+  grain.scale(0.08, length * 0.55, 0.065);
+  grain.translate(0, length * 0.5, 0);
+  const beard = [-1, 1].map((side) => {
+    const awn = sliver(length * 0.85, 0.08);
+    awn.rotateZ(-side * 0.18);
+    awn.translate(side * 0.03, length * 0.5, 0);
+    return awn;
+  });
+  return [grain, ...beard];
+}
+
+/** One wheat stem: slender culm, a single leaf blade, and a bearded ear nodding by `droop`.
+ *  `simple` swaps the ear for `simpleEar`, leaving the stem and leaf as they are. */
+function wheatStem(
+  height: number,
+  droop: number,
+  leafSide: number,
+  simple = false
+): THREE.BufferGeometry {
+  // open-ended: the bottom cap is in the soil and the top one inside the ear
+  const stalk = new THREE.CylinderGeometry(0.014, 0.024, height, 4, 1, true);
+  stalk.translate(0, height / 2, 0);
+
+  // a narrow leaf peeling off the stalk a third of the way up
+  const leaf = sliver(0.42, 0.07);
+  leaf.rotateZ(leafSide * 0.75);
+  leaf.translate(0, height * 0.35, 0);
+
+  const ear = (simple ? simpleEar(0.34) : wheatEar(0.34)).map((part) => {
+    part.rotateZ(droop);
+    part.translate(0, height, 0);
+    return part;
+  });
+  return mergeGeometries([flat(stalk), flat(leaf), ...ear]);
+}
+
+/** The three wheat variants. `simple` builds the same three shapes — same
+ *  stems, leans and droop, so a swap moves nothing — with the low-detail ear. */
+export function wheatGeometries(simple = false): THREE.BufferGeometry[] {
+  const single = wheatStem(1, 0.12, 1, simple);
+
+  const left = wheatStem(0.8, 0.22, -1, simple);
+  left.rotateY(0.9);
+  left.rotateZ(0.26);
+  const right = wheatStem(0.9, -0.18, 1, simple);
+  right.rotateY(-0.7);
+  right.rotateZ(-0.22);
+  const cluster = mergeGeometries([wheatStem(1, 0.08, -1, simple), left, right]);
+
+  const bent = wheatStem(0.95, 0.4, -1, simple);
+  bent.rotateZ(0.1);
 
   return [single, cluster, bent];
 }
@@ -111,6 +215,10 @@ interface PendingCrop {
 
 export class CropSystem {
   private readonly wheat: InstancedKind[];
+  /** The full-detail wheat geometries, kept so a quality recovery can swap back. */
+  private readonly wheatDetailed: THREE.BufferGeometry[];
+  /** The low-detail stand-ins, built the first time the governor asks for them. */
+  private wheatSimple: THREE.BufferGeometry[] | null = null;
   private readonly gourd: InstancedKind[];
   private readonly sunflower: InstancedKind[];
   private readonly scarecrow: InstancedKind[];
@@ -129,8 +237,11 @@ export class CropSystem {
       color: 0xffffff, // tinted per instance (golden shade variation)
       emissive: FARM.wheatEmissive,
       roughness: 0.8,
+      // the awns and leaf are single-triangle slivers (see `sliver`)
+      side: THREE.DoubleSide,
     });
-    this.wheat = wheatGeometries().map(
+    this.wheatDetailed = wheatGeometries();
+    this.wheat = this.wheatDetailed.map(
       (geometry) => new InstancedKind(scene, geometry, wheatMaterial, CAPS.wheat, 0.07)
     );
 
@@ -234,6 +345,25 @@ export class CropSystem {
         break;
     }
     this.pending.push({ kinds, variant, event, x, z, row, pose, glowOpacity });
+  }
+
+  /**
+   * Swap every wheat variant between full detail and the low-detail stand-in,
+   * in place: the instanced meshes keep their matrices, colours and slots, so
+   * nothing planted moves or flickers. Driven by the render loop's quality
+   * governor (`simpleGeometry`). Both sets stay alive for swapping back.
+   */
+  setSimpleGeometry(simple: boolean): void {
+    if (simple) this.wheatSimple ??= wheatGeometries(true);
+    const geometries = simple ? this.wheatSimple! : this.wheatDetailed;
+    this.wheat.forEach((kind, i) => {
+      kind.mesh.geometry = geometries[i];
+    });
+  }
+
+  /** Whether the wheat is currently drawn with the low-detail stand-in. */
+  get simpleGeometry(): boolean {
+    return this.wheatSimple !== null && this.wheat[0].mesh.geometry === this.wheatSimple[0];
   }
 
   pendingCount(): number {

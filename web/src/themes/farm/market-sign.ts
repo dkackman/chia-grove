@@ -86,6 +86,32 @@ export function createMarketSign(scene: THREE.Scene): void {
   frame.position.set(0, BOARD_BOTTOM + BOARD_H / 2, 0);
   group.add(frame);
 
+  // the back, seen when the camera orbits round behind the barn: plank seams
+  // across the backing, and two rails bolted across the posts with a diagonal
+  // brace between them — otherwise it is one flat brown slab
+  const dark = new THREE.MeshStandardMaterial({ color: FARM.woodDark, roughness: 0.95 });
+  const PLANKS = 6;
+  const seamGeo = new THREE.BoxGeometry(BOARD_W + 0.3, 0.035, 0.012);
+  for (let i = 1; i < PLANKS; i++) {
+    const seam = new THREE.Mesh(seamGeo, dark);
+    seam.position.set(0, BOARD_BOTTOM - 0.15 + ((BOARD_H + 0.3) * i) / PLANKS, -0.062);
+    group.add(seam);
+  }
+  const railW = BOARD_W - 0.3;
+  const railGeo = new THREE.BoxGeometry(railW, 0.16, 0.07);
+  const railYs = [BOARD_BOTTOM + 0.45, BOARD_BOTTOM + BOARD_H - 0.45];
+  for (const y of railYs) {
+    const rail = new THREE.Mesh(railGeo, wood);
+    rail.position.set(0, y, -0.285);
+    group.add(rail);
+  }
+  const rise = railYs[1] - railYs[0];
+  const run = railW - 0.9;
+  const brace = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(run, rise), 0.13, 0.06), wood);
+  brace.rotation.z = Math.atan2(rise, run);
+  brace.position.set(0, (railYs[0] + railYs[1]) / 2, -0.285);
+  group.add(brace);
+
   // the face is unlit: the low sun sits almost directly behind it, so a lit
   // material would read as a murky backlit slab. Tinted just under white so
   // the chalk stays below the bloom threshold.

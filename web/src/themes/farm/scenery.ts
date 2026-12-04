@@ -21,6 +21,15 @@ const TREES: ReadonlyArray<readonly [number, number, number]> = [
   [-34, 26, 0.85],
   [40, 22, 1.2],
   [34, -22, 1.0],
+  // the near side, across the field from the barn: one pair keeping the pond
+  // company, then a few loners out in the parcels, thinning with distance
+  [23, 51, 1.25],
+  [-2, 52, 0.9],
+  [-36, 48, 1.1],
+  [42, 50, 0.95],
+  [-22, 70, 1.3],
+  [30, 68, 1.15],
+  [-4, 78, 1.0],
 ];
 
 const canopyBase = new THREE.Color(FARM.treeCanopy);
@@ -242,8 +251,8 @@ export function hedgeGeometry(): THREE.BufferGeometry {
  * quilt gets a silhouette to go with its tone. Polylines of [x, z] in world space.
  *
  * Two things constrain these lines and neither is obvious from looking at them:
- * every one clears the hand-placed TREES (which occupy x ∈ [−42, −21] and
- * [21, 40]), and the two on the east side are split into segments with a gap
+ * every one clears the hand-placed TREES (which, on the barn's side, occupy
+ * x ∈ [−42, −21] and [21, 40]), and the two on the east side are split into segments with a gap
  * where the lane crosses — a hedge painted over the lane would be a hedge growing
  * through a road.
  */
@@ -298,6 +307,25 @@ const HEDGEROWS: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
   [
     [-30, -34],
     [30, -34],
+  ],
+  // the near side: the field boundaries run on out past the pond, and a
+  // cross-hedge (with a gap for a gate) closes off the pond's meadow from the
+  // parcels beyond it
+  [
+    [-50, 44],
+    [-49, 62],
+  ],
+  [
+    [50, 40],
+    [51, 62],
+  ],
+  [
+    [-46, 60],
+    [-8, 61],
+  ],
+  [
+    [-2, 61],
+    [46, 59],
   ],
 ];
 
@@ -397,6 +425,9 @@ export function farTreeLineGeometry(): THREE.BufferGeometry {
     [-118, -70, -37],
     [-40, 42, -37],
     [80, 122, -37],
+    // the near side's horizon, in front of its own rank of far hills
+    // (FAR_HILLS' last three), whose footprints begin at z ≈ 70
+    [-112, 112, 64],
   ] as ReadonlyArray<readonly [number, number, number]>) {
     // At z = -37 (moved up from the old -56/-66/-52) the crowns read nearly
     // twice as large on screen for the same world size, so both the radius

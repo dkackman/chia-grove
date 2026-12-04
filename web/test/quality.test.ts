@@ -19,14 +19,22 @@ test("a device holding 60 fps stays at full quality", () => {
   expect(g.level).toEqual(QUALITY_LEVELS[0]);
 });
 
-test("sustained slow frames step down one level at a time, ending with bloom off", () => {
+test("sustained slow frames step down one level at a time, simplifying geometry before dropping bloom, ending with bloom off", () => {
   const g = new QualityGovernor();
   const { now, changes } = run(g, 33, 2_500);
   expect(changes).toEqual([1]); // one step after ~2s, not all at once
   expect(g.level.maxPixelRatio).toBe(1.25);
-  run(g, 33, 20_000, now);
+  const seen: Array<{ bloom: boolean; simpleGeometry: boolean }> = [];
+  let t = now;
+  while (g.index < QUALITY_LEVELS.length - 1 && t < now + 30_000) {
+    t = run(g, 33, 100, t).now;
+    const { bloom, simpleGeometry } = g.level;
+    seen.push({ bloom, simpleGeometry });
+  }
   expect(g.index).toBe(QUALITY_LEVELS.length - 1);
-  expect(g.level).toEqual({ maxPixelRatio: 1, bloom: false });
+  expect(g.level).toEqual({ maxPixelRatio: 1, bloom: false, simpleGeometry: true });
+  // geometry went simple while bloom was still on
+  expect(seen.some((l) => l.bloom && l.simpleGeometry)).toBe(true);
 });
 
 test("a brief hitch does not degrade", () => {

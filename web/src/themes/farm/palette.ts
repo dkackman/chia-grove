@@ -45,4 +45,11 @@ export const FARM = {
   scrub: 0x5c7f46,
   hay: 0xd6c07c,
   wood: 0x8a6a45,
+  woodDark: 0x6b5236,
+  waterDeep: 0x3d6f8f,
+  waterShallow: 0x8fb8b8,
+  waterGlow: 0x1c3646,
+  reed: 0x6f8f45,
+  cattail: 0x5a3a22,
+  lilyPad: 0x4f8a3c,
 } as const;

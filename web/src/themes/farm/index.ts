@@ -13,6 +13,7 @@ import { createField } from "./field.js";
 import { createMarketSign } from "./market-sign.js";
 import { createScenery } from "./scenery.js";
 import { createProps } from "./props.js";
+import { createPond } from "./pond.js";
 import { createFarmSky } from "./sky.js";
 import { createTerrain } from "./terrain.js";
 import { chaseCount, Chickens } from "./chickens.js";
@@ -66,9 +67,13 @@ export const farm: Visualization = {
     const field = createField(scene, reducedMotion, anisotropy);
     createScenery(scene);
     createProps(scene);
+    createPond(scene);
     createMarketSign(scene);
     const glow = glowTexture();
     const crops = new CropSystem(scene, glow);
+    // a slow device past the last pixel-ratio step trades the wheat's kernels
+    // and awns for a simpler ear before it loses bloom (see quality.ts)
+    loop.onQualityChange((level) => crops.setSimpleGeometry(level.simpleGeometry));
     const tractor = new Tractor(scene, reducedMotion, glow);
     loop.onReducedMotionChange((reduced) => {
       reducedMotion = reduced;
