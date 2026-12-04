@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { TURF_RADIUS } from "./layout.js";
+import { pondDistance, TURF_RADIUS } from "./layout.js";
 import { FARM } from "./palette.js";
 import { landscapeTexture } from "./landscape.js";
 import { mottledTexture } from "../shared/textures.js";
@@ -37,6 +37,11 @@ export const FAR_HILLS: ReadonlyArray<readonly [number, number, number]> = [
   [-105, -108, 55],
   [-15, -138, 72],
   [88, -118, 50],
+  // the near side's horizon, behind the camera's drift path: without these the
+  // view back across the field from the barn ran out to a bare, flat disc rim
+  [-82, 124, 50],
+  [12, 136, 62],
+  [92, 112, 40],
 ];
 
 /** y-scale of the near hill rank's squashed spheres. Shared by `addHills` (which
@@ -86,11 +91,15 @@ function damp(x: number, z: number): number {
     hillMask = Math.min(hillMask, smoothstep(1.05, 1.2, e));
   }
 
+  // The pond lies at a fixed height, so its basin and shore must be dead flat;
+  // the ground rolls back in well clear of the reeds.
+  const pondMask = smoothstep(1.5, 2.6, pondDistance(x, z));
+
   // The disc's rim is the horizon silhouette against the sky; a wavy rim reads
   // as a torn edge.
   const rimFade = 1 - smoothstep(TURF_RADIUS - 45, TURF_RADIUS - 20, Math.hypot(x, z));
 
-  return inner * hillMask * rimFade;
+  return inner * hillMask * pondMask * rimFade;
 }
 
 /**

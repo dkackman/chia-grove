@@ -9,26 +9,88 @@ import { plantPosition } from "./layout.js";
 import { FARM } from "./palette.js";
 import type { Tractor } from "./tractor.js";
 
-function wheatBlade(height: number): THREE.BufferGeometry {
-  const stalk = new THREE.CylinderGeometry(0.024, 0.036, height, 4);
+/** Every wheat part goes through here: mergeGeometries needs all inputs
+ * non-indexed (or all indexed), and the polyhedron kernels are non-indexed. */
+function flat(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  return geometry.index ? geometry.toNonIndexed() : geometry;
+}
+
+/**
+ * A wheat ear built at the origin, growing up +y: two opposite rows of plump
+ * kernels (spikelets) alternating up a short rachis, each tipped with a long
+ * thin awn — the bearded look that reads as wheat rather than a cone.
+ */
+function wheatEar(length: number): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = [];
+  const tiers = 9;
+  const step = length / tiers;
+  for (let i = 0; i < tiers; i++) {
+    const t = i / (tiers - 1);
+    // fullest just below the middle, tapering to a point at the tip
+    const size = 0.75 + 0.35 * Math.sin(Math.PI * (0.15 + t * 0.7)) - t * 0.2;
+    const y = i * step;
+    const facing = (i % 2) * (Math.PI / 2); // each tier turns a quarter, like a real spike
+    for (const side of [-1, 1]) {
+      const kernel = new THREE.OctahedronGeometry(1, 0);
+      kernel.scale(0.032 * size, 0.06 * size, 0.026 * size);
+      kernel.rotateZ(-side * 0.38); // kernels lean outward and up
+      kernel.translate(side * 0.03 * size, y + 0.03, 0);
+      kernel.rotateY(facing);
+      parts.push(flat(kernel));
+
+      const awnLength = 0.16 + t * 0.06;
+      const awn = new THREE.CylinderGeometry(0.0035, 0.006, awnLength, 3, 1, true);
+      awn.translate(0, awnLength / 2, 0);
+      awn.rotateZ(-side * (0.22 - t * 0.12)); // the beard fans out, tighter near the tip
+      awn.translate(side * 0.05 * size, y + 0.07, 0);
+      awn.rotateY(facing);
+      parts.push(flat(awn));
+    }
+  }
+  // a single terminal kernel and awn closing the ear
+  const tip = new THREE.OctahedronGeometry(1, 0);
+  tip.scale(0.022, 0.05, 0.02);
+  tip.translate(0, length + 0.03, 0);
+  parts.push(flat(tip));
+  const tipAwn = new THREE.CylinderGeometry(0.003, 0.005, 0.2, 3, 1, true);
+  tipAwn.translate(0, length + 0.17, 0);
+  parts.push(flat(tipAwn));
+  return parts;
+}
+
+/** One wheat stem: slender culm, a single leaf blade, and a bearded ear nodding by `droop`. */
+function wheatStem(height: number, droop: number, leafSide: number): THREE.BufferGeometry {
+  const stalk = new THREE.CylinderGeometry(0.014, 0.024, height, 4);
   stalk.translate(0, height / 2, 0);
-  // a plump ear, so a row reads as a band of grain rather than bare stalks
-  const head = new THREE.ConeGeometry(0.085, 0.36, 5);
-  head.translate(0, height + 0.13, 0);
-  return mergeGeometries([stalk, head]);
+
+  // a narrow leaf peeling off the stalk a third of the way up
+  const leaf = new THREE.ConeGeometry(0.035, 0.42, 3);
+  leaf.scale(1, 1, 0.18);
+  leaf.translate(0, 0.21, 0);
+  leaf.rotateZ(leafSide * 0.75);
+  leaf.translate(0, height * 0.35, 0);
+
+  const ear = wheatEar(0.34).map((part) => {
+    part.rotateZ(droop);
+    part.translate(0, height, 0);
+    return part;
+  });
+  return mergeGeometries([flat(stalk), flat(leaf), ...ear]);
 }
 
 export function wheatGeometries(): THREE.BufferGeometry[] {
-  const single = wheatBlade(1);
+  const single = wheatStem(1, 0.12, 1);
 
-  const left = wheatBlade(0.8);
-  left.rotateZ(0.3);
-  const right = wheatBlade(0.9);
-  right.rotateZ(-0.26);
-  const cluster = mergeGeometries([wheatBlade(1), left, right]);
+  const left = wheatStem(0.8, 0.22, -1);
+  left.rotateY(0.9);
+  left.rotateZ(0.26);
+  const right = wheatStem(0.9, -0.18, 1);
+  right.rotateY(-0.7);
+  right.rotateZ(-0.22);
+  const cluster = mergeGeometries([wheatStem(1, 0.08, -1), left, right]);
 
-  const bent = wheatBlade(0.95);
-  bent.rotateZ(0.14);
+  const bent = wheatStem(0.95, 0.4, -1);
+  bent.rotateZ(0.1);
 
   return [single, cluster, bent];
 }

@@ -56,3 +56,15 @@ export function plantPosition(row: number, indexInRow: number, coinIdHex: string
  *  rather than in terrain.ts so that terrain.ts and landscape.ts — which both need
  *  it — do not have to import each other. */
 export const TURF_RADIUS = 140;
+
+/**
+ * The pond out past the field's near fence: an ellipse [x, z, rx, rz]. The
+ * ground is flattened to exactly zero under it and around its shore (see
+ * `damp`), so the water can lie at a fixed height like everything on the farm.
+ */
+export const POND = { x: 9, z: 47, rx: 9, rz: 5.4 } as const;
+
+/** Elliptical distance from the pond's centre: 1 on its nominal shoreline. */
+export function pondDistance(x: number, z: number): number {
+  return Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz);
+}

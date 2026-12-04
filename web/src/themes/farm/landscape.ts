@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { TURF_RADIUS } from "./layout.js";
+import { POND, TURF_RADIUS } from "./layout.js";
 import { mulberry32 } from "../shared/util.js";
 
 /** Fixed seed — the countryside must be identical on every reload and replay. */
@@ -81,6 +81,13 @@ const PARCELS: ReadonlyArray<readonly [number, number, number, number]> = [
   [0, -54, 54, 26],
   [-30, 52, 40, 26],
   [34, 54, 38, 24],
+  // the near side, past the pond: a wider, quieter patchwork receding to the
+  // tree line, so the view back across the field is worked country, not lawn
+  [-4, 70, 58, 18],
+  [-74, 70, 40, 28],
+  [74, 74, 42, 26],
+  [-40, 90, 36, 22],
+  [36, 94, 40, 20],
 ];
 
 /**
@@ -228,6 +235,26 @@ export function landscapeTexture(): THREE.CanvasTexture {
     ctx.save();
     ctx.translate(toPx(x), toPx(z));
     ctx.scale(scalePx(rx), scalePx(rz));
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.filter = "none";
+
+  // the pond's surroundings: a ring of lusher, darker grass fed by the water,
+  // then a band of bare wet mud right at the shore, which the water mesh
+  // (pond.ts) covers all but the outer edge of. Painted bigger than the water's
+  // wobbly shoreline (which wanders ±12%) so no turf shows through at a lobe.
+  ctx.filter = "blur(14px)";
+  for (const [scale, fill] of [
+    [1.9, "rgba(60,104,48,0.28)"],
+    [1.22, "rgba(110,90,58,0.7)"],
+  ] as const) {
+    ctx.save();
+    ctx.translate(toPx(POND.x), toPx(POND.z));
+    ctx.scale(scalePx(POND.rx * scale), scalePx(POND.rz * scale));
+    ctx.fillStyle = fill;
     ctx.beginPath();
     ctx.arc(0, 0, 1, 0, Math.PI * 2);
     ctx.fill();

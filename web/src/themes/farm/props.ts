@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { FIELD, rowZ, TURF_RADIUS } from "./layout.js";
+import { FIELD, pondDistance, rowZ, TURF_RADIUS } from "./layout.js";
 import { FARM } from "./palette.js";
 import { groundHeight, hillHeight } from "./terrain.js";
 import { blobShadow } from "./scenery.js";
@@ -67,6 +67,8 @@ export function propPlacements(): Placement[] {
       // inside the dirt lane's dust band — a boulder in the road undoes the
       // gate gaps the hedgerows leave for it
       if (nearLane(x, z, 1.6)) continue;
+      // in the pond or its reed bed (pond.ts places reeds out to ~1.25×)
+      if (pondDistance(x, z) < 1.45) continue;
       if (Math.hypot(x, z) > TURF_RADIUS - 12) continue;
       out.push({ kind, x, z, s: sMin + rand() * (sMax - sMin), yaw: rand() * Math.PI * 2 });
       placed++;
@@ -133,11 +135,50 @@ export function scrubGeometry(): THREE.BufferGeometry {
   return mergeGeometries(blobs);
 }
 
-/** A round bale, lying on its side with its axis along x. */
+/**
+ * A round bale, lying on its side with its axis along x: a lathed profile with
+ * rounded shoulders (a plain cylinder's sharp rims read as a tin can), and
+ * vertex colours that ring each end face light/dark so the roll shows. Carries
+ * a `color` attribute; its material must set `vertexColors`.
+ */
 export function baleGeometry(): THREE.BufferGeometry {
-  const bale = new THREE.CylinderGeometry(0.62, 0.62, 1.25, 12);
+  const R = 0.62;
+  const H = 0.625;
+  // [radius, height, shade] from the centre of one end, round the shoulder, to
+  // the centre of the other. The end-face rings alternate shade — the wrap.
+  const half: ReadonlyArray<readonly [number, number, number]> = [
+    [0, -H, 0.78],
+    [0.12, -H, 0.9],
+    [0.22, -H, 0.76],
+    [0.32, -H + 0.005, 0.92],
+    [0.42, -H + 0.01, 0.78],
+    [0.5, -H + 0.02, 0.94],
+    [0.57, -H + 0.05, 0.98],
+    [0.61, -H + 0.11, 1],
+    [R, -H + 0.2, 1],
+  ];
+  const profile = [...half, ...half.map(([r, y, c]) => [r, -y, c] as const).reverse()];
+  const SEGMENTS = 14;
+  const bale = new THREE.LatheGeometry(
+    profile.map(([r, y]) => new THREE.Vector2(r, y)),
+    SEGMENTS
+  );
+  // LatheGeometry lays its vertices out segment-major: (SEGMENTS + 1) copies of
+  // the profile, in profile order
+  const hay = new THREE.Color(FARM.hay);
+  const colors = new Float32Array(bale.getAttribute("position").count * 3);
+  for (let seg = 0; seg <= SEGMENTS; seg++) {
+    profile.forEach(([, , shade], j) => {
+      // the curved face (profile points 8 and 9) gets faint alternating bands
+      // round its circumference; even/odd so the seam (segments 0 and 14) matches
+      const stripe = (j === 8 || j === 9) && seg % 2 === 0 ? 0.93 : 1;
+      const c = hay.clone().multiplyScalar(shade * stripe);
+      colors.set([c.r, c.g, c.b], (seg * profile.length + j) * 3);
+    });
+  }
+  bale.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   bale.rotateZ(Math.PI / 2);
-  bale.translate(0, 0.62, 0);
+  bale.translate(0, R, 0);
   return bale;
 }
 
@@ -242,7 +283,13 @@ export function createProps(scene: THREE.Scene): void {
   addKind(scene, placements, "rock", rockGeometry(), stone(FARM.rock));
   addKind(scene, placements, "tuft", tuftGeometry(), stone(FARM.tuft));
   addKind(scene, placements, "scrub", scrubGeometry(), stone(FARM.scrub));
-  addKind(scene, placements, "bale", baleGeometry(), stone(FARM.hay));
+  addKind(
+    scene,
+    placements,
+    "bale",
+    baleGeometry(),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+  );
   scene.add(new THREE.Mesh(clutterGeometry(), stone(FARM.wood)));
 
   // only the props big enough to want one: a bale floating a hair off the turf is
