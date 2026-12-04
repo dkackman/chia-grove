@@ -6,13 +6,13 @@ import { CatBlocks } from "./cats.js";
 import { Villagers, Paintings } from "./structures.js";
 import { Vfx } from "./vfx.js";
 import { PriceNametag } from "./nametag.js";
-import { MAX_BLOCK_SLOTS, spiralRadius } from "./layout.js";
+import { SpecialSeats, SEAT_HEIGHT, torchRadius } from "./layout.js";
 
 export const mine: Visualization = {
   id: "mine",
   label: "mineworld",
   legend: [
-    ["sw-land", "land — XCH spend (the island)"],
+    ["sw-land", "land — a block raises bare dirt; each XCH spend greens a tile"],
     ["sw-block", "block — CAT (material + color = asset)"],
     ["sw-painting", "painting — NFT (clickable)"],
     ["sw-villager", "villager — DID"],
@@ -29,41 +29,63 @@ export const mine: Visualization = {
     const paintings = new Paintings(runtime.scene);
     const vfx = new Vfx(runtime.scene, runtime.sky);
     const nametag = new PriceNametag(runtime.scene);
+    // one seat allocator for every special kind, so cubes, villagers and
+    // paintings stack by height instead of overlapping
+    const seats = new SpecialSeats();
     const clock = { t: 0 };
     const currentChunkRef = { value: { x: 0, z: 0 } };
-    let hovered: { object: THREE.Object3D; index: number } | null = null;
+    // replayed (snapshot / catch-up) blocks skip per-block fanfare
+    let liveBlock = true;
+    let hovered: { object: THREE.Object3D; index: number | undefined } | null = null;
 
-    let filledBlocks = 0; // mirrors startMine's count, which drives the camera
-    runtime.setBlockHandler((chunk, index) => {
+    runtime.setBlockHandler((chunk, index, height, live) => {
       currentChunkRef.value = chunk;
-      filledBlocks = Math.min(filledBlocks + 1, MAX_BLOCK_SLOTS);
-      vfx.setRimRadius(spiralRadius(filledBlocks));
-      island.startBlock(chunk, index);
+      liveBlock = live;
+      island.startBlock(index, height, clock.t);
       cats.startBlock(chunk);
+      // the spiral lapped back onto this slot: take down the previous lap's
+      // still-alive specials so the new block's seats don't z-fight with them
+      const stale = seats.startChunk(index);
+      if (stale.size > 0) {
+        const wasHere = (m: { coinId: string }) => stale.has(m.coinId);
+        cats.clearWhere(wasHere);
+        villagers.clearWhere(wasHere);
+        paintings.clearWhere(wasHere);
+      }
+      vfx.setCursor(index);
+      vfx.setIslandRadius(torchRadius(runtime.filledBlocks()));
     });
     runtime.setSproutHandler((event, chunk, _height) => {
       if (event.kind === "xch") {
         island.placeGrass(event, clock.t);
+        // a fully green cell has nothing left to turn — the cursor flash is the spend's visual
+        if (liveBlock) vfx.pulse(clock.t);
         return;
       }
-      if (event.mint) vfx.beacon(chunk, clock.t);
+      if (event.mint && liveBlock) vfx.beacon(chunk, clock.t);
       // an NFT spent more than once inside the window (a mint is an eve + lineage
       // spend; transfers spend it again) arrives as repeat events — hang just one
       // painting per launcher id, the way the gallery dedupes its canvases
       if (event.kind === "nft" && event.launcherId && paintings.has(event.launcherId)) return;
-      const seat = cats.nextSeat();
+      const height =
+        event.kind === "nft" ? SEAT_HEIGHT.nft : event.kind === "did" ? SEAT_HEIGHT.did : 1;
+      const seat = seats.next(height, event.coinId);
       if (!seat) return;
       island.ensureGround(event, { col: seat.col, row: seat.row }, clock.t);
       if (event.kind === "cat") cats.plant(event, seat, clock.t);
       else if (event.kind === "did") villagers.plant(event, chunk, seat, clock.t);
       else if (event.kind === "nft") paintings.plant(event, chunk, seat);
     });
-    runtime.setReorgHandler((forkHeight) => {
+    runtime.setReorgHandler((forkHeight, forkChunk) => {
+      clearHover();
       island.clearAbove(forkHeight);
       cats.clearAbove(forkHeight);
       villagers.clearAbove(forkHeight);
       paintings.clearAbove(forkHeight);
-      vfx.creeper(currentChunkRef.value, clock.t);
+      vfx.setIslandRadius(torchRadius(runtime.filledBlocks()));
+      // detonate where the chain forked (the cursor rewound there), falling
+      // back to the current chunk when the fork predates everything recorded
+      vfx.creeper(forkChunk ?? currentChunkRef.value, clock.t);
     });
     runtime.setAmbientHandler((mempoolSize) => vfx.setMempool(mempoolSize));
     runtime.setContentFlagHandler((launcherId) => paintings.markSensitive(launcherId));
@@ -73,12 +95,23 @@ export const mine: Visualization = {
       clock.t = t;
       island.update(t);
       cats.update(t);
-      villagers.update(t);
+      villagers.update(t, dt, runtime.camera, runtime.isReducedMotion());
       paintings.update(runtime.camera);
       nametag.update(runtime.camera);
       vfx.update(dt, t);
       for (const fn of frameCallbacks) fn();
     });
+
+    const highlight = (object: THREE.Object3D, index: number | undefined, on: boolean) =>
+      (index !== undefined &&
+        (island.setHighlight(object, index, on) || cats.setHighlight(object, index, on))) ||
+      villagers.setHighlight(object, index, on) ||
+      paintings.setHighlight(object, on);
+    function clearHover(): void {
+      if (hovered) highlight(hovered.object, hovered.index, false);
+      hovered = null;
+    }
+
     return {
       camera: runtime.camera,
       onFrame: (fn) => frameCallbacks.push(fn),
@@ -92,21 +125,12 @@ export const mine: Visualization = {
       metaFor: (object, instanceId) =>
         island.metaFor(object, instanceId) ??
         cats.metaFor(object, instanceId) ??
-        villagers.metaFor(object) ??
+        villagers.metaFor(object, instanceId) ??
         paintings.metaFor(object),
       setHovered: (object, instanceId) => {
-        if (hovered) {
-          if (!island.setHighlight(hovered.object, hovered.index, false))
-            cats.setHighlight(hovered.object, hovered.index, false);
-          hovered = null;
-        }
-        if (object && instanceId !== undefined) {
-          if (
-            island.setHighlight(object, instanceId, true) ||
-            cats.setHighlight(object, instanceId, true)
-          ) {
-            hovered = { object, index: instanceId };
-          }
+        clearHover();
+        if (object && highlight(object, instanceId, true)) {
+          hovered = { object, index: instanceId };
         }
       },
     };

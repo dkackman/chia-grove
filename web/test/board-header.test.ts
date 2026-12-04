@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import {
   PRICE_COLS,
+  agoText,
+  blockLabel,
   detailBlockLabel,
   feesText,
   mempoolGauge,
@@ -32,10 +34,36 @@ test("mempoolGauge never throws and stays width-correct on bad inputs", () => {
   expect(mempoolGauge(0, 10).length).toBe(10);
 });
 
-test("detailBlockLabel shows spend count and fees when loaded", () => {
-  expect(detailBlockLabel(1234567, "loaded", 5, "250000000")).toBe(
-    "BLOCK 1234567   5 SPENDS   FEES 0.00025 XCH"
+test("detailBlockLabel shows spend count and fees (in XCH) when loaded", () => {
+  expect(detailBlockLabel(1234567, "loaded", 5, "52000000")).toBe(
+    "BLOCK 1234567   5 SPENDS   0.000052 XCH FEES"
   );
+});
+
+test("fees print in XCH, trimmed to 6 decimals, and fit the 48-col row", () => {
+  expect(feesText("0")).toBe("0 XCH FEES");
+  expect(feesText("1500000000000")).toBe("1.5 XCH FEES");
+  expect(feesText("123")).toBe("0 XCH FEES"); // dust below 1e-6 XCH truncates
+  // a busy 8-digit-height block with a big fee still fits the board
+  expect(blockLabel(12345678, 1234, "12345678901234").length).toBeLessThanOrEqual(BOARD_COLS);
+  expect(blockLabel(8123456, 812, "250000000").length).toBeLessThanOrEqual(BOARD_COLS);
+});
+
+test("agoText formats m:ss and h:mm:ss, clamping bad input", () => {
+  expect(agoText(0)).toBe("0:00");
+  expect(agoText(34.9)).toBe("0:34");
+  expect(agoText(125)).toBe("2:05");
+  expect(agoText(3725)).toBe("1:02:05");
+  expect(agoText(-5)).toBe("0:00"); // client clock behind the block timestamp
+  expect(agoText(NaN)).toBe("0:00");
+});
+
+test("live status row shows time since the last block when known", () => {
+  expect(statusRowText("live", "01:02:03", 34)).toBe("01:02:03   LIVE   LAST BLOCK 0:34 AGO");
+  expect(statusRowText("live", "01:02:03", null)).toBe("01:02:03   LIVE");
+  // history/detail keep their own (longer) markers
+  expect(statusRowText("history", "01:02:03", 34)).not.toContain("LAST BLOCK");
+  expect(statusRowText("live", "01:02:03", 3725).length).toBeLessThanOrEqual(BOARD_COLS);
 });
 
 test("detailBlockLabel shows a status message for non-loaded states", () => {
@@ -46,17 +74,8 @@ test("detailBlockLabel shows a status message for non-loaded states", () => {
 
 test("statusRowText shows LIVE, HISTORY, or DETAIL depending on mode", () => {
   expect(statusRowText("live", "01:02:03")).toBe("01:02:03   LIVE");
-  expect(statusRowText("history", "01:02:03")).toBe("01:02:03   ★ HISTORY");
+  expect(statusRowText("history", "01:02:03")).toBe("01:02:03   ★ HISTORY · SCROLL UP FOR LIVE");
   expect(statusRowText("detail", "01:02:03")).toBe("01:02:03   ★ BLOCK DETAIL");
-});
-
-test("feesText keeps big fees short enough for row 0", () => {
-  expect(feesText("0")).toBe("0");
-  expect(feesText("1000")).toBe("0"); // sub-0.00001-XCH dust rounds away
-  expect(feesText("123456789012345")).toBe("123.45678");
-  expect(
-    `BLOCK 9999999   9999 SPENDS   FEES ${feesText("123456789012345")} XCH`.length
-  ).toBeLessThanOrEqual(BOARD_COLS);
 });
 
 test("priceFieldText fits its columns and uses only flap glyphs", () => {
@@ -69,7 +88,11 @@ test("priceFieldText fits its columns and uses only flap glyphs", () => {
   for (const ch of widest.replaceAll(" ", "")) expect(charToGlyph(ch), ch).toBeGreaterThan(0);
 });
 
-test("the history status leaves room for the price field", () => {
-  expect(statusRowText("history", "00:00:00").length).toBeLessThanOrEqual(BOARD_COLS - PRICE_COLS);
-  expect(statusRowText("detail", "00:00:00").length).toBeLessThanOrEqual(BOARD_COLS - PRICE_COLS);
+test("the compact status leaves room for the price field", () => {
+  const room = BOARD_COLS - PRICE_COLS;
+  expect(statusRowText("history", "00:00:00", null, true)).toBe("00:00:00   ★ HISTORY");
+  expect(statusRowText("live", "01:02:03", 34, true)).toBe("01:02:03   LIVE · 0:34 AGO");
+  for (const mode of ["live", "history", "detail"] as const) {
+    expect(statusRowText(mode, "00:00:00", 3725, true).length).toBeLessThanOrEqual(room);
+  }
 });

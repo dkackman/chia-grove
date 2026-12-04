@@ -64,6 +64,9 @@ export interface AmbientEvent {
 
 export interface ReorgEvent {
   type: "reorg";
+  /** First invalidated height: clients drop everything with `height >= forkHeight`
+   *  (replacement blocks arrive next, starting at this height). 0 means a reorg
+   *  deeper than the server's hash memory — everything is invalidated. */
   forkHeight: number;
 }
 
@@ -110,3 +113,14 @@ export interface Batch {
 }
 
 export type WireMessage = Snapshot | Hello | Batch;
+
+/**
+ * `GET /collection` — the gallery's permanent collection: recently seen image
+ * NFTs whose content verdict is clean, newest first. Plain HTTP (not part of
+ * the WebSocket wire format, so no protocol bump). Each piece is shaped like
+ * the NFT `SproutEvent` it was collected from and never carries `mediaFilter`:
+ * anything marked sensitive or blocked is excluded server-side.
+ */
+export interface CollectionResponse {
+  pieces: SproutEvent[];
+}

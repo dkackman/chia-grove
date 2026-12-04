@@ -32,8 +32,7 @@ export class Crows {
     );
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < count; i++) this.mesh.setMatrixAt(i, zero);
+    this.mesh.visible = false;
     scene.add(this.mesh);
     this.offsets = Array.from({ length: count }, () => ({
       dz: Math.random(),
@@ -51,8 +50,7 @@ export class Crows {
 
   update(t: number): void {
     const progress = (t - this.startedAt) / FLIGHT_SECONDS;
-    // between flights (nearly always) the flock is simply not drawn, rather
-    // than re-uploading a buffer of zero-scale matrices every frame
+    // between reorgs the flock is simply hidden: no draw, no matrix upload
     const flying = progress >= 0 && progress <= 1;
     this.mesh.visible = flying;
     if (!flying) return;
