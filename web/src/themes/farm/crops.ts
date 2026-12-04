@@ -16,13 +16,31 @@ function flat(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /**
+ * A flat sliver standing up +y from the origin: one triangle, `width` across
+ * its base, tapering to a point. Used for the awns and the leaf, which are
+ * a pixel or two wide at the camera's distance — a tube there costs six
+ * triangles for nothing. Drawn by the double-sided wheat material, so it
+ * shows from behind too. Carries normal and uv so it merges with the rest.
+ */
+function sliver(length: number, width: number): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([-width / 2, 0, 0, width / 2, 0, 0, 0, length, 0], 3)
+  );
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * A wheat ear built at the origin, growing up +y: two opposite rows of plump
  * kernels (spikelets) alternating up a short rachis, each tipped with a long
  * thin awn — the bearded look that reads as wheat rather than a cone.
  */
 function wheatEar(length: number): THREE.BufferGeometry[] {
   const parts: THREE.BufferGeometry[] = [];
-  const tiers = 9;
+  const tiers = 7;
   const step = length / tiers;
   for (let i = 0; i < tiers; i++) {
     const t = i / (tiers - 1);
@@ -39,8 +57,7 @@ function wheatEar(length: number): THREE.BufferGeometry[] {
       parts.push(flat(kernel));
 
       const awnLength = 0.16 + t * 0.06;
-      const awn = new THREE.CylinderGeometry(0.0035, 0.006, awnLength, 3, 1, true);
-      awn.translate(0, awnLength / 2, 0);
+      const awn = sliver(awnLength, 0.012);
       awn.rotateZ(-side * (0.22 - t * 0.12)); // the beard fans out, tighter near the tip
       awn.translate(side * 0.05 * size, y + 0.07, 0);
       awn.rotateY(facing);
@@ -52,21 +69,20 @@ function wheatEar(length: number): THREE.BufferGeometry[] {
   tip.scale(0.022, 0.05, 0.02);
   tip.translate(0, length + 0.03, 0);
   parts.push(flat(tip));
-  const tipAwn = new THREE.CylinderGeometry(0.003, 0.005, 0.2, 3, 1, true);
-  tipAwn.translate(0, length + 0.17, 0);
+  const tipAwn = sliver(0.2, 0.01);
+  tipAwn.translate(0, length + 0.07, 0);
   parts.push(flat(tipAwn));
   return parts;
 }
 
 /** One wheat stem: slender culm, a single leaf blade, and a bearded ear nodding by `droop`. */
 function wheatStem(height: number, droop: number, leafSide: number): THREE.BufferGeometry {
-  const stalk = new THREE.CylinderGeometry(0.014, 0.024, height, 4);
+  // open-ended: the bottom cap is in the soil and the top one inside the ear
+  const stalk = new THREE.CylinderGeometry(0.014, 0.024, height, 4, 1, true);
   stalk.translate(0, height / 2, 0);
 
   // a narrow leaf peeling off the stalk a third of the way up
-  const leaf = new THREE.ConeGeometry(0.035, 0.42, 3);
-  leaf.scale(1, 1, 0.18);
-  leaf.translate(0, 0.21, 0);
+  const leaf = sliver(0.42, 0.07);
   leaf.rotateZ(leafSide * 0.75);
   leaf.translate(0, height * 0.35, 0);
 
@@ -191,6 +207,8 @@ export class CropSystem {
       color: 0xffffff, // tinted per instance (golden shade variation)
       emissive: FARM.wheatEmissive,
       roughness: 0.8,
+      // the awns and leaf are single-triangle slivers (see `sliver`)
+      side: THREE.DoubleSide,
     });
     this.wheat = wheatGeometries().map(
       (geometry) => new InstancedKind(scene, geometry, wheatMaterial, CAPS.wheat, 0.07)
