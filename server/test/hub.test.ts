@@ -56,7 +56,7 @@ test("first message on connect is the hello handshake", () => {
   hub.add(socket);
   expect(socket.parsed()[0]).toEqual({
     type: "hello",
-    protocolVersion: 6,
+    protocolVersion: 7,
     appVersion: "test-version",
   });
 });
@@ -142,4 +142,24 @@ test("hard-limit eviction uses terminate, not graceful close", () => {
   dead.bufferedAmount = 2 * 1024 * 1024;
   hub.publish([blockEvent(1)]);
   expect(dead.terminated).toBe(true);
+});
+
+test("price is sticky: only the latest quote rides in a new client's snapshot", () => {
+  const hub = makeHub();
+  const quote = (usd: number) => ({ type: "price" as const, usd, change24h: 1.5, at: 1 });
+  hub.publish([blockEvent(1)]);
+  hub.publish([quote(0.8)]);
+  hub.publish([quote(0.9)]);
+  const socket = new FakeSocket();
+  hub.add(socket);
+  expect(socket.parsed()[1]).toEqual({ type: "snapshot", events: [blockEvent(1), quote(0.9)] });
+});
+
+test("slow client skips a standalone price batch", () => {
+  const hub = makeHub();
+  const socket = new FakeSocket();
+  hub.add(socket);
+  socket.bufferedAmount = 100 * 1024;
+  hub.publish([{ type: "price", usd: 1, change24h: null, at: 1 }]);
+  expect(socket.sent).toHaveLength(2); // hello + snapshot only
 });

@@ -51,12 +51,12 @@ export class Crows {
 
   update(t: number): void {
     const progress = (t - this.startedAt) / FLIGHT_SECONDS;
+    // between flights (nearly always) the flock is simply not drawn, rather
+    // than re-uploading a buffer of zero-scale matrices every frame
+    const flying = progress >= 0 && progress <= 1;
+    this.mesh.visible = flying;
+    if (!flying) return;
     for (let i = 0; i < this.count; i++) {
-      if (progress < 0 || progress > 1) {
-        this.matrix.makeScale(0, 0, 0);
-        this.mesh.setMatrixAt(i, this.matrix);
-        continue;
-      }
       const o = this.offsets[i];
       const flap = 1 + Math.sin(t * 11 + o.dphase) * 0.5;
       this.position.set(

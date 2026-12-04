@@ -128,6 +128,22 @@ export function startDemo(dispatch: (event: GroveEvent) => void): void {
     for (const event of blockWithSprouts(height++, dispatch, inclusion)) dispatch(event);
   }, 8000);
 
+  // a synthetic quote random-walking around a plausible spot, so every
+  // scene's price readout has something to show (and to tick) offline
+  let usd = 0.86;
+  const open = usd;
+  const quote = () => {
+    usd = Math.max(0.05, usd * (1 + (Math.random() - 0.5) * 0.02));
+    dispatch({
+      type: "price",
+      usd,
+      change24h: ((usd - open) / open) * 100 - 1.2,
+      at: Math.floor(Date.now() / 1000),
+    });
+  };
+  quote();
+  setInterval(quote, 15_000);
+
   setInterval(() => {
     mempool = Math.max(5, Math.min(400, mempool + (Math.random() - 0.5) * 40));
     dispatch({

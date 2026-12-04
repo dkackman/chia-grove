@@ -31,6 +31,14 @@ export function loadArtTexture(
   onFail: () => void = () => {},
   posterSrc?: string
 ): void {
+  // NFT art is sRGB-encoded; left at three's default (NoColorSpace) it is
+  // sampled as if linear and the output pass's sRGB encode washes it out.
+  // Tagged here, once, so every theme that hangs art gets it right.
+  const ready = onReady;
+  onReady = (texture, video) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    ready(texture, video);
+  };
   if (kind === "audio") {
     onFail();
     return;

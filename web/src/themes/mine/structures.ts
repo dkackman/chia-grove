@@ -108,6 +108,30 @@ interface Painting {
   meta: SproutEvent | null;
 }
 
+function releaseVideo(video: HTMLVideoElement): void {
+  video.pause();
+  video.removeAttribute("src");
+  video.load(); // aborts any fetch and frees the decoder
+}
+
+/** Dispose a loaded art texture (and a video it wraps); never the shared placeholder. */
+function releaseTexture(tex: THREE.Texture | null): void {
+  if (!tex || tex === sensitivePlaceholderTexture()) return;
+  if (tex.image instanceof HTMLVideoElement) releaseVideo(tex.image);
+  tex.dispose();
+}
+
+/**
+ * Drop a panel's current art before the slot changes hands. Each of the 40
+ * slots is reused by every NFT that cycles through, so a texture left behind
+ * here is a GPU allocation that never comes back.
+ */
+function releaseMap(mat: THREE.MeshBasicMaterial): void {
+  releaseTexture(mat.map);
+  mat.map = null;
+  mat.needsUpdate = true;
+}
+
 export class Paintings {
   private readonly pool: Painting[];
   /** launcher id -> slot index, so a repeat lineage spend doesn't hang a duplicate */
@@ -138,7 +162,11 @@ export class Paintings {
     this.pool = Array.from({ length: cap }, () => {
       const group = new THREE.Group();
       const frame = new THREE.Mesh(frameGeo, frameMat);
-      const panel = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0x9fb6c9 }));
+      // unlit art, kept off the ACES curve so it isn't dulled (as in the gallery)
+      const panel = new THREE.Mesh(
+        panelGeo,
+        new THREE.MeshBasicMaterial({ color: 0x9fb6c9, toneMapped: false })
+      );
       panel.position.z = 0.07;
       const post = new THREE.Mesh(postGeo, postMat);
       group.add(frame, panel, post);
@@ -166,7 +194,7 @@ export class Paintings {
     if (event.launcherId) this.byLauncher.set(event.launcherId, slot);
     // reset a recycled slot to the placeholder before the (async) art loads
     const mat = p.panel.material as THREE.MeshBasicMaterial;
-    mat.map = null;
+    releaseMap(mat);
     mat.color.set(0x9fb6c9);
     mat.needsUpdate = true;
     const media = resolveMedia(event);
@@ -182,12 +210,18 @@ export class Paintings {
           loadArtTexture(
             src,
             kind,
-            (tex) => {
+            (tex, video) => {
               done(); // free the pool slot regardless of whether we still want the art
+              // poster loads hand back a lazy <video> for playback; paintings never
+              // play, so release it straight away
+              if (video) releaseVideo(video);
               // guard against a slot recycled while this load was in flight
-              if (p.meta !== event) return;
+              if (p.meta !== event) {
+                releaseTexture(tex);
+                return;
+              }
               tex.magFilter = THREE.NearestFilter;
-              tex.colorSpace = THREE.SRGBColorSpace;
+              releaseMap(mat);
               mat.map = tex;
               mat.color.set(0xffffff);
               mat.needsUpdate = true;
@@ -225,6 +259,7 @@ export class Paintings {
     if (!p?.meta) return false;
     p.meta = { ...p.meta, mediaFilter: "sensitive" };
     const mat = p.panel.material as THREE.MeshBasicMaterial;
+    releaseMap(mat);
     mat.map = sensitivePlaceholderTexture();
     mat.color.set(0xffffff);
     mat.needsUpdate = true;
@@ -239,6 +274,7 @@ export class Paintings {
         }
         p.meta = null;
         p.group.visible = false;
+        releaseMap(p.panel.material as THREE.MeshBasicMaterial);
       }
     }
   }

@@ -5,6 +5,8 @@ import { Island } from "./island.js";
 import { CatBlocks } from "./cats.js";
 import { Villagers, Paintings } from "./structures.js";
 import { Vfx } from "./vfx.js";
+import { PriceNametag } from "./nametag.js";
+import { MAX_BLOCK_SLOTS, spiralRadius } from "./layout.js";
 
 export const mine: Visualization = {
   id: "mine",
@@ -26,12 +28,16 @@ export const mine: Visualization = {
     const villagers = new Villagers(runtime.scene);
     const paintings = new Paintings(runtime.scene);
     const vfx = new Vfx(runtime.scene, runtime.sky);
+    const nametag = new PriceNametag(runtime.scene);
     const clock = { t: 0 };
     const currentChunkRef = { value: { x: 0, z: 0 } };
     let hovered: { object: THREE.Object3D; index: number } | null = null;
 
+    let filledBlocks = 0; // mirrors startMine's count, which drives the camera
     runtime.setBlockHandler((chunk, index) => {
       currentChunkRef.value = chunk;
+      filledBlocks = Math.min(filledBlocks + 1, MAX_BLOCK_SLOTS);
+      vfx.setRimRadius(spiralRadius(filledBlocks));
       island.startBlock(chunk, index);
       cats.startBlock(chunk);
     });
@@ -69,6 +75,7 @@ export const mine: Visualization = {
       cats.update(t);
       villagers.update(t);
       paintings.update(runtime.camera);
+      nametag.update(runtime.camera);
       vfx.update(dt, t);
       for (const fn of frameCallbacks) fn();
     });

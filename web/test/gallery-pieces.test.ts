@@ -180,3 +180,25 @@ test("videoFor returns the backing <video> for a video piece, null otherwise", (
   expect(pieces.videoFor(forCoin(id(2)))).toBeNull();
   expect(pieces.videoFor(new THREE.Mesh())).toBeNull(); // unknown object
 });
+
+test("a content-flag for an NFT that isn't loading is not remembered", () => {
+  const pieces = new Pieces(new THREE.Scene(), 28);
+  const placeholder = new THREE.Texture();
+  const disposed = vi.fn();
+  placeholder.addEventListener("dispose", disposed);
+  expect(pieces.markSensitive(lid(1), placeholder, false)).toBe(false);
+  expect(disposed).toHaveBeenCalled();
+
+  const realArt = new THREE.Texture();
+  pieces.add(nft(id(1), lid(1)), realArt);
+  expect((imageOf(pieces)!.material as THREE.MeshBasicMaterial).map).toBe(realArt);
+});
+
+test("forgetPending drops a remembered flag when its load gives up", () => {
+  const pieces = new Pieces(new THREE.Scene(), 28);
+  pieces.markSensitive(lid(1), new THREE.Texture());
+  pieces.forgetPending(lid(1));
+  const realArt = new THREE.Texture();
+  pieces.add(nft(id(1), lid(1)), realArt);
+  expect((imageOf(pieces)!.material as THREE.MeshBasicMaterial).map).toBe(realArt);
+});

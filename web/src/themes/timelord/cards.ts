@@ -292,23 +292,23 @@ export class Cards {
 
       // tether: crystal → card, brightest at the card end
       this.tmp.copy(c.group.position);
-      this.tetherPos.set(
-        [c.from.x, c.from.y, c.from.z, this.tmp.x, this.tmp.y - 0.9 * s, this.tmp.z],
-        o
-      );
+      // indexed writes, not set([...]): no array allocated per card per frame
+      const pos = this.tetherPos;
+      pos[o] = c.from.x;
+      pos[o + 1] = c.from.y;
+      pos[o + 2] = c.from.z;
+      pos[o + 3] = this.tmp.x;
+      pos[o + 4] = this.tmp.y - 0.9 * s;
+      pos[o + 5] = this.tmp.z;
       const b = 0.35 * fade * (1 + flash * 2 + (this.hovered === i ? 1.5 : 0));
       const mint = c.meta?.mint;
-      this.tetherCol.set(
-        [
-          0.05 * b,
-          0.25 * b,
-          0.2 * b,
-          (mint ? 1 : 0.5) * b,
-          (mint ? 0.8 : 0.9) * b,
-          (mint ? 0.4 : 1) * b,
-        ],
-        o
-      );
+      const col = this.tetherCol;
+      col[o] = 0.05 * b;
+      col[o + 1] = 0.25 * b;
+      col[o + 2] = 0.2 * b;
+      col[o + 3] = (mint ? 1 : 0.5) * b;
+      col[o + 4] = (mint ? 0.8 : 0.9) * b;
+      col[o + 5] = (mint ? 0.4 : 1) * b;
     }
     this.tethers.geometry.attributes.position.needsUpdate = true;
     this.tethers.geometry.attributes.color.needsUpdate = true;

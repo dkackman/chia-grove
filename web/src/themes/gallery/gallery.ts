@@ -7,6 +7,7 @@ import { glowTexture } from "../shared/textures.js";
 import { GALLERY } from "./palette.js";
 import { WALL } from "./layout.js";
 import { createWall } from "./wall.js";
+import { PricePlaque } from "./price-plaque.js";
 import { Pieces } from "./pieces.js";
 import { Placard$ } from "./label.js";
 import { PlayButton$ } from "./play-button.js";
@@ -67,6 +68,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
   });
 
   const wall = createWall(scene);
+  const plaque = new PricePlaque(scene);
   const pieces = new Pieces(scene, reducedMotion ? 24 : 60);
   const dust = new SpendDust(scene, glowTexture(), reducedMotion ? 80 : 220);
   const placard = new Placard$();
@@ -119,6 +121,16 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
 
   let dustThrottle = 0;
 
+  // reorgs stamped with the NFT sequence at the time, so a late art load can
+  // tell whether its block was undone while it was in flight
+  const forks: Array<{ seq: number; height: number }> = [];
+  const forkedSince = (seq: number, height: number) =>
+    forks.some((f) => f.seq > seq && height >= f.height);
+  const forget = (launcher: string) => {
+    pending.delete(launcher);
+    pieces.forgetPending(launcher);
+  };
+
   feed.onEvent((event) => {
     switch (event.type) {
       case "sprout": {
@@ -153,8 +165,8 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
           // if this many newer NFTs have queued behind it, this one would be
           // wrapped straight off the wall — skip the fetch (and free its guard)
           stillWanted: () => nftSeq - mySeq < pieces.capacity,
-          onDrop: () => pending.delete(launcher),
-          onTimeout: () => pending.delete(launcher),
+          onDrop: () => forget(launcher),
+          onTimeout: () => forget(launcher),
           start: (done) => {
             loadArtTexture(
               src,
@@ -162,11 +174,24 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
               (texture, video) => {
                 done(); // release the pool slot regardless of dedup outcome
                 pending.delete(launcher);
+                // A load can outlive its welcome: a reorg may have undone its
+                // block, or a timeout let a later spend of the same NFT start a
+                // second load that hung first. Hanging it anyway leaves an
+                // orphan duplicate (or a piece from a dead fork) on the wall.
+                if (pieces.hasLauncher(launcher) || forkedSince(mySeq, event.height)) {
+                  texture.dispose();
+                  if (video) {
+                    video.removeAttribute("src");
+                    video.load();
+                  }
+                  pieces.forgetPending(launcher);
+                  return;
+                }
                 pieces.add(event, texture, video);
               },
               () => {
                 done();
-                pending.delete(launcher);
+                forget(launcher);
               },
               poster
             );
@@ -182,9 +207,17 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
         break;
       case "reorg":
         pieces.removeRecent(event.forkHeight);
+        forks.push({ seq: nftSeq, height: event.forkHeight });
+        if (forks.length > 32) forks.shift();
         break;
       case "content-flag": {
-        if (pieces.markSensitive(event.launcherId, sensitivePlaceholderTexture().clone())) {
+        if (
+          pieces.markSensitive(
+            event.launcherId,
+            sensitivePlaceholderTexture().clone(),
+            pending.has(event.launcherId)
+          )
+        ) {
           refreshPlacardIf(event.launcherId);
           hidePlayButtonIf(event.launcherId);
         }
@@ -348,6 +381,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
       ease = reducedMotion ? 1 : Math.min(dt * (manual ? 6 : 0.9), 1);
     }
     camera.position.lerp(panTarget, ease);
+    plaque.follow(camera.position.x, dt);
     tmpLook.lerp(lookTarget, ease);
     camera.lookAt(tmpLook);
     wall.follow(camera.position.x);

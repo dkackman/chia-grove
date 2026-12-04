@@ -28,7 +28,7 @@ import { Cabinet, cabinetLayout } from "./cabinet.js";
 const LEDGER_ROWS = 20;
 const HISTORY = 500; // spends kept in memory for scrolling back through
 // Sprouts/frame above which an already-busy board snaps instead of riffling.
-// Tuned just under the feed's 60/frame drain budget so only the sustained
+// Tuned under the feed's 120/frame drain budget so only the sustained
 // connect-snapshot backlog snaps; a normal live block (even one overlapping a
 // still-settling riffle) stays under this and riffles. A settled board always
 // riffles regardless — this only gates the `!wasIdle` case.
@@ -36,7 +36,7 @@ const FAST_FORWARD = 48;
 const SCROLL_PX_PER_ROW = 30; // wheel delta per row scrolled
 
 const DETAIL_MESSAGES: Record<Exclude<DetailStatus, "loaded">, string> = {
-  loading: "LOADING…",
+  loading: "LOADING...",
   empty: "NO SPENDS THIS BLOCK",
   error: "COULD NOT LOAD BLOCK",
 };
@@ -112,6 +112,7 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   });
 
   const events: SproutEvent[] = []; // newest first, capped at HISTORY
+  const seen = new Set<string>(); // coinIds currently in `events`
   let displayRows: DisplayRow[] = [];
   let ledgerDirty = false;
   let sproutsSinceFrame = 0;
@@ -175,6 +176,7 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   }
 
   function returnToLive(pushUrl = true): void {
+    detail.cancel(); // a fetch still in flight must not drag the board back into detail
     mode = "live";
     detailMessage = null;
     scrollOffset = 0;
@@ -192,8 +194,12 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   feed.onEvent((event) => {
     switch (event.type) {
       case "sprout":
+        // a reconnect snapshot replays spends the board already holds; taking
+        // them again would double every aggregate row and repeat NFT/DID rows
+        if (seen.has(event.coinId)) break;
+        seen.add(event.coinId);
         events.unshift(event);
-        if (events.length > HISTORY) events.pop();
+        if (events.length > HISTORY) seen.delete(events.pop()!.coinId);
         ledgerDirty = true;
         sproutsSinceFrame++;
         break;
@@ -204,10 +210,13 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
       case "ambient":
         header.setAmbient(event.mempoolSize, event.netspace);
         break;
+      case "price":
+        header.setPrice(event.usd, event.change24h);
+        break;
       case "reorg": {
         const before = events.length;
         for (let i = events.length - 1; i >= 0; i--) {
-          if (events[i].height >= event.forkHeight) events.splice(i, 1);
+          if (events[i].height >= event.forkHeight) seen.delete(events.splice(i, 1)[0].coinId);
         }
         if (events.length !== before) ledgerDirty = true;
         break;
@@ -337,12 +346,14 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
     pickables: () => [ledger.mesh],
     metaFor: (object, instanceId) => {
       if (object !== ledger.mesh || instanceId === undefined) return null;
+      if (detailMessage !== null) return null; // loading/error: the rows behind the message are stale
       if (instanceId % BOARD_COLS < HEIGHT_COLS) return null; // height gutter: see pickHeight
       const row = displayRows[scrollOffset + ledger.rowOf(instanceId)];
       return row ? cardMetaFor(row) : null;
     },
     pickHeight: (object, instanceId) => {
       if (object !== ledger.mesh || instanceId === undefined) return null;
+      if (detailMessage !== null) return null;
       if (instanceId % BOARD_COLS >= HEIGHT_COLS) return null;
       const row = displayRows[scrollOffset + ledger.rowOf(instanceId)];
       return row ? row.height : null;

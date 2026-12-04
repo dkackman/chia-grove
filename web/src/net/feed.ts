@@ -3,6 +3,7 @@ import { PROTOCOL_VERSION } from "@grove/shared";
 import { protocolAction } from "./protocol-guard.js";
 import { DrainQueue, rafScheduler } from "./drain-queue.js";
 import { startDemo } from "./demo.js";
+import { advanceCursor, resumeSnapshot, type FeedCursor } from "./resume.js";
 
 export type FeedStatus = "connecting" | "live" | "stale" | "demo";
 
@@ -23,6 +24,9 @@ export class GroveFeed {
   private staleTimer: number | undefined;
   private retryMs = 1000;
   private started = false;
+  // how far into the server's history this page has dispatched, so a
+  // reconnect's snapshot resumes instead of replaying everything again
+  private cursor: FeedCursor | null = null;
   private readonly queue = new DrainQueue<GroveEvent>(
     (event) => this.dispatch(event),
     DRAIN_BUDGET,
@@ -67,9 +71,11 @@ export class GroveFeed {
         return; // drop a malformed frame rather than throw uncaught in the handler
       }
       if (parsed.type === "hello") this.handleHello(parsed.protocolVersion);
-      else this.queue.enqueue(parsed.events); // snapshot or batch
+      else if (parsed.type === "snapshot") {
+        this.queue.enqueue(resumeSnapshot(parsed.events, this.cursor));
+      } else this.queue.enqueue(parsed.events); // batch
       this.setStatus("live");
-      this.resetStaleTimer();
+      this.resetStaleTimer(ws);
       this.retryMs = 1000;
     };
 
@@ -91,6 +97,7 @@ export class GroveFeed {
   }
 
   private dispatch(event: GroveEvent): void {
+    this.cursor = advanceCursor(this.cursor, event);
     for (const listener of this.listeners) listener(event);
   }
 
@@ -114,8 +121,17 @@ export class GroveFeed {
     for (const listener of this.statusListeners) listener(status);
   }
 
-  private resetStaleTimer(): void {
+  /**
+   * Silence this long means the socket is dead even if the browser never
+   * noticed (laptop sleep, a NAT dropping the flow — a half-open TCP connection
+   * fires no close). Closing it hands off to onclose, which marks the feed
+   * stale and reconnects; a fresh snapshot then repaints whatever was missed.
+   */
+  private resetStaleTimer(ws: WebSocket): void {
     clearTimeout(this.staleTimer);
-    this.staleTimer = window.setTimeout(() => this.setStatus("stale"), STALE_AFTER_MS);
+    this.staleTimer = window.setTimeout(() => {
+      this.setStatus("stale");
+      ws.close();
+    }, STALE_AFTER_MS);
   }
 }

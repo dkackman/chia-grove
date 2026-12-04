@@ -88,6 +88,12 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 - `particles.ts` (crystal `Glows`, mempool `Vortex`), `cards.ts`, `fx.ts` (shockwaves/flares; block fanfare is throttled so catch-up bursts don't white out), `stage.ts` (nebula, stars, spindle, dial), `controls.ts` (pure `TimeTravel` + pointer/wheel input), `hud.ts`.
 - Blocks are addressed by a local, monotonically increasing `seq` (not height); a re-sent height (reconnect snapshot) is skipped along with its spends, and a reorg rewinds `seq` to the first removed block so the replacement chain grows from the fork.
 
+## XCH price
+
+`ui/price.ts` holds the latest `PriceEvent` (main.ts feeds it before any theme sees the event) plus the formatters (`formatUsd`, `formatChange`, `trendOf`); the detail card uses it for an XCH spend's "≈ $" line. Each theme shows the quote in its own idiom: board — a riffling field at the right end of header row 2 (`priceFieldText`, `PRICE_COLS`; ▲▼ are flap glyphs); timelord — a HUD pill; farm — a chalkboard market sign past the far headland (`market-sign.ts`); mine — a Minecraft-style nametag with a hand-drawn 5×7 pixel font (`nametag.ts`); grove — glowing bioluminescent glyphs (`price-glyphs.ts`). Those two are pinned to the top-right corner by `themes/shared/screen-anchor.ts` (`anchorTopRight`: held just in front of the camera at a fixed pixel size, so they still get the scene's bloom); gallery — a museum "valuation" plaque hung from the picture rail that follows the camera (`price-plaque.ts`). The canvas-backed ones share `themes/shared/price-sign.ts`, which repaints on each quote.
+
 ## Network
 
 `GroveFeed` (`src/net/feed.ts`) connects to the WebSocket server, handles `Hello`/`Snapshot`/`Batch` messages, and dispatches `GroveEvent`s to the active theme. The `DrainQueue` drains the snapshot at 120 events/frame (~1.5 s at 60 fps) to avoid a single-frame spike.
+
+On reconnect the server sends its whole ring buffer again; `net/resume.ts` trims that snapshot to what this page hasn't dispatched (a cursor = last block's header hash + buffered events seen after it), so themes never re-plant history. Two minutes of silence closes the socket (a half-open connection never fires `close` on its own) and reconnects.

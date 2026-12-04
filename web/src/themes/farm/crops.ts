@@ -133,7 +133,10 @@ export class CropSystem {
       roughness: 0.55,
     });
     this.gourd = gourdGeometries().map(
-      (geometry) => new InstancedKind(scene, geometry, gourdMaterial, CAPS.gourd, 0.008)
+      // no sway: pumpkins don't sway, and any non-zero amplitude (0.008 rad was
+      // invisible) defeats InstancedKind's settled-skip, re-uploading every
+      // matrix every frame
+      (geometry) => new InstancedKind(scene, geometry, gourdMaterial, CAPS.gourd, 0)
     );
 
     const sunflowerMaterial = new THREE.MeshStandardMaterial({
@@ -150,7 +153,7 @@ export class CropSystem {
       roughness: 0.9,
     });
     this.scarecrow = scarecrowGeometries().map(
-      (geometry) => new InstancedKind(scene, geometry, scarecrowMaterial, CAPS.scarecrow, 0.012)
+      (geometry) => new InstancedKind(scene, geometry, scarecrowMaterial, CAPS.scarecrow, 0)
     );
 
     this.sunflowerGlows = this.sunflower.map(() =>
@@ -165,6 +168,7 @@ export class CropSystem {
             blending: THREE.AdditiveBlending,
           })
         );
+        sprite.visible = false; // hidden until a sunflower claims the slot (no dead draw calls)
         scene.add(sprite);
         return sprite;
       })
@@ -242,6 +246,7 @@ export class CropSystem {
         const glow = this.sunflowerGlows[crop.variant][index];
         glow.position.set(crop.x, 0.95 * crop.pose.height, crop.z);
         glow.material.opacity = crop.glowOpacity;
+        glow.visible = true;
         glow.scale.setScalar(crop.glowOpacity > 0.18 ? 1.7 : 1.15);
       }
     }
@@ -259,7 +264,10 @@ export class CropSystem {
     for (const kind of this.allKinds()) kind.clearWhere((meta) => meta.height >= forkHeight);
     this.sunflower.forEach((kind, variant) => {
       for (const [index, glow] of this.sunflowerGlows[variant].entries()) {
-        if (!kind.metaAt(index)) glow.material.opacity = 0;
+        if (!kind.metaAt(index)) {
+          glow.material.opacity = 0;
+          glow.visible = false;
+        }
       }
     });
   }

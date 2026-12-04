@@ -93,3 +93,17 @@ test("a stale response is dropped when a newer load supersedes it before it reso
     "loaded:200",
   ]);
 });
+
+test("cancel() drops an in-flight fetch so it cannot re-enter detail", async () => {
+  const states: DetailState[] = [];
+  let resolve!: (v: { events: GroveEvent[] }) => void;
+  const detail = new BlockDetail(
+    () => new Promise((r) => (resolve = r)),
+    (s) => states.push(s)
+  );
+  const pending = detail.load(7);
+  detail.cancel();
+  resolve({ events: [sprout(7)] });
+  await pending;
+  expect(states.map((s) => s.status)).toEqual(["loading"]);
+});

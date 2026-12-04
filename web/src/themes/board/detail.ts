@@ -30,6 +30,11 @@ export class BlockDetail {
     return this.height;
   }
 
+  /** Drops any in-flight fetch, so its late response can't re-enter detail mode. */
+  cancel(): void {
+    this.requestId++;
+  }
+
   async load(height: number): Promise<void> {
     this.height = height;
     const id = ++this.requestId;

@@ -173,9 +173,17 @@ export class InstancedKind {
     const growing = t < this.settleAt;
     const gusting = gustDip !== 1 || this.lastGust !== 1;
     if (!swaying && !growing && !gusting && !this.matrixDirty) return;
-    for (let i = 0; i < this.slots.length; i++) {
+    // one contiguous upload range spanning every slot written this frame: a
+    // per-slot addUpdateRange allocated thousands of {start,count} objects a
+    // frame (every grass blade sways) that three then had to sort and merge
+    let lo = -1;
+    let hi = -1;
+    const end = Math.min(this.slots.length, this.mesh.count);
+    for (let i = 0; i < end; i++) {
       const slot = this.slots[i];
       if (!slot.meta) continue;
+      if (lo < 0) lo = i;
+      hi = i;
       const progress = Math.min((t - slot.bornAt) / GROW_SECONDS, 1);
       const eased = easeOutCubic(progress);
       const width = Math.min(1, eased * 1.3) * slot.width;
@@ -201,9 +209,14 @@ export class InstancedKind {
         this.scale.set(width, eased * slot.height * gustDip, width)
       );
       this.mesh.setMatrixAt(i, this.matrix);
-      this.mesh.instanceMatrix.addUpdateRange(i * 16, 16);
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    const attr = this.mesh.instanceMatrix;
+    attr.clearUpdateRanges();
+    // a structural change (clear, slot reuse) can touch slots outside the live
+    // span, so it uploads the whole drawn range instead
+    if (this.matrixDirty) attr.addUpdateRange(0, this.mesh.count * 16);
+    else if (lo >= 0) attr.addUpdateRange(lo * 16, (hi - lo + 1) * 16);
+    attr.needsUpdate = true;
     this.matrixDirty = false;
     this.lastGust = gustDip;
   }

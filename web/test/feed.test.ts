@@ -208,6 +208,8 @@ test("stale status fires after STALE_AFTER_MS of silence, refreshed by each mess
 
   vi.advanceTimersByTime(60_000); // now 120s since the refresh
   expect(statuses.at(-1)).toBe("stale");
+  // a silent socket is presumed half-open: it is closed so onclose reconnects
+  expect(ws.closeCalled).toBe(true);
 });
 
 test("hello triggers a reload on protocol mismatch when the reload guard is unset", () => {
@@ -266,4 +268,34 @@ test("close() clears the drain queue so undrained events never dispatch", () => 
   ws.message({ type: "snapshot", events: [freshEvent] }); // same feed, same underlying queue
   fireFrame();
   expect(received).toEqual([freshEvent]);
+});
+
+test("a reconnect snapshot resumes after what was already dispatched", () => {
+  const feed = new GroveFeed();
+  const received: GroveEvent[] = [];
+  feed.onEvent((e) => received.push(e));
+  feed.start();
+  const block = (height: number): GroveEvent => ({
+    type: "block",
+    height,
+    headerHash: `h${height}`,
+    timestamp: 1,
+    spendCount: 0,
+    fees: "0",
+  });
+
+  const first = latestSocket();
+  first.onopen?.();
+  first.message({ type: "snapshot", events: [block(1), block(2)] });
+  fireFrame();
+  expect(received).toHaveLength(2);
+  first.close();
+
+  vi.advanceTimersByTime(3000); // reconnect backoff
+  const second = latestSocket();
+  expect(second).not.toBe(first);
+  second.onopen?.();
+  second.message({ type: "snapshot", events: [block(1), block(2), block(3)] });
+  fireFrame();
+  expect(received.map((e) => (e.type === "block" ? e.height : -1))).toEqual([1, 2, 3]);
 });

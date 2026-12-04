@@ -2,8 +2,31 @@ import * as THREE from "three";
 import { FlapGrid } from "./flapgrid.js";
 import { BOARD_COLS } from "./rows.js";
 import type { DetailStatus } from "./detail.js";
+import { mojosToXch } from "../../ui/format.js";
+import { formatUsd, trendOf } from "../../ui/price.js";
 
 const padR = (s: string, n: number) => s.slice(0, n).padEnd(n);
+const padL = (s: string, n: number) => s.slice(0, n).padStart(n);
+
+/** Right-hand columns of row 2 reserved for the XCH/USD quote. */
+export const PRICE_COLS = 18;
+
+/** Fee mojos as a short XCH figure ("0.0005"), so big fees don't overflow row 0. Pure. */
+export function feesText(fees: string): string {
+  const [whole, frac = ""] = mojosToXch(fees).split(".");
+  const short = frac.slice(0, 5).replace(/0+$/, "");
+  return short ? `${whole}.${short}` : whole;
+}
+
+/** "XCH $0.86 ▼2.4%" — the board's price field. Pure. */
+export function priceFieldText(usd: number, change24h: number | null): string {
+  const trend = trendOf(change24h);
+  const change =
+    change24h === null || trend === "flat"
+      ? ""
+      : ` ${trend === "up" ? "▲" : "▼"}${Math.abs(change24h).toFixed(1)}%`;
+  return `XCH ${formatUsd(usd)}${change}`;
+}
 
 /** A `▮`/`·` fill bar `width` chars wide. Pure. */
 export function mempoolGauge(size: number, width: number, full = 5000): string {
@@ -36,11 +59,11 @@ export function detailBlockLabel(
 ): string {
   switch (status) {
     case "loaded":
-      return `BLOCK ${height}   ${spendCount} SPENDS   ${fees} MOJO FEES`;
+      return `BLOCK ${height}   ${spendCount} SPENDS   FEES ${feesText(fees)} XCH`;
     case "empty":
       return `BLOCK ${height}   NO SPENDS THIS BLOCK`;
     case "loading":
-      return `BLOCK ${height}   LOADING…`;
+      return `BLOCK ${height}   LOADING...`;
     case "error":
       return `BLOCK ${height}   COULD NOT LOAD`;
   }
@@ -54,7 +77,7 @@ export function statusRowText(mode: HeaderMode, clockText: string): string {
     mode === "detail"
       ? "★ BLOCK DETAIL"
       : mode === "history"
-        ? "★ HISTORY · SCROLL UP FOR LIVE"
+        ? "★ HISTORY" // the amber lamp + nav carry the way back; row 2's right end holds the price
         : "LIVE";
   return `${clockText}   ${status}`;
 }
@@ -63,6 +86,7 @@ export class Header {
   private readonly grid: FlapGrid;
   private clockText = "00:00:00";
   private mode: HeaderMode = "live";
+  private priceText = "";
 
   constructor(
     scene: THREE.Scene,
@@ -80,7 +104,7 @@ export class Header {
   setBlock(height: number, spendCount: number, fees: string): void {
     this.grid.setRow(
       0,
-      padR(`BLOCK ${height}   ${spendCount} SPENDS   ${fees} MOJO FEES`, BOARD_COLS)
+      padR(`BLOCK ${height}   ${spendCount} SPENDS   FEES ${feesText(fees)} XCH`, BOARD_COLS)
     );
   }
 
@@ -114,8 +138,20 @@ export class Header {
     this.renderStatusRow();
   }
 
+  /** A fresh quote riffles into the right end of the clock row. */
+  setPrice(usd: number, change24h: number | null): void {
+    this.priceText = priceFieldText(usd, change24h);
+    this.renderStatusRow();
+  }
+
   private renderStatusRow(): void {
-    this.grid.setRow(2, padR(statusRowText(this.mode, this.clockText), BOARD_COLS));
+    const status = statusRowText(this.mode, this.clockText);
+    this.grid.setRow(
+      2,
+      this.priceText
+        ? padR(status, BOARD_COLS - PRICE_COLS) + padL(this.priceText, PRICE_COLS)
+        : padR(status, BOARD_COLS)
+    );
   }
 
   update(dt: number): void {

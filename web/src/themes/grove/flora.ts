@@ -24,12 +24,18 @@ interface Wisp {
   baseScale: number;
 }
 
+/** Matches InstancedKind's grow animation, so a bloom's halo rises with its head. */
+const BLOOM_GROW_SECONDS = 1.6;
+
 interface BloomGlow {
   sprite: THREE.Sprite;
   /** a fainter flat pool of the same light on the ground, seating the bloom */
   pool: THREE.Mesh;
   /** settled glow level (mint starts hot, then decays toward the resting level) */
   base: number;
+  /** when its bloom was planted, and how high its head ends up once grown */
+  bornAt: number;
+  topY: number;
   /** per-instance phase so blooms breathe out of sync, not as one throb */
   phase: number;
 }
@@ -194,6 +200,9 @@ export class FloraSystem {
             blending: THREE.AdditiveBlending,
           })
         );
+        // hidden until a bloom claims the slot: three draws (and sorts) every
+        // visible sprite even at opacity 0, which was ~480 dead draw calls
+        sprite.visible = false;
         scene.add(sprite);
         const pool = new THREE.Mesh(
           new THREE.PlaneGeometry(1, 1),
@@ -207,8 +216,9 @@ export class FloraSystem {
           })
         );
         pool.rotation.x = -Math.PI / 2;
+        pool.visible = false;
         scene.add(pool);
-        return { sprite, pool, base: 0, phase: Math.random() * Math.PI * 2 };
+        return { sprite, pool, base: 0, bornAt: 0, topY: 0, phase: Math.random() * Math.PI * 2 };
       })
     );
 
@@ -224,6 +234,7 @@ export class FloraSystem {
         })
       );
       sprite.scale.setScalar(0.9);
+      sprite.visible = false; // until a DID claims it
       scene.add(sprite);
       return { sprite, meta: null, bornAt: 0, phase: Math.random() * 10, baseScale: 0.9 };
     });
@@ -279,9 +290,13 @@ export class FloraSystem {
         pose.height = (event.mint ? 1.35 : 1) * (0.9 + rand() * 0.3);
         const index = this.bloom[variant].plant(event, x, z, t, pose);
         const glow = this.bloomGlows[variant][index];
-        glow.sprite.position.set(x, 0.85 * pose.height, z);
+        glow.topY = 0.85 * pose.height;
+        glow.bornAt = t;
+        glow.sprite.position.set(x, 0, z);
         glow.base = event.mint ? 0.5 : 0.3;
-        glow.sprite.material.opacity = glow.base;
+        glow.sprite.material.opacity = 0; // update() rises it with the bloom
+        glow.sprite.visible = true;
+        glow.pool.visible = true;
         glow.sprite.scale.setScalar(event.mint ? 1.7 : 1.15);
         glow.pool.position.set(x, 0.05, z);
         glow.pool.scale.setScalar(event.mint ? 2.6 : 1.8);
@@ -295,6 +310,7 @@ export class FloraSystem {
         wisp.baseScale = 0.65 + rand() * 0.5;
         wisp.sprite.scale.setScalar(wisp.baseScale);
         wisp.sprite.position.set(x, 0, z);
+        wisp.sprite.visible = true;
         break;
       }
     }
@@ -320,9 +336,13 @@ export class FloraSystem {
         if (g.base > 0.3) g.base = Math.max(0.3, g.base - dt * 0.12);
         // gentle out-of-sync breathing on top of the settled level
         const breathe = 1 + breatheAmp * Math.sin(t * 0.7 + g.phase);
-        g.sprite.material.opacity = g.base * breathe;
+        // the halo rides up with the bloom as it grows instead of hanging at
+        // full height in mid-air for the first 1.6 s
+        const grown = easeOutCubic(Math.min(1, (t - g.bornAt) / BLOOM_GROW_SECONDS));
+        g.sprite.position.y = g.topY * grown;
+        g.sprite.material.opacity = g.base * breathe * grown;
         // a fainter ground pool of the same light seats the bloom
-        (g.pool.material as THREE.MeshBasicMaterial).opacity = g.base * 0.5 * breathe;
+        (g.pool.material as THREE.MeshBasicMaterial).opacity = g.base * 0.5 * breathe * grown;
       }
     }
     for (const wisp of this.wisps) {

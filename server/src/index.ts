@@ -5,6 +5,7 @@ import { CatRegistry } from "./classify/cats.js";
 import { CoinsetPoller } from "./ingest/coinset-poller.js";
 import { coinsetView } from "./ingest/coinset-view.js";
 import { MempoolTracker, coinsetMempoolTxIds } from "./ingest/mempool-tracker.js";
+import { PriceTracker } from "./ingest/price-tracker.js";
 import { Hub } from "./web/hub.js";
 import { RingBuffer } from "./web/ring-buffer.js";
 import { buildServer } from "./web/server.js";
@@ -94,6 +95,12 @@ const mempool = new MempoolTracker({
   intervalMs: POLL_INTERVAL_MS,
 });
 
+// XCH/USD spot for the scenes' price readouts; PRICE_POLL_MS=0 disables it
+const price = new PriceTracker({
+  onPrice: (event) => hub.publish([event]),
+  intervalMs: envInt("PRICE_POLL_MS", 120_000),
+});
+
 const poller = new CoinsetPoller(
   rpcView,
   {
@@ -163,6 +170,7 @@ const app = await buildServer(hub, media, log, { rpc: rpcView, cats, contentFilt
 await app.listen({ port: PORT, host: "0.0.0.0" });
 poller.start();
 mempool.start();
+price.start();
 log.info(
   {
     port: PORT,
@@ -177,6 +185,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     log.info({ signal }, "shutdown signal received");
     poller.stop();
     mempool.stop();
+    price.stop();
     cats.stop();
     await app.close();
     contentStore?.close();

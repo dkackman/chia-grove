@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import type { XZ } from "../shared/util.js";
 import { MINE } from "./palette.js";
+import { spiralRadius } from "./layout.js";
+import { WATER_LEVEL } from "./water.js";
 
 const BEACON_CAP = 12;
 const TORCH_CAP = 60;
+const RIM_MARGIN = 1.5; // torches stand this far off the island's outer tiles
 const BURST_N = 80;
 
 export function torchGeometry(): THREE.BufferGeometry {
@@ -68,19 +71,16 @@ export class Vfx {
     this.torches = [];
     this.flames = [];
     for (let i = 0; i < TORCH_CAP; i++) {
-      const angle = (i / TORCH_CAP) * Math.PI * 2;
-      const r = 40;
       const torch = new THREE.Mesh(torchGeo, torchMat);
-      torch.position.set(Math.cos(angle) * r, 0, Math.sin(angle) * r);
       torch.visible = false;
       scene.add(torch);
       const flame = new THREE.Sprite(flameMat());
       flame.scale.setScalar(0.9);
-      flame.position.copy(torch.position).setY(0.7);
       scene.add(flame);
       this.torches.push(torch);
       this.flames.push(flame);
     }
+    this.setRimRadius(spiralRadius(1));
 
     // creeper burst (reorg)
     const pos = new Float32Array(BURST_N * 3);
@@ -106,6 +106,20 @@ export class Vfx {
     );
     this.burst.visible = false;
     scene.add(this.burst);
+  }
+
+  /**
+   * Stand the torch ring just off the island's current shore, in the shallows.
+   * A fixed ring sat far out at sea on a young island and ended up buried
+   * inside terrain once the spiral grew past it.
+   */
+  setRimRadius(islandRadius: number): void {
+    const r = islandRadius + RIM_MARGIN;
+    for (let i = 0; i < this.torches.length; i++) {
+      const angle = (i / this.torches.length) * Math.PI * 2;
+      this.torches[i].position.set(Math.cos(angle) * r, WATER_LEVEL, Math.sin(angle) * r);
+      this.flames[i].position.copy(this.torches[i].position).setY(WATER_LEVEL + 0.7);
+    }
   }
 
   /** Mint flag → fire a beacon beam from the block's chunk. */

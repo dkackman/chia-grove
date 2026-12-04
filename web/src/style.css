@@ -170,6 +170,14 @@ body {
   margin-top: 6px;
 }
 
+#legend-credit {
+  margin-top: 6px;
+  font-size: 11px;
+  color: rgba(185, 255, 217, 0.6);
+}
+#legend-credit a {
+  color: #5ef0a0;
+}
 #legend-tip {
   margin-top: 10px;
   padding-top: 8px;
@@ -710,16 +718,31 @@ body {
   pointer-events: none;
   white-space: nowrap;
 }
-#timelord-hud > span:first-child {
+#timelord-hud .pills {
+  display: flex;
+  gap: 6px;
+}
+#timelord-hud .pill {
   padding: 5px 12px;
   border-radius: 999px;
   background: rgba(4, 10, 20, 0.6);
   border: 1px solid rgba(64, 204, 255, 0.25);
   backdrop-filter: blur(6px);
 }
-#timelord-hud.history > span:first-child {
+#timelord-hud.history .pill:first-child {
   color: #ffd9a8;
   border-color: rgba(255, 179, 71, 0.4);
+}
+#timelord-hud .price {
+  color: #dfe8ff;
+}
+#timelord-hud .price.up {
+  color: #9dffc8;
+  border-color: rgba(61, 220, 132, 0.35);
+}
+#timelord-hud .price.down {
+  color: #ffb3a8;
+  border-color: rgba(255, 120, 100, 0.35);
 }
 #timelord-hud button {
   pointer-events: auto;
@@ -742,5 +765,9 @@ body {
   }
   #timelord-hud .hint {
     display: none;
+  }
+  #timelord-hud .pills {
+    flex-direction: column-reverse;
+    align-items: center;
   }
 }

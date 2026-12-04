@@ -302,6 +302,9 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
    */
   function startsMigration(event: BlockEvent): boolean {
     if (reducedMotion || !(event.mempoolIncluded && event.mempoolIncluded > 0)) return false;
+    // a hidden tab freezes `t` (no rAF) while the feed keeps dispatching, so a
+    // hold would never expire and everything would pile up behind it
+    if (document.hidden) return false;
     const head = blocks.get(headSeq);
     if (!head || event.height <= head.height) return false;
     if (Date.now() / 1000 - event.timestamp > MIGRATE_FRESH_SECONDS) return false;
@@ -316,16 +319,19 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
   let migrated: GroveEvent | null = null;
 
   function release(): void {
-    while (held.length > 0 && t >= holdUntil) {
-      const event = held[0];
+    // walk with an index and trim once: shift() per event is O(n²) on a backlog
+    let next = 0;
+    while (next < held.length && t >= holdUntil) {
+      const event = held[next];
       if (event.type === "block" && event !== migrated && startsMigration(event)) {
         migrated = event;
         holdUntil = t + MIGRATE_HOLD_SECONDS;
-        return;
+        break;
       }
-      held.shift();
+      next++;
       handle(event);
     }
+    if (next > 0) held.splice(0, next);
   }
 
   feed.onEvent((event: GroveEvent) => {

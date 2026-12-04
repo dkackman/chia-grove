@@ -5,9 +5,9 @@ import * as THREE from "three";
 // full printable-ASCII symbol block is included because CAT names use it on
 // occasion; anything outside this set (emoji, accents) falls back to ▮.
 const PUNCT = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"; // all 32 printable ASCII symbols
-const SPECIAL = "▸★▮·×"; // markers: block-start ▸, mint ★, missing-glyph ▮, mid-dot ·, times ×
+const SPECIAL = "▸★▮·×▲▼"; // markers: block-start ▸, mint ★, missing-glyph ▮, mid-dot ·, times ×, price trend ▲▼
 export const GLYPHS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" + PUNCT + SPECIAL;
-export const ATLAS_COLS = 9; // 9×9 = 81 cells ≥ GLYPHS.length (74)
+export const ATLAS_COLS = 9; // 9×9 = 81 cells ≥ GLYPHS.length (76)
 
 const INDEX = new Map<string, number>();
 for (let i = 0; i < GLYPHS.length; i++) INDEX.set(GLYPHS[i], i);

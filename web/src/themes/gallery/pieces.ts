@@ -127,6 +127,12 @@ export class Pieces {
     this.lights = new PictureLights(scene, cap);
   }
 
+  /** A load that will never reach add() (dropped, failed, timed out) forgets its pending flag. */
+  forgetPending(launcherId: string): void {
+    this.pendingSensitive.get(launcherId)?.dispose();
+    this.pendingSensitive.delete(launcherId);
+  }
+
   add(event: SproutEvent, texture: THREE.Texture, video?: HTMLVideoElement): void {
     // a content-flag beat the art to the wall (common for slower-loading video
     // NFTs) — hang the remembered placeholder instead of the now-stale art
@@ -369,6 +375,7 @@ export class Pieces {
     if (mat.map instanceof THREE.VideoTexture) return; // already swapped
     const old = mat.map;
     mat.map = new THREE.VideoTexture(video);
+    mat.map.colorSpace = THREE.SRGBColorSpace;
     mat.needsUpdate = true;
     old?.dispose();
     // Remove from explicit map — retire() will now find the video via duck-type
@@ -398,12 +405,19 @@ export class Pieces {
   /**
    * Blur an already-hung NFT after a late content-flag: hang the neutral
    * placeholder. If the NFT isn't hung yet (its art is still loading), the
-   * placeholder is remembered and applied by add() once the art lands instead.
+   * placeholder is remembered and applied by add() once the art lands instead —
+   * but only while that art is actually `loading`. A flag for an NFT that has
+   * wrapped off the wall, failed, or will never hang is dropped; remembering
+   * those too grew this map (and its textures) without bound.
    */
-  markSensitive(launcherId: string, placeholder: THREE.Texture): boolean {
+  markSensitive(launcherId: string, placeholder: THREE.Texture, loading = true): boolean {
     const slotId = this.byLauncher.get(launcherId);
     const piece = slotId === undefined ? null : this.slots[slotId];
     if (slotId === undefined || !piece) {
+      if (!loading) {
+        placeholder.dispose();
+        return false;
+      }
       this.pendingSensitive.get(launcherId)?.dispose(); // drop a stale earlier flag
       this.pendingSensitive.set(launcherId, placeholder);
       return false;

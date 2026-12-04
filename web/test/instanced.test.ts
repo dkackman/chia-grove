@@ -132,8 +132,20 @@ test("update() marks only touched instances' matrix ranges dirty, not the whole 
   kind.plant(meta(1), 0, 0, 0, { ...FLAT });
   kind.plant(meta(2), 1, 0, 0, { ...FLAT });
   kind.update(5, 1); // settle both — writes each instance's matrix once
-  const starts = kind.mesh.instanceMatrix.updateRanges.map((r) => r.start).sort((a, b) => a - b);
-  expect(starts).toEqual([0, 16]); // instances 0 and 1 (16 floats/matrix) — not all 8 cap slots
+  // one coalesced range over instances 0..1 (16 floats/matrix) — not all 8 cap slots
+  expect(kind.mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 32 }]);
+});
+
+test("a swaying update uploads one range spanning the live slots, not one per slot", () => {
+  const kind = makeKind(8);
+  kind.plant(meta(1), 0, 0, 0, { ...FLAT });
+  kind.plant(meta(2), 1, 0, 0, { ...FLAT });
+  kind.plant(meta(3), 2, 0, 0, { ...FLAT });
+  kind.update(5, 1); // structural: full drawn range
+  kind.clearWhere((m) => m.height === 1); // slot 0 cleared
+  kind.update(6, 1); // structural again
+  kind.update(7, 0.5); // gusting, nothing structural: only live slots 1..2
+  expect(kind.mesh.instanceMatrix.updateRanges).toEqual([{ start: 16, count: 32 }]);
 });
 
 test("clearWhere() marks only the zeroed instance's matrix range dirty", () => {
