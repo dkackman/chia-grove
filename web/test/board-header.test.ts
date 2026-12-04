@@ -79,6 +79,16 @@ test("statusRowText shows LIVE, HISTORY, or DETAIL depending on mode", () => {
 });
 
 test("priceFieldText fits its columns and uses only flap glyphs", () => {
+  for (const [usd, change] of [
+    [999.996, 12.3],
+    [0.86, -150],
+    [1234.5, 250],
+    [0.0123, -99.96],
+  ] as const) {
+    const text = priceFieldText(usd, change);
+    expect(text.length, text).toBeLessThanOrEqual(PRICE_COLS);
+    expect(text.endsWith("%") || (!text.includes("▲") && !text.includes("▼")), text).toBe(true);
+  }
   expect(priceFieldText(0.860205, -2.396)).toBe("XCH $0.86 ▼2.4%");
   expect(priceFieldText(12.4, 3)).toBe("XCH $12.40 ▲3.0%");
   expect(priceFieldText(0.86, null)).toBe("XCH $0.86");

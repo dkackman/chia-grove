@@ -77,7 +77,7 @@ export class PriceGlyphs {
 
   constructor(
     scene: THREE.Scene,
-    private readonly reducedMotion: boolean
+    private reducedMotion: boolean
   ) {
     const sign = new PriceSign(CANVAS_W, CANVAS_H, paintGlyphs);
     this.mat = new THREE.MeshBasicMaterial({
@@ -95,6 +95,10 @@ export class PriceGlyphs {
     scene.add(this.plate);
     // the flash needs scene time, which the quote doesn't carry: stamp it next update
     sign.onQuote(() => (this.pendingFlash = true));
+  }
+
+  setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
   }
 
   /** Re-pin to the corner after the camera has moved this frame, and animate the glow. */

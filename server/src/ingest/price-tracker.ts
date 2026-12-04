@@ -41,6 +41,7 @@ export class PriceTracker {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private failures = 0;
   private stopped = true;
+  private generation = 0; // bumped by start/stop, so a stale loop never reschedules
   private readonly fetchImpl: typeof fetch;
   private readonly intervalMs: number;
   private readonly timeoutMs: number;
@@ -59,11 +60,12 @@ export class PriceTracker {
   start(): void {
     if (this.intervalMs <= 0 || !this.stopped) return;
     this.stopped = false;
-    void this.tick();
+    void this.tick(++this.generation);
   }
 
   stop(): void {
     this.stopped = true;
+    this.generation++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
   }
@@ -87,7 +89,7 @@ export class PriceTracker {
     }
   }
 
-  private async tick(): Promise<void> {
+  private async tick(generation: number): Promise<void> {
     let delay = this.intervalMs;
     try {
       await this.poll();
@@ -99,8 +101,8 @@ export class PriceTracker {
         "price fetch failed"
       );
     }
-    if (this.stopped) return;
-    this.timer = setTimeout(() => void this.tick(), delay);
+    if (this.stopped || generation !== this.generation) return;
+    this.timer = setTimeout(() => void this.tick(generation), delay);
     this.timer.unref?.();
   }
 }

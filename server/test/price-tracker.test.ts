@@ -47,3 +47,30 @@ test("start with a non-positive interval never fetches", () => {
   new PriceTracker({ onPrice: () => {}, fetchImpl, intervalMs: 0 }).start();
   expect(fetchImpl).not.toHaveBeenCalled();
 });
+
+test("stop() then start() while a fetch is in flight leaves a single poll loop", async () => {
+  vi.useFakeTimers();
+  try {
+    const pending: Array<() => void> = [];
+    const fetchImpl = vi.fn(
+      () =>
+        new Promise<Response>((resolve) =>
+          pending.push(() => resolve(new Response(JSON.stringify({ chia: { usd: 1 } }))))
+        )
+    );
+    const tracker = new PriceTracker({ onPrice: () => {}, fetchImpl, intervalMs: 1000 });
+    tracker.start(); // fetch #1, still in flight
+    tracker.stop();
+    tracker.start(); // fetch #2
+    for (const resolve of pending.splice(0)) resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    for (const resolve of pending.splice(0)) resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchImpl).toHaveBeenCalledTimes(3); // one loop rescheduled, not two
+    tracker.stop();
+  } finally {
+    vi.useRealTimers();
+  }
+});

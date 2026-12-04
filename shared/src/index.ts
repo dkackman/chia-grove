@@ -75,6 +75,9 @@ export interface ReorgEvent {
  * publishes a fresh quote every few minutes. Like AmbientEvent it is sticky
  * (the latest one rides along in every Snapshot) rather than buffered.
  */
+/** A quote older than this (seconds, by its `at`) is not shown as current. */
+export const PRICE_STALE_SECONDS = 60 * 60;
+
 export interface PriceEvent {
   type: "price";
   usd: number;

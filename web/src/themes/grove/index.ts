@@ -30,6 +30,7 @@ export const grove: Visualization = {
     runtime.onReducedMotionChange((reduced) => {
       flora.setReducedMotion(reduced);
       fireflies.setReducedMotion(reduced);
+      priceGlyphs.setReducedMotion(reduced);
     });
     // faint luminescent spores drifting on the night breeze — atmosphere only
     const motes = new Motes(runtime.scene, {

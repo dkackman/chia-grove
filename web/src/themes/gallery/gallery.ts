@@ -502,7 +502,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
       ease = reducedMotion ? 1 : Math.min(dt * (manual ? 6 : 0.9), 1);
     }
     camera.position.lerp(panTarget, ease);
-    plaque.follow(camera.position.x, dt);
+    plaque.follow(camera.position.x, dt, reducedMotion);
     tmpLook.lerp(lookTarget, ease);
     camera.lookAt(tmpLook);
     wall.follow(camera.position.x);

@@ -1,4 +1,5 @@
 import type { AmbientEvent, GroveEvent, Hello, Batch, PriceEvent } from "@grove/shared";
+import { PRICE_STALE_SECONDS } from "@grove/shared";
 import { PROTOCOL_VERSION } from "@grove/shared";
 import type { RingBuffer } from "./ring-buffer.js";
 import { log } from "../logger.js";
@@ -36,7 +37,9 @@ export class Hub {
     socket.send(JSON.stringify(hello));
     const events: GroveEvent[] = this.buffer.snapshot();
     if (this.lastAmbient) events.push(this.lastAmbient);
-    if (this.lastPrice) events.push(this.lastPrice);
+    // a quote left over from a long price-API outage would read as current
+    const price = this.lastPrice;
+    if (price && Date.now() / 1000 - price.at <= PRICE_STALE_SECONDS) events.push(price);
     socket.send(JSON.stringify({ type: "snapshot", events }));
     this.clients.add(socket);
   }

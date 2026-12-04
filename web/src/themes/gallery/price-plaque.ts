@@ -91,8 +91,8 @@ export class PricePlaque {
   }
 
   /** Ease along the wall after the camera so the plaque rides with the view. */
-  follow(cameraX: number, dt: number): void {
+  follow(cameraX: number, dt: number, reducedMotion = false): void {
     const x = this.group.position.x;
-    this.group.position.x = x + (cameraX - x) * Math.min(1, dt * 1.5);
+    this.group.position.x = x + (cameraX - x) * (reducedMotion ? 1 : Math.min(1, dt * 1.5));
   }
 }

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import {
   currentPrice,
   formatChange,
@@ -14,7 +14,7 @@ import {
 afterEach(resetPrice);
 
 const quote = (usd: number, change24h: number | null = 1) =>
-  ({ type: "price", usd, change24h, at: 1 }) as const;
+  ({ type: "price", usd, change24h, at: Math.floor(Date.now() / 1000) }) as const;
 
 test("formatUsd picks precision by magnitude", () => {
   expect(formatUsd(0.860205)).toBe("$0.86");
@@ -52,4 +52,26 @@ test("notePrice records quotes and notifies; late subscribers get the current on
   notePrice(quote(1.1));
   expect(seen).toEqual([0.9, 1.1]);
   expect(late).toEqual([0.9]);
+});
+
+test("a stale quote is ignored on arrival and expires from currentPrice", () => {
+  const nowS = Math.floor(Date.now() / 1000);
+  notePrice({ type: "price", usd: 0.5, change24h: null, at: nowS - 2 * 60 * 60 });
+  expect(currentPrice()).toBeNull();
+
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(nowS * 1000);
+    notePrice(quote(0.9));
+    expect(currentPrice()?.usd).toBe(0.9);
+    vi.setSystemTime((nowS + 61 * 60) * 1000); // past PRICE_STALE_SECONDS, no fresh quote
+    expect(currentPrice()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("formatUsd never shows $1,000.00", () => {
+  expect(formatUsd(999.996)).toBe("$1,000");
+  expect(formatUsd(999.99)).toBe("$999.99");
 });

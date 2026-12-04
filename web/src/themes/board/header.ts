@@ -17,8 +17,10 @@ export function priceFieldText(usd: number, change24h: number | null): string {
   const change =
     change24h === null || trend === "flat"
       ? ""
-      : ` ${trend === "up" ? "▲" : "▼"}${Math.abs(change24h).toFixed(1)}%`;
-  return `XCH ${formatUsd(usd)}${change}`;
+      : ` ${trend === "up" ? "▲" : "▼"}${Math.abs(change24h).toFixed(Math.abs(change24h) >= 99.95 ? 0 : 1)}%`;
+  const base = `XCH ${formatUsd(usd)}`;
+  // never let the field truncate mid-number: drop the change before that
+  return (base + change).length <= PRICE_COLS ? base + change : base;
 }
 
 /** A `▮`/`·` fill bar `width` chars wide. Pure. */

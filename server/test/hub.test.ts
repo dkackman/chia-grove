@@ -146,7 +146,12 @@ test("hard-limit eviction uses terminate, not graceful close", () => {
 
 test("price is sticky: only the latest quote rides in a new client's snapshot", () => {
   const hub = makeHub();
-  const quote = (usd: number) => ({ type: "price" as const, usd, change24h: 1.5, at: 1 });
+  const quote = (usd: number) => ({
+    type: "price" as const,
+    usd,
+    change24h: 1.5,
+    at: Math.floor(Date.now() / 1000),
+  });
   hub.publish([blockEvent(1)]);
   hub.publish([quote(0.8)]);
   hub.publish([quote(0.9)]);
@@ -162,4 +167,13 @@ test("slow client skips a standalone price batch", () => {
   socket.bufferedAmount = 100 * 1024;
   hub.publish([{ type: "price", usd: 1, change24h: null, at: 1 }]);
   expect(socket.sent).toHaveLength(2); // hello + snapshot only
+});
+
+test("a stale price is left out of a new client's snapshot", () => {
+  const hub = makeHub();
+  const hoursAgo = Math.floor(Date.now() / 1000) - 2 * 60 * 60;
+  hub.publish([{ type: "price", usd: 0.8, change24h: null, at: hoursAgo }]);
+  const socket = new FakeSocket();
+  hub.add(socket);
+  expect(socket.parsed()[1]).toEqual({ type: "snapshot", events: [] });
 });

@@ -1,4 +1,5 @@
 import type { GroveEvent, PriceEvent } from "@grove/shared";
+import { PRICE_STALE_SECONDS } from "@grove/shared";
 
 /**
  * Client-side XCH/USD state. The feed delivers a `price` event every couple of
@@ -9,8 +10,11 @@ import type { GroveEvent, PriceEvent } from "@grove/shared";
 let current: PriceEvent | null = null;
 const listeners = new Set<(price: PriceEvent) => void>();
 
+const isFresh = (price: PriceEvent) => Date.now() / 1000 - price.at <= PRICE_STALE_SECONDS;
+
+/** The latest quote, or null if none has arrived or it has gone stale. */
 export function currentPrice(): PriceEvent | null {
-  return current;
+  return current && isFresh(current) ? current : null;
 }
 
 /** Subscribe to fresh quotes; fires immediately when one is already known. */
@@ -22,7 +26,7 @@ export function onPrice(fn: (price: PriceEvent) => void): () => void {
 
 /** Feed hook: records `price` events and ignores everything else. */
 export function notePrice(event: GroveEvent): void {
-  if (event.type !== "price") return;
+  if (event.type !== "price" || !isFresh(event)) return;
   current = event;
   for (const fn of listeners) fn(event);
 }
@@ -36,7 +40,8 @@ export function resetPrice(): void {
 /** "$0.86", "$12.40", "$1,234"; sub-dime prices keep four places. */
 export function formatUsd(usd: number): string {
   if (!Number.isFinite(usd)) return "$—";
-  const digits = usd >= 1000 ? 0 : usd >= 0.1 ? 2 : 4;
+  // decided on the rounded value, so 999.996 reads "$1,000", not "$1,000.00"
+  const digits = usd >= 999.995 ? 0 : usd >= 0.1 ? 2 : 4;
   return `$${usd.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
