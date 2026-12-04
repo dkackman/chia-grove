@@ -3,8 +3,25 @@ import { FlapGrid } from "./flapgrid.js";
 import { BOARD_COLS, clampFrac } from "./rows.js";
 import { mojosToXch } from "../../ui/format.js";
 import type { DetailStatus } from "./detail.js";
+import { formatUsd, trendOf } from "../../ui/price.js";
 
 const padR = (s: string, n: number) => s.slice(0, n).padEnd(n);
+const padL = (s: string, n: number) => s.slice(0, n).padStart(n);
+
+/** Right-hand columns of row 2 reserved for the XCH/USD quote. */
+export const PRICE_COLS = 18;
+
+/** "XCH $0.86 ▼2.4%" — the board's price field. Pure. */
+export function priceFieldText(usd: number, change24h: number | null): string {
+  const trend = trendOf(change24h);
+  const change =
+    change24h === null || trend === "flat"
+      ? ""
+      : ` ${trend === "up" ? "▲" : "▼"}${Math.abs(change24h).toFixed(Math.abs(change24h) >= 99.95 ? 0 : 1)}%`;
+  const base = `XCH ${formatUsd(usd)}`;
+  // never let the field truncate mid-number: drop the change before that
+  return (base + change).length <= PRICE_COLS ? base + change : base;
+}
 
 /** A `▮`/`·` fill bar `width` chars wide. Pure. */
 export function mempoolGauge(size: number, width: number, full = 5000): string {
@@ -72,7 +89,7 @@ export function detailBlockLabel(
     case "empty":
       return `BLOCK ${height}   NO SPENDS THIS BLOCK`;
     case "loading":
-      return `BLOCK ${height}   LOADING…`;
+      return `BLOCK ${height}   LOADING...`;
     case "error":
       return `BLOCK ${height}   COULD NOT LOAD`;
   }
@@ -82,23 +99,30 @@ export type HeaderMode = "live" | "history" | "detail";
 
 /**
  * Row-2 (clock + status) text. Live mode also shows how long ago the newest
- * block landed when `sinceBlock` (seconds) is known. Pure.
+ * block landed when `sinceBlock` (seconds) is known. `compact` is the short
+ * form used while the price field holds row 2's right end: it fits in
+ * `BOARD_COLS - PRICE_COLS`. Pure.
  */
 export function statusRowText(
   mode: HeaderMode,
   clockText: string,
-  sinceBlock: number | null = null
+  sinceBlock: number | null = null,
+  compact = false
 ): string {
   if (mode === "detail") return `${clockText}   ★ BLOCK DETAIL`;
-  if (mode === "history") return `${clockText}   ★ HISTORY · SCROLL UP FOR LIVE`;
-  const ago = sinceBlock === null ? "" : `   LAST BLOCK ${agoText(sinceBlock)} AGO`;
-  return `${clockText}   LIVE${ago}`;
+  if (mode === "history")
+    return compact ? `${clockText}   ★ HISTORY` : `${clockText}   ★ HISTORY · SCROLL UP FOR LIVE`;
+  if (sinceBlock === null) return `${clockText}   LIVE`;
+  return compact
+    ? `${clockText}   LIVE · ${agoText(sinceBlock)} AGO`
+    : `${clockText}   LIVE   LAST BLOCK ${agoText(sinceBlock)} AGO`;
 }
 
 export class Header {
   private readonly grid: FlapGrid;
   private clockText = "00:00:00";
   private mode: HeaderMode = "live";
+  private priceText = "";
   private blockTime: number | null = null; // unix seconds of the newest live block
   private now: number | null = null; // unix seconds at the last tick
 
@@ -155,9 +179,22 @@ export class Header {
     this.renderStatusRow();
   }
 
+  /** A fresh quote riffles into the right end of the clock row. */
+  setPrice(usd: number, change24h: number | null): void {
+    this.priceText = priceFieldText(usd, change24h);
+    this.renderStatusRow();
+  }
+
   private renderStatusRow(): void {
     const since = this.blockTime === null || this.now === null ? null : this.now - this.blockTime;
-    this.grid.setRow(2, padR(statusRowText(this.mode, this.clockText, since), BOARD_COLS));
+    const compact = this.priceText !== "";
+    const status = statusRowText(this.mode, this.clockText, since, compact);
+    this.grid.setRow(
+      2,
+      compact
+        ? padR(status, BOARD_COLS - PRICE_COLS) + padL(this.priceText, PRICE_COLS)
+        : padR(status, BOARD_COLS)
+    );
   }
 
   update(dt: number): void {

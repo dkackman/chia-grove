@@ -8,7 +8,8 @@ export type MediaKind = "image" | "video" | "audio";
 // v4: added ContentFlagEvent to GroveEvent union; SproutEvent gains signals[].
 // v5: removed signals[] from SproutEvent and ContentFlagEvent (never consumed by clients).
 // v6: BlockEvent gains optional mempoolIncluded/mempoolRemaining.
-export const PROTOCOL_VERSION = 6;
+// v7: added PriceEvent (XCH/USD spot) to the GroveEvent union.
+export const PROTOCOL_VERSION = 7;
 
 const VIDEO_EXT = new Set([".mp4", ".webm", ".ogv", ".mov"]);
 const AUDIO_EXT = new Set([".mp3", ".wav", ".ogg", ".oga", ".flac", ".aac"]);
@@ -69,6 +70,21 @@ export interface ReorgEvent {
   forkHeight: number;
 }
 
+/**
+ * XCH spot price in USD. Not chain data: the server polls a market API and
+ * publishes a fresh quote every few minutes. Like AmbientEvent it is sticky
+ * (the latest one rides along in every Snapshot) rather than buffered.
+ */
+/** A quote older than this (seconds, by its `at`) is not shown as current. */
+export const PRICE_STALE_SECONDS = 60 * 60;
+
+export interface PriceEvent {
+  type: "price";
+  usd: number;
+  change24h: number | null; // percent over the last 24 h, when the source reports it
+  at: number; // unix seconds the quote was taken
+}
+
 export interface ContentFlagEvent {
   type: "content-flag";
   launcherId: string;
@@ -83,7 +99,8 @@ export interface Hello {
   appVersion: string;
 }
 
-export type GroveEvent = BlockEvent | SproutEvent | AmbientEvent | ReorgEvent | ContentFlagEvent;
+export type GroveEvent =
+  BlockEvent | SproutEvent | AmbientEvent | ReorgEvent | ContentFlagEvent | PriceEvent;
 
 export interface Snapshot {
   type: "snapshot";

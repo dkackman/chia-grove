@@ -3,6 +3,7 @@ import { Motes } from "../shared/motes.js";
 import { startGrove } from "./grove.js";
 import { FloraSystem } from "./flora.js";
 import { Fireflies } from "./fireflies.js";
+import { PriceGlyphs } from "./price-glyphs.js";
 
 export const grove: Visualization = {
   id: "grove",
@@ -23,11 +24,13 @@ export const grove: Visualization = {
     const flora = new FloraSystem(runtime.scene, runtime.reducedMotion);
     const clockRef = { t: 0 };
     runtime.setSproutHandler((event, blockPos) => flora.plant(event, blockPos, clockRef.t));
+    const priceGlyphs = new PriceGlyphs(runtime.scene, runtime.reducedMotion);
     const fireflies = new Fireflies(runtime.scene, runtime.reducedMotion ? 150 : 400);
     fireflies.setReducedMotion(runtime.reducedMotion);
     runtime.onReducedMotionChange((reduced) => {
       flora.setReducedMotion(reduced);
       fireflies.setReducedMotion(reduced);
+      priceGlyphs.setReducedMotion(reduced);
     });
     // faint luminescent spores drifting on the night breeze — atmosphere only
     const motes = new Motes(runtime.scene, {
@@ -65,6 +68,7 @@ export const grove: Visualization = {
       flora.update(t, dt);
       fireflies.update(t, dt);
       motes.update(t, dt);
+      priceGlyphs.update(t, runtime.camera);
       for (const fn of frameCallbacks) fn();
     });
     return {

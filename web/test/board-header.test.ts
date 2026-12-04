@@ -1,13 +1,16 @@
 import { expect, test } from "vitest";
 import {
+  PRICE_COLS,
   agoText,
   blockLabel,
   detailBlockLabel,
   feesText,
   mempoolGauge,
+  priceFieldText,
   statusRowText,
 } from "../src/themes/board/header.js";
 import { BOARD_COLS } from "../src/themes/board/rows.js";
+import { charToGlyph } from "../src/themes/board/glyphs.js";
 
 test("empty mempool is an empty bar of the requested width", () => {
   const g = mempoolGauge(0, 10);
@@ -65,7 +68,7 @@ test("live status row shows time since the last block when known", () => {
 
 test("detailBlockLabel shows a status message for non-loaded states", () => {
   expect(detailBlockLabel(100, "empty", 0, "0")).toBe("BLOCK 100   NO SPENDS THIS BLOCK");
-  expect(detailBlockLabel(100, "loading", 0, "0")).toBe("BLOCK 100   LOADING…");
+  expect(detailBlockLabel(100, "loading", 0, "0")).toBe("BLOCK 100   LOADING...");
   expect(detailBlockLabel(100, "error", 0, "0")).toBe("BLOCK 100   COULD NOT LOAD");
 });
 
@@ -73,4 +76,33 @@ test("statusRowText shows LIVE, HISTORY, or DETAIL depending on mode", () => {
   expect(statusRowText("live", "01:02:03")).toBe("01:02:03   LIVE");
   expect(statusRowText("history", "01:02:03")).toBe("01:02:03   ★ HISTORY · SCROLL UP FOR LIVE");
   expect(statusRowText("detail", "01:02:03")).toBe("01:02:03   ★ BLOCK DETAIL");
+});
+
+test("priceFieldText fits its columns and uses only flap glyphs", () => {
+  for (const [usd, change] of [
+    [999.996, 12.3],
+    [0.86, -150],
+    [1234.5, 250],
+    [0.0123, -99.96],
+  ] as const) {
+    const text = priceFieldText(usd, change);
+    expect(text.length, text).toBeLessThanOrEqual(PRICE_COLS);
+    expect(text.endsWith("%") || (!text.includes("▲") && !text.includes("▼")), text).toBe(true);
+  }
+  expect(priceFieldText(0.860205, -2.396)).toBe("XCH $0.86 ▼2.4%");
+  expect(priceFieldText(12.4, 3)).toBe("XCH $12.40 ▲3.0%");
+  expect(priceFieldText(0.86, null)).toBe("XCH $0.86");
+  expect(priceFieldText(0.86, 0.01)).toBe("XCH $0.86");
+  const widest = priceFieldText(999.99, -99.9);
+  expect(widest.length).toBeLessThanOrEqual(PRICE_COLS);
+  for (const ch of widest.replaceAll(" ", "")) expect(charToGlyph(ch), ch).toBeGreaterThan(0);
+});
+
+test("the compact status leaves room for the price field", () => {
+  const room = BOARD_COLS - PRICE_COLS;
+  expect(statusRowText("history", "00:00:00", null, true)).toBe("00:00:00   ★ HISTORY");
+  expect(statusRowText("live", "01:02:03", 34, true)).toBe("01:02:03   LIVE · 0:34 AGO");
+  for (const mode of ["live", "history", "detail"] as const) {
+    expect(statusRowText(mode, "00:00:00", 3725, true).length).toBeLessThanOrEqual(room);
+  }
 });

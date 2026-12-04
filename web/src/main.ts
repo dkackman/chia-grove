@@ -3,6 +3,7 @@ import { resolveTheme, switchTheme, THEMES, THEME_STORAGE_KEY } from "./themes/i
 import { attachPicker } from "./ui/picker.js";
 import { BlockConsole } from "./ui/console.js";
 import { initLegend, type LegendHandle } from "./ui/legend.js";
+import { notePrice } from "./ui/price.js";
 import { shortcutFor } from "./ui/shortcuts.js";
 
 const canvas = document.getElementById("grove") as HTMLCanvasElement;
@@ -49,6 +50,8 @@ feed.onStatus((s, info) => {
   if (info.retryAt !== undefined) retryTicker = window.setInterval(tick, 1000);
 });
 
+// first listener, so the shared price store is current before any scene sees the event
+feed.onEvent(notePrice);
 // A chunk that fails to load is almost always a stale tab after a deploy (its
 // hashed scene chunk is gone) — reload once for the fresh HTML; if that also
 // fails, say so instead of looping.

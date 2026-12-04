@@ -33,7 +33,7 @@ const SCROLL_PX_PER_ROW = 30; // wheel delta per row scrolled
 const DRAG_THRESHOLD_PX = 8; // pointer travel before a press becomes a scroll-drag
 
 const DETAIL_MESSAGES: Record<Exclude<DetailStatus, "loaded">, string> = {
-  loading: "LOADING…",
+  loading: "LOADING...",
   empty: "NO SPENDS THIS BLOCK",
   error: "COULD NOT LOAD BLOCK",
 };
@@ -177,6 +177,7 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   }
 
   function returnToLive(pushUrl = true): void {
+    detail.cancel(); // a fetch still in flight must not drag the board back into detail
     mode = "live";
     detailMessage = null;
     scrollOffset = 0;
@@ -211,6 +212,9 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
         break;
       case "ambient":
         header.setAmbient(event.mempoolSize, event.netspace);
+        break;
+      case "price":
+        header.setPrice(event.usd, event.change24h);
         break;
       case "reorg":
         if (history.reorg(event.forkHeight)) ledgerDirty = true;
@@ -382,12 +386,14 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
     pickables: () => [ledger.mesh],
     metaFor: (object, instanceId) => {
       if (object !== ledger.mesh || instanceId === undefined) return null;
+      if (detailMessage !== null) return null; // loading/error: the rows behind the message are stale
       if (instanceId % BOARD_COLS < HEIGHT_COLS) return null; // height gutter: see pickHeight
       const row = displayRows[scrollOffset + ledger.rowOf(instanceId)];
       return row ? cardMetaFor(row) : null;
     },
     pickHeight: (object, instanceId) => {
       if (object !== ledger.mesh || instanceId === undefined) return null;
+      if (detailMessage !== null) return null;
       if (instanceId % BOARD_COLS >= HEIGHT_COLS) return null;
       const row = displayRows[scrollOffset + ledger.rowOf(instanceId)];
       return row ? row.height : null;

@@ -9,6 +9,7 @@ import { glowTexture } from "../shared/textures.js";
 import { GALLERY } from "./palette.js";
 import { WALL } from "./layout.js";
 import { createWall } from "./wall.js";
+import { PricePlaque } from "./price-plaque.js";
 import { createRoom } from "./room.js";
 import { Pieces } from "./pieces.js";
 import { Placard$ } from "./label.js";
@@ -82,6 +83,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
   });
 
   const wall = createWall(scene);
+  const plaque = new PricePlaque(scene);
   const room = createRoom(scene);
   const pieces = new Pieces(scene, reducedMotion ? 24 : 60);
   pieces.setReducedMotion(reducedMotion);
@@ -500,6 +502,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
       ease = reducedMotion ? 1 : Math.min(dt * (manual ? 6 : 0.9), 1);
     }
     camera.position.lerp(panTarget, ease);
+    plaque.follow(camera.position.x, dt, reducedMotion);
     tmpLook.lerp(lookTarget, ease);
     camera.lookAt(tmpLook);
     wall.follow(camera.position.x);

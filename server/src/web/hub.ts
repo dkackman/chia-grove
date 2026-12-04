@@ -1,4 +1,5 @@
-import type { AmbientEvent, GroveEvent, Hello, Batch } from "@grove/shared";
+import type { AmbientEvent, GroveEvent, Hello, Batch, PriceEvent } from "@grove/shared";
+import { PRICE_STALE_SECONDS } from "@grove/shared";
 import { PROTOCOL_VERSION } from "@grove/shared";
 import type { RingBuffer } from "./ring-buffer.js";
 import { log } from "../logger.js";
@@ -19,6 +20,7 @@ export interface WireSocket {
 export class Hub {
   private clients = new Set<WireSocket>();
   private lastAmbient: AmbientEvent | null = null;
+  private lastPrice: PriceEvent | null = null;
 
   constructor(
     private readonly buffer: RingBuffer<GroveEvent>,
@@ -35,6 +37,9 @@ export class Hub {
     socket.send(JSON.stringify(hello));
     const events: GroveEvent[] = this.buffer.snapshot();
     if (this.lastAmbient) events.push(this.lastAmbient);
+    // a quote left over from a long price-API outage would read as current
+    const price = this.lastPrice;
+    if (price && Date.now() / 1000 - price.at <= PRICE_STALE_SECONDS) events.push(price);
     socket.send(JSON.stringify({ type: "snapshot", events }));
     this.clients.add(socket);
   }
@@ -50,15 +55,18 @@ export class Hub {
   publish(events: GroveEvent[]): void {
     if (events.length === 0) return;
     for (const event of events) {
+      // ambient and price are sticky state, not history: only the latest rides
+      // along in a new client's snapshot, so they never crowd the ring buffer
       if (event.type === "ambient") this.lastAmbient = event;
+      else if (event.type === "price") this.lastPrice = event;
       else this.buffer.push(event);
     }
     // One framed message per publish call (one stringify, one send per client).
-    // Ambient is published on its own and stays droppable under backpressure;
-    // block/reorg batches are only dropped by terminating a dead socket.
+    // Ambient/price are published on their own and stay droppable under
+    // backpressure; block/reorg batches are only dropped by terminating a dead socket.
     const batch: Batch = { type: "batch", events };
     const data = JSON.stringify(batch);
-    const droppable = events.every((e) => e.type === "ambient");
+    const droppable = events.every((e) => e.type === "ambient" || e.type === "price");
     for (const socket of [...this.clients]) {
       if (socket.readyState !== OPEN || socket.bufferedAmount > HARD_LIMIT) {
         log.warn(

@@ -42,7 +42,7 @@ export function initLegend(active: Visualization): LegendHandle {
     item.append(swatch, label);
     list.appendChild(item);
   }
-  body.append(picker, list, buildTipJar());
+  body.append(picker, list, buildPriceCredit(), buildTipJar());
 
   let collapsed = localStorage.getItem(COLLAPSED_KEY) === "1";
   const render = () => {
@@ -109,6 +109,20 @@ function wireThemeSelect(select: HTMLSelectElement, activeId: string): void {
     if (!fromKey) commit();
   });
   select.addEventListener("blur", commit);
+}
+
+// CoinGecko's free API asks for attribution wherever its data is shown; every
+// scene shows the XCH/USD quote, so the credit lives in the shared legend.
+function buildPriceCredit(): HTMLDivElement {
+  const credit = document.createElement("div");
+  credit.id = "legend-credit";
+  const link = document.createElement("a");
+  link.href = "https://www.coingecko.com/en/coins/chia";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = "CoinGecko";
+  credit.append("XCH price data by ", link);
+  return credit;
 }
 
 // xchtip.app embeddable tip widget. The script boots on load, finds its own

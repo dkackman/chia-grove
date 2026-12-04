@@ -10,6 +10,7 @@ import { FARM } from "./palette.js";
 import { CropSystem } from "./crops.js";
 import { PASS_SECONDS, Tractor } from "./tractor.js";
 import { createField } from "./field.js";
+import { createMarketSign } from "./market-sign.js";
 import { createScenery } from "./scenery.js";
 import { createProps } from "./props.js";
 import { createFarmSky } from "./sky.js";
@@ -65,6 +66,7 @@ export const farm: Visualization = {
     const field = createField(scene, reducedMotion, anisotropy);
     createScenery(scene);
     createProps(scene);
+    createMarketSign(scene);
     const glow = glowTexture();
     const crops = new CropSystem(scene, glow);
     const tractor = new Tractor(scene, reducedMotion, glow);

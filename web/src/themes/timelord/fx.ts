@@ -136,6 +136,12 @@ export class Fx {
         r.mesh.visible = false;
         continue;
       }
+      if (p < 0) {
+        // scheduled for later (e.g. on infusion): hold it collapsed until then,
+        // otherwise the cubic ease goes negative and draws a huge inverted ring
+        r.mesh.scale.setScalar(1e-4);
+        continue;
+      }
       const eased = 1 - (1 - p) ** 3;
       r.mesh.scale.setScalar(0.2 + eased * r.radius);
       r.uniforms.uProgress.value = p;
@@ -145,6 +151,10 @@ export class Fx {
       const p = (t - f.bornAt) / f.life;
       if (p >= 1) {
         f.sprite.visible = false;
+        continue;
+      }
+      if (p < 0) {
+        f.sprite.material.opacity = 0; // not born yet
         continue;
       }
       const swell = Math.sin(Math.min(1, p * 2.2) * Math.PI * 0.5);

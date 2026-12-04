@@ -21,7 +21,7 @@ Every theme gets its renderer and frame loop from `createRenderLoop(canvas)`: `l
 Shared `THREE.InstancedMesh` wrapper used by all themes:
 
 - Constructor accepts `THREE.Material | THREE.Material[]` (array enables per-face BoxGeometry materials).
-- `mesh.count` starts at 0 and grows as `plant()` is called — large caps (e.g. 6 000 for terrain) are cheap until filled.
+- `mesh.count` starts at 0 and grows as `plant()` is called — large caps (e.g. 10 000 for mine terrain) are cheap until filled.
 - `Pose` has an optional `y?: number` for vertical offset (used by mine for terrain elevation).
 - `clearWhere(predicate)` zeroes matching slots by scale-0 matrix — used for reorg culling without a full clear.
 - `boundsRadius` / `boundsCenterY` constructor params pin the bounding sphere so raycasting works before the spiral fills out.
@@ -99,7 +99,7 @@ Minecraft-inspired voxel island: one contiguous landmass on one global integer v
 
 "The Big Board" — a Solari split-flap departure board rendering the chain as a live spend ledger. Each spend flips in as a new row (per-character riffle via `FlapGrid`, an instanced cell grid with a per-instance glyph attribute); a header strip shows block (fees in XCH)/mempool/netspace/clock and, when live, `LAST BLOCK m:ss AGO`; the wheel or a vertical pointer drag (8 px threshold, so taps still pick) scrolls back through history (newest-first, with a LIVE/HISTORY header marker), and reorg riffles rows back to the fork height. A block's first row carries a `▸` in the gutter's last column. Pure formatting (`rows.ts`, `glyphs.ts`, `header.ts` labels, `palette.ts`) is unit-tested.
 
-- `glyphs.ts` — the flap table plus `nextGlyph`: digit/blank → digit/blank transitions riffle a short 0–9 drum (blank → 0, 9 → blank side door), like a real board's numeric columns, so the clock's 9→0 is one flip and any number change is ≤ 10; everything else steps the full 74-card table.
+- `glyphs.ts` — the flap table plus `nextGlyph`: digit/blank → digit/blank transitions riffle a short 0–9 drum (blank → 0, 9 → blank side door), like a real board's numeric columns, so the clock's 9→0 is one flip and any number change is ≤ 10; everything else steps the full 76-card table.
 - `ledger.ts` — `BlockLedger`: the live scrollback as per-block display rows (last 300 blocks), folding XCH/CAT spends into their block's aggregates as they arrive; `rows()` equals `toDisplayRows` over the same spends (tested). The cap counts blocks, so a huge block can't wipe history.
 - `flood.ts` — `FloodDetector`: a mid-riffle board snaps instead of riffling only after a sustained flood (10 of the last 12 frames carrying ≥ 48 sprouts — the connect-snapshot replay); a big live block arrives as a short burst and still riffles.
 - Block detail: prev/next never step past the newest live block (`stepHeight`); next is disabled at the tip. Board has no window key handlers of its own (global theme keys already ignore the find-block input via `isFormFieldTarget`).
@@ -119,6 +119,10 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 - Life attributes everywhere use `dieAt <= 0` = alive, so every death stamp goes through `deathTime()` (clamped positive) — a backdated kill early in a session would otherwise leave zombies.
 - `held.ts` — `HoldQueue`: a live block that pulls mempool motes is held ~1.8 s while they migrate, with everything behind it; release is head-indexed and budgeted (240 events/frame). No hold starts in a hidden tab (the frame clock is frozen), and a hidden tab drains immediately.
 - Blocks are addressed by a local, monotonically increasing `seq` (not height). The feed's snapshot dedupe means no block arrives twice; a block not above the head is still dropped as a guard on the seq ↔ height ordering, and spends attach only to a block they find by height. A reorg rewinds `seq` to the first removed block so the replacement chain grows from the fork; crystal and glow rings carry `REORG_SLACK` spare slots so the orphans can implode without the newcomers overwriting the oldest live block.
+
+## XCH price
+
+`ui/price.ts` holds the latest `PriceEvent` (main.ts feeds it before any theme sees the event) plus the formatters (`formatUsd`, `formatChange`, `trendOf`); the detail card uses it for an XCH spend's "≈ $" line. Each theme shows the quote in its own idiom: board — a riffling field at the right end of header row 2 (`priceFieldText`, `PRICE_COLS`; ▲▼ are flap glyphs); timelord — a HUD pill; farm — a chalkboard market sign past the far headland (`market-sign.ts`); mine — a Minecraft-style nametag with a hand-drawn 5×7 pixel font (`nametag.ts`); grove — glowing bioluminescent glyphs (`price-glyphs.ts`). Those two are pinned to the top-right corner by `themes/shared/screen-anchor.ts` (`anchorTopRight`: held just in front of the camera at a fixed pixel size, so they still get the scene's bloom); gallery — a museum "valuation" plaque hung from the picture rail that follows the camera (`price-plaque.ts`). The canvas-backed ones share `themes/shared/price-sign.ts`, which repaints on each quote.
 
 ## Network
 

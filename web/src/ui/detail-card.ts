@@ -1,6 +1,7 @@
 import type { SproutEvent } from "@grove/shared";
 import type { CardMeta } from "../themes/types.js";
 import { mojosToXch, mojosToCAT, shortHex } from "./format.js";
+import { currentPrice, formatUsd, formatUsdEstimate, mojosToUsd } from "./price.js";
 import { resolveMedia, nftMediaEl, sensitiveMediaEl } from "./media.js";
 import { spacescanLink, mintgardenLink } from "./links.js";
 
@@ -62,11 +63,25 @@ export function showCard(event: CardMeta): void {
     }
   }
 
+  // NFT/DID singletons are 1-mojo coins: "0.000000000001 XCH" is noise, so
+  // only fungible spends show an amount
   const amountLabel =
     event.kind === "cat"
-      ? `${mojosToCAT(event.amount)} ${event.catTicker ?? "CAT"}`
-      : `${mojosToXch(event.amount)} XCH`;
-  card.appendChild(el("div", undefined, `${amountLabel} · block ${event.height}`));
+      ? `${mojosToCAT(event.amount)} ${event.catTicker ?? "CAT"} · `
+      : event.kind === "xch"
+        ? `${mojosToXch(event.amount)} XCH · `
+        : "";
+  card.appendChild(el("div", undefined, `${amountLabel}block ${event.height}`));
+  const price = currentPrice();
+  if (price && event.kind === "xch" && event.amount !== "0") {
+    card.appendChild(
+      el(
+        "div",
+        "dim",
+        `${formatUsdEstimate(mojosToUsd(event.amount, price.usd))} at ${formatUsd(price.usd)}/XCH`
+      )
+    );
+  }
   if (agg) {
     card.appendChild(el("div", "dim", `${agg.count} spends this block`));
   } else {

@@ -5,6 +5,7 @@ import { Island } from "./island.js";
 import { CatBlocks } from "./cats.js";
 import { Villagers, Paintings } from "./structures.js";
 import { Vfx } from "./vfx.js";
+import { PriceNametag } from "./nametag.js";
 import { SpecialSeats, SEAT_HEIGHT, torchRadius } from "./layout.js";
 
 export const mine: Visualization = {
@@ -27,6 +28,7 @@ export const mine: Visualization = {
     const villagers = new Villagers(runtime.scene);
     const paintings = new Paintings(runtime.scene);
     const vfx = new Vfx(runtime.scene, runtime.sky);
+    const nametag = new PriceNametag(runtime.scene);
     // one seat allocator for every special kind, so cubes, villagers and
     // paintings stack by height instead of overlapping
     const seats = new SpecialSeats();
@@ -95,6 +97,7 @@ export const mine: Visualization = {
       cats.update(t);
       villagers.update(t, dt, runtime.camera, runtime.isReducedMotion());
       paintings.update(runtime.camera);
+      nametag.update(runtime.camera);
       vfx.update(dt, t);
       for (const fn of frameCallbacks) fn();
     });

@@ -1,4 +1,5 @@
 import { mojosToXch } from "../../ui/format.js";
+import { formatChange, formatUsd, onPrice, trendOf } from "../../ui/price.js";
 
 /** What the HUD shows for a hovered block crystal. */
 export interface BlockSummary {
@@ -42,11 +43,14 @@ const KEY_STYLE = `
 /**
  * A small time-travel readout pinned to the top of the screen: LIVE while
  * riding the head, or how far back the view is with a button to return; plus
- * a summary of whichever block crystal is hovered.
+ * a summary of whichever block crystal is hovered. A second pill beside the
+ * readout carries the XCH/USD quote, which — unlike everything else here —
+ * always reads the present.
  */
 export class Hud {
   private readonly root: HTMLDivElement;
   private readonly label: HTMLSpanElement;
+  private readonly price: HTMLSpanElement;
   private readonly back: HTMLButtonElement;
   private readonly hint: HTMLSpanElement;
   private readonly info: HTMLSpanElement;
@@ -62,7 +66,15 @@ export class Hud {
     }
     this.root = document.createElement("div");
     this.root.id = "timelord-hud";
+    const pills = document.createElement("div");
+    pills.className = "pills";
     this.label = document.createElement("span");
+    this.label.className = "pill";
+    this.price = document.createElement("span");
+    this.price.className = "pill price";
+    this.price.hidden = true;
+    this.price.title = "XCH/USD spot · 24 h change";
+    pills.append(this.label, this.price);
     this.back = document.createElement("button");
     this.back.type = "button";
     this.back.textContent = "return to live ⤒";
@@ -73,8 +85,15 @@ export class Hud {
     this.info = document.createElement("span");
     this.info.className = "hint block-info";
     this.info.hidden = true;
-    this.root.append(this.label, this.back, this.hint, this.info);
+    this.root.append(pills, this.back, this.hint, this.info);
     document.body.appendChild(this.root);
+    onPrice(({ usd, change24h }) => {
+      this.price.hidden = false;
+      this.price.textContent = `XCH ${formatUsd(usd)} ${formatChange(change24h)}`;
+      const trend = trendOf(change24h);
+      this.price.classList.toggle("up", trend === "up");
+      this.price.classList.toggle("down", trend === "down");
+    });
   }
 
   update(live: boolean, height: number | null, behind: number, traveled: boolean): void {
