@@ -7,7 +7,7 @@ import { createRenderLoop } from "../shared/render-loop.js";
 import { BOARD, KIND_INK, inkTint } from "./palette.js";
 import { buildGlyphAtlas } from "./glyphs.js";
 import { FlapGrid } from "./flapgrid.js";
-import { Header } from "./header.js";
+import { Header, HEADER_ROWS, NARROW_HEADER_ROWS } from "./header.js";
 import {
   rowTextFor,
   shouldShowHeight,
@@ -17,8 +17,15 @@ import {
   patchMediaFilter,
   BOARD_COLS,
   HEIGHT_COLS,
+  NARROW_COLS,
+  blockRowText,
+  isNarrowAspect,
+  narrowRowText,
+  sameViewRow,
+  toViewRows,
+  viewRowAt,
 } from "./rows.js";
-import type { DisplayRow } from "./rows.js";
+import type { DisplayRow, ViewRow } from "./rows.js";
 import { fitDistance } from "./fit.js";
 import { BlockDetail, type DetailStatus } from "./detail.js";
 import { readBlockParam, writeBlockParam } from "./url-state.js";
@@ -27,7 +34,12 @@ import { Cabinet, cabinetLayout } from "./cabinet.js";
 import { BlockLedger } from "./ledger.js";
 import { FloodDetector } from "./flood.js";
 
-const LEDGER_ROWS = 20;
+const WIDE_LEDGER_ROWS = 20;
+/** Ledger rows of the narrow (portrait) board: with its 7 header rows the
+ *  cabinet is ~0.56 wide-to-tall, a phone's viewport under its browser chrome. */
+const NARROW_LEDGER_ROWS = 34;
+/** Gap between the header's last row and the ledger's first (holds the caption rail). */
+const RAIL_GAP = 1.08;
 const HISTORY_BLOCKS = 300; // blocks of display rows kept for scrolling back through
 const SCROLL_PX_PER_ROW = 30; // wheel delta per row scrolled
 const DRAG_THRESHOLD_PX = 8; // pointer travel before a press becomes a scroll-drag
@@ -50,16 +62,25 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   // LEDGER_ORIGIN_Y), with a painted caption rail in the gap between them, all
   // inside the cabinet. Frame the camera on the cabinet itself so its bezel is
   // never clipped, and fit the whole board to the viewport on any aspect.
+  //
+  // An upright phone gets the narrow board instead: half the columns, more
+  // rows, the header's fields stacked and each block introduced by a line of
+  // its own (see rows.ts). The grids are built once, so the layout is chosen
+  // here and a resize that crosses the threshold reloads (below).
+  const narrow = isNarrowAspect(innerWidth / innerHeight);
+  const COLS = narrow ? NARROW_COLS : BOARD_COLS;
+  const LEDGER_ROWS = narrow ? NARROW_LEDGER_ROWS : WIDE_LEDGER_ROWS;
+  const headerRows = narrow ? NARROW_HEADER_ROWS : HEADER_ROWS;
   const cell = 0.6;
-  const HEADER_ORIGIN_Y = 7;
   const LEDGER_ORIGIN_Y = 4.72;
+  const HEADER_ORIGIN_Y = LEDGER_ORIGIN_Y + RAIL_GAP + (headerRows - 1) * cell;
   const VFOV = 40;
   const layout = cabinetLayout({
-    cols: BOARD_COLS,
+    cols: COLS,
     cell,
     face: 0.92,
     headerOriginY: HEADER_ORIGIN_Y,
-    headerRows: 3,
+    headerRows,
     ledgerOriginY: LEDGER_ORIGIN_Y,
     ledgerRows: LEDGER_ROWS,
   });
@@ -69,15 +90,21 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
 
   const cabinet = new Cabinet(scene, layout, {
     cell,
-    cols: BOARD_COLS,
-    // painted captions over the ledger's fields (see rowText's column layout)
-    items: [
-      { text: "BLOCK", col: 0 },
-      { text: "TYPE", col: 9 },
-      { text: "ASSET", col: 13 },
-      { text: "AMOUNT", col: 26, span: 11, align: "right" },
-      { text: "STATUS", col: 38 },
-    ],
+    cols: COLS,
+    // painted captions over the ledger's fields (see rowText / narrowRowText)
+    items: narrow
+      ? [
+          { text: "TYPE", col: 0 },
+          { text: "ASSET", col: 4 },
+          { text: "AMOUNT", col: 13, span: 11, align: "right" },
+        ]
+      : [
+          { text: "BLOCK", col: 0 },
+          { text: "TYPE", col: 9 },
+          { text: "ASSET", col: 13 },
+          { text: "AMOUNT", col: 26, span: 11, align: "right" },
+          { text: "STATUS", col: 38 },
+        ],
   });
   const light = {
     center: new THREE.Vector2(layout.centerX, layout.centerY),
@@ -90,12 +117,12 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   camera.lookAt(0, centerY, 0);
 
   const atlas = buildGlyphAtlas();
-  const ledger = new FlapGrid(scene, atlas, LEDGER_ROWS, BOARD_COLS, {
+  const ledger = new FlapGrid(scene, atlas, LEDGER_ROWS, COLS, {
     cell,
     originY: LEDGER_ORIGIN_Y,
     light,
   });
-  const header = new Header(scene, atlas, { originY: HEADER_ORIGIN_Y, light });
+  const header = new Header(scene, atlas, { originY: HEADER_ORIGIN_Y, light, narrow });
 
   const navRoot = document.getElementById("board-nav") as HTMLDivElement;
   navRoot.hidden = false;
@@ -110,6 +137,13 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   const history = new BlockLedger(HISTORY_BLOCKS);
   const flood = new FloodDetector();
   let displayRows: DisplayRow[] = [];
+  // the ledger's lines: display rows 1:1 on the wide board, plus a line per
+  // block on the narrow one. Scrolling, rendering and picking all index this.
+  let viewRows: ViewRow[] = [];
+  const setRows = (rows: DisplayRow[]): void => {
+    displayRows = rows;
+    viewRows = toViewRows(rows, narrow);
+  };
   let ledgerDirty = false;
   let sproutsSinceFrame = 0;
   let scrollOffset = 0; // rows scrolled back from the newest (0 = following live)
@@ -122,16 +156,20 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   let detailDirty = false;
   let lastLiveBlock: BlockEvent | null = null; // so returning to live doesn't wait for the next block
 
-  const maxOffset = () => Math.max(0, displayRows.length - LEDGER_ROWS);
+  const maxOffset = () => Math.max(0, viewRows.length - LEDGER_ROWS);
 
-  // the TYPE field sits one column past the height gutter (see rowText)
-  const TYPE_COL = HEIGHT_COLS + 1;
+  // the TYPE field sits one column past the height gutter (see rowText); the
+  // narrow board has no gutter (see narrowRowText)
+  const TYPE_COL = narrow ? 0 : HEIGHT_COLS + 1;
   const KIND_TINT = {
     xch: inkTint(KIND_INK.xch),
     cat: inkTint(KIND_INK.cat),
     nft: inkTint(KIND_INK.nft),
     did: inkTint(KIND_INK.did),
   };
+
+  /** The line drawn at ledger row `r` (the narrow board's top row is sticky). */
+  const lineAt = (r: number) => viewRowAt(viewRows, scrollOffset, r, narrow);
 
   function renderLedger(instant: boolean): void {
     for (let r = 0; r < LEDGER_ROWS; r++) {
@@ -140,13 +178,20 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
         ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
         continue;
       }
-      const i = r + scrollOffset;
-      const row = displayRows[i];
-      if (row) {
-        const prev = displayRows[i - 1];
-        const showHeight = shouldShowHeight(prev, row, r === 0);
-        const blockStart = isBlockStart(prev, row);
-        ledger.setRow(r, rowTextFor(row, { showHeight, blockStart }), instant);
+      const view = lineAt(r);
+      if (view?.type === "block") {
+        ledger.setRow(r, blockRowText(view.height, view.spends), instant);
+        ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
+      } else if (view) {
+        const row = view.row;
+        if (narrow) {
+          ledger.setRow(r, narrowRowText(row), instant);
+        } else {
+          const prev = displayRows[view.index - 1];
+          const showHeight = shouldShowHeight(prev, row, r === 0);
+          const blockStart = isBlockStart(prev, row);
+          ledger.setRow(r, rowTextFor(row, { showHeight, blockStart }), instant);
+        }
         ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, KIND_TINT[row.kind]);
       } else {
         ledger.clearRow(r);
@@ -165,7 +210,7 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
       mode = "detail";
       detailMessage = state.status === "loaded" ? null : DETAIL_MESSAGES[state.status];
       if (state.status === "loaded" || state.status === "empty") {
-        displayRows = state.rows;
+        setRows(state.rows);
       }
       scrollOffset = 0;
       lastRenderedOffset = -1;
@@ -256,14 +301,14 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
       if (ledgerDirty || scrolled) {
         const wasIdle = ledger.idle();
         if (ledgerDirty) {
-          const prevLen = displayRows.length;
-          const anchor = scrollOffset > 0 ? displayRows[scrollOffset] : undefined;
-          displayRows = history.rows();
+          const prevLen = viewRows.length;
+          const anchor = scrollOffset > 0 ? viewRows[scrollOffset] : undefined;
+          setRows(history.rows());
           // keep the same row in view when scrolled back (rows are stable
           // objects; fall back to the length delta if the anchor was evicted)
           if (anchor) {
-            const at = displayRows.indexOf(anchor);
-            const next = at >= 0 ? at : scrollOffset + displayRows.length - prevLen;
+            const at = viewRows.findIndex((v) => sameViewRow(v, anchor));
+            const next = at >= 0 ? at : scrollOffset + viewRows.length - prevLen;
             scrollOffset = Math.max(0, Math.min(next, maxOffset()));
           }
           ledgerDirty = false;
@@ -309,8 +354,17 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
     camera.lookAt(0, centerY, 0);
     cabinet.update(t, camera.position.x, reducedMotion);
   }
+  let relayout: ReturnType<typeof setTimeout> | undefined;
   loop.onResize(() => {
     baseZ = fitDistance(contentW, contentH, VFOV, camera.aspect);
+    // Turning the phone (or dragging a window across the threshold) wants the
+    // other board. Its grids, header and cabinet are sized at construction, so
+    // reload into it once the resize settles — the snapshot replay refills the
+    // ledger and ?block= keeps an open block detail, as on a theme switch.
+    clearTimeout(relayout);
+    relayout = setTimeout(() => {
+      if (isNarrowAspect(innerWidth / innerHeight) !== narrow) location.reload();
+    }, 400);
   });
   loop.start({ camera, scene, update });
 
@@ -399,16 +453,20 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
     metaFor: (object, instanceId) => {
       if (object !== ledger.mesh || instanceId === undefined) return null;
       if (detailMessage !== null) return null; // loading/error: the rows behind the message are stale
-      if (instanceId % BOARD_COLS < HEIGHT_COLS) return null; // height gutter: see pickHeight
-      const row = displayRows[scrollOffset + ledger.rowOf(instanceId)];
-      return row ? cardMetaFor(row) : null;
+      const view = lineAt(ledger.rowOf(instanceId));
+      if (view?.type !== "spend") return null; // a block line: see pickHeight
+      if (!narrow && instanceId % BOARD_COLS < HEIGHT_COLS) return null; // height gutter, likewise
+      return cardMetaFor(view.row);
     },
     pickHeight: (object, instanceId) => {
       if (object !== ledger.mesh || instanceId === undefined) return null;
       if (detailMessage !== null) return null;
+      const view = lineAt(ledger.rowOf(instanceId));
+      if (!view) return null;
+      // narrow: the whole block line opens its block; wide: a row's height gutter
+      if (narrow) return view.type === "block" ? view.height : null;
       if (instanceId % BOARD_COLS >= HEIGHT_COLS) return null;
-      const row = displayRows[scrollOffset + ledger.rowOf(instanceId)];
-      return row ? row.height : null;
+      return view.type === "spend" ? view.row.height : null;
     },
     selectHeight: (height) => enterDetail(height),
     isDragging: () => dragging || suppressClick,
@@ -419,9 +477,11 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
     // Collapse a row's ~40 cells to one hover identity so the picker doesn't
     // rebuild the detail card (and reload its thumbnail) as the pointer sweeps
     // across a single row's columns.
-    hoverKey: (object, instanceId) =>
-      object === ledger.mesh && instanceId !== undefined
-        ? cellHoverKey(instanceId, scrollOffset + ledger.rowOf(instanceId))
-        : "",
+    hoverKey: (object, instanceId) => {
+      if (object !== ledger.mesh || instanceId === undefined) return "";
+      const line = scrollOffset + ledger.rowOf(instanceId);
+      if (!narrow) return cellHoverKey(instanceId, line);
+      return `${line}:${lineAt(ledger.rowOf(instanceId))?.type === "block" ? "h" : "c"}`;
+    },
   };
 }
