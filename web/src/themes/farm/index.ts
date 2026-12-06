@@ -5,6 +5,7 @@ import { createRenderLoop } from "../shared/render-loop.js";
 import { Motes } from "../shared/motes.js";
 import { createPostFx } from "../shared/postfx.js";
 import { createOrbitControl } from "../shared/orbit.js";
+import { createPortraitFraming } from "../shared/portrait.js";
 import { FIELD, rowZ } from "./layout.js";
 import { FARM } from "./palette.js";
 import { CropSystem } from "./crops.js";
@@ -160,8 +161,12 @@ export const farm: Visualization = {
     });
     feed.onStatus((status) => sky.setSignalLost(status === "stale"));
 
+    // upright phones: wider lens, camera further back, so the rows keep their length
+    const framing = createPortraitFraming(camera);
+
     function update(dt: number, t: number): void {
       clockT = t;
+      const far = framing();
 
       // drift along the field's near edge, looking across the rows at the barn
       const autoX = reducedMotion ? 8 : Math.sin(t * 0.02) * 16;
@@ -171,14 +176,14 @@ export const farm: Visualization = {
       // plane by the user's accumulated orbit offset
       const ltX = 0,
         ltZ = -6;
-      const dx = autoX - ltX;
-      const dz = autoZ - ltZ;
+      const dx = (autoX - ltX) * far.distance;
+      const dz = (autoZ - ltZ) * far.distance;
       const a = orbit.getOffset();
       const cosA = Math.cos(a),
         sinA = Math.sin(a);
       camera.position.set(
         ltX + dx * cosA - dz * sinA,
-        11 + Math.sin(t * 0.05) * 0.6,
+        (11 + Math.sin(t * 0.05) * 0.6) * far.height,
         ltZ + dx * sinA + dz * cosA
       );
       camera.lookAt(0, 2.4, -6);

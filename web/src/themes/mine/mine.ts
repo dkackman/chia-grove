@@ -4,6 +4,7 @@ import type { GroveFeed } from "../../net/feed.js";
 import type { XZ } from "../shared/util.js";
 import { createRenderLoop } from "../shared/render-loop.js";
 import { createOrbitControl } from "../shared/orbit.js";
+import { createPortraitFraming } from "../shared/portrait.js";
 import { createPostFx } from "../shared/postfx.js";
 import { chunkPosition, spiralRadius, BlockCursor, MAX_BLOCK_SLOTS } from "./layout.js";
 import { createMineSky } from "./sky.js";
@@ -94,7 +95,10 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
   // few blocks aren't framed from underwater.
   const MIN_CAM_DIST = 10;
   let camDist = MIN_CAM_DIST;
+  // upright phones: wider lens and a longer stand-off, so the whole disc still fits
+  const framing = createPortraitFraming(camera);
   function update(dt: number, t: number): void {
+    const far = framing();
     // Reduced-motion: frame the full island statically (no per-block dolly, in
     // keeping with the fixed angle below). Otherwise ease toward the current
     // fill so a sparse island isn't stranded in the center of the view.
@@ -105,10 +109,11 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
 
     const angle = (reducedMotion ? 0.8 : t * 0.015) + orbit.getOffset();
     // the slow drift only ever backs away from the 1.6-radius framing distance
-    const radius = camDist * 1.6 + (reducedMotion ? 0 : (1 + Math.sin(t * 0.06)) * 3);
+    const radius =
+      (camDist * 1.6 + (reducedMotion ? 0 : (1 + Math.sin(t * 0.06)) * 3)) * far.distance;
     camera.position.set(
       Math.cos(angle) * radius,
-      camDist * 0.7 + (reducedMotion ? 0 : Math.sin(t * 0.04) * 1.2),
+      (camDist * 0.7 + (reducedMotion ? 0 : Math.sin(t * 0.04) * 1.2)) * far.height,
       Math.sin(angle) * radius
     );
     camera.lookAt(0, 3, 0);

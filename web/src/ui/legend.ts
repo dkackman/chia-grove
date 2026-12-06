@@ -44,7 +44,10 @@ export function initLegend(active: Visualization): LegendHandle {
   }
   body.append(picker, list, buildPriceCredit(), buildTipJar());
 
-  let collapsed = localStorage.getItem(COLLAPSED_KEY) === "1";
+  // first visit on a phone: start as the ⓘ button — open, the legend covers
+  // nearly half the screen (the log does the same, see console.ts)
+  const stored = localStorage.getItem(COLLAPSED_KEY);
+  let collapsed = stored === null ? matchMedia("(max-width: 640px)").matches : stored === "1";
   const render = () => {
     body.hidden = collapsed;
     header.setAttribute("aria-expanded", String(!collapsed));
