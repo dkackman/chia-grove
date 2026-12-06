@@ -18,12 +18,22 @@ export function lanternLevel(ageSeconds: number): number {
   return LANTERN_FLOOR + (LANTERN_FRESH - LANTERN_FLOOR) * Math.exp(-age / LANTERN_TAU);
 }
 
+const CORE_SIZE = 1.1;
+
+/** Flame brightness for a lantern level: full when fresh, an ember at the floor. */
+export function coreLevel(level: number): number {
+  return 0.25 + (1.5 * (level - LANTERN_FLOOR)) / (LANTERN_FRESH - LANTERN_FLOOR);
+}
+
 /**
  * A soft persistent glow hovering over the newest block's cluster, so "which
- * block is newest" reads at a glance even between ripples. Two additive draws:
- * a hovering halo and a pool of light on the ground beneath it.
+ * block is newest" reads at a glance even between ripples. Three additive
+ * draws: a small hot core (the flame — bright enough to bloom, so it reads as
+ * a light, not a patch of fog), a wide faint halo around it and a pool of
+ * light on the ground beneath.
  */
 export class Lantern {
+  private readonly core: THREE.Sprite;
   private readonly halo: THREE.Sprite;
   private readonly pool: THREE.Mesh;
   /** unix seconds of the newest block (NaN before the first) */
@@ -42,10 +52,25 @@ export class Lantern {
         blending: THREE.AdditiveBlending,
       })
     );
-    this.halo.scale.setScalar(3.2);
+    this.halo.scale.setScalar(4.6);
     this.halo.visible = false;
     this.halo.raycast = () => {};
     scene.add(this.halo);
+
+    this.core = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map,
+        color: COLORS.lantern,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.core.scale.setScalar(CORE_SIZE);
+    this.core.visible = false;
+    this.core.raycast = () => {};
+    scene.add(this.core);
 
     this.pool = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
@@ -72,22 +97,32 @@ export class Lantern {
   moveTo(pos: XZ, timestamp: number): void {
     this.blockAt = Number.isFinite(timestamp) && timestamp > 0 ? timestamp : Date.now() / 1000;
     this.halo.position.set(pos.x, 2.4, pos.z);
+    this.core.position.set(pos.x, 2.4, pos.z);
     this.pool.position.set(pos.x, 0.06, pos.z);
-    this.halo.visible = this.pool.visible = true;
+    this.core.visible = this.halo.visible = this.pool.visible = true;
   }
 
   /** No blocks left (reorg removed everything). */
   hide(): void {
     this.blockAt = NaN;
-    this.halo.visible = this.pool.visible = false;
+    this.core.visible = this.halo.visible = this.pool.visible = false;
   }
 
   update(t: number, nowSec: number): void {
     if (Number.isNaN(this.blockAt)) return;
     const level = lanternLevel(nowSec - this.blockAt);
     const breathe = this.reducedMotion ? 1 : 1 + 0.08 * Math.sin(t * 1.1);
-    this.halo.material.opacity = level * breathe;
+    this.halo.material.opacity = level * 0.5 * breathe;
+    // the flame gutters faster than the halo: a fresh block is a bright point,
+    // a long wait leaves an ember inside a dim haze
+    const flame = Math.min(1, coreLevel(level));
+    this.core.material.opacity = flame * breathe;
+    this.core.scale.setScalar(CORE_SIZE * (0.75 + 0.25 * flame));
     (this.pool.material as THREE.MeshBasicMaterial).opacity = level * 0.45 * breathe;
-    if (!this.reducedMotion) this.halo.position.y = 2.4 + Math.sin(t * 0.6) * 0.12;
+    if (!this.reducedMotion) {
+      const y = 2.4 + Math.sin(t * 0.6) * 0.12;
+      this.halo.position.y = y;
+      this.core.position.y = y;
+    }
   }
 }

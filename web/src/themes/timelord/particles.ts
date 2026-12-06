@@ -26,7 +26,7 @@ void main() {
   float alive = aLife.y > 0.0 ? 1.0 - clamp((uTime - aLife.y) / 0.9, 0.0, 1.0) : 1.0;
   // the newest crystal breathes
   float isHead = 1.0 - smoothstep(0.05, 0.4, distance(position, uHeadPos));
-  float breathe = 1.0 + isHead * (0.35 + 0.2 * sin(uTime * 2.4));
+  float breathe = 1.0 + isHead * (0.2 + 0.15 * sin(uTime * 2.4));
   // a birth flare that settles to a steady halo
   float flare = 1.0 + 1.2 * (1.0 - smoothstep(0.0, 1.8, uTime - aLife.x));
   vec4 mv = viewMatrix * vec4(position, 1.0);
@@ -34,7 +34,9 @@ void main() {
   gl_Position = projectionMatrix * mv;
   vColor = color;
   vWorld = position;
-  vAlpha = alive * (1.0 + isHead * 0.6);
+  // a modest lift only: with bloom on top, a hotter head whites out the very
+  // crystal (and its newest spends) the halo is there to point at
+  vAlpha = alive * (1.0 + isHead * 0.2);
 }
 `;
 
@@ -46,9 +48,10 @@ ${FADE_GLSL}
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   if (d > 1.0) discard;
-  float core = exp(-d * d * 18.0);
+  // a tight core, so the crystal's facets still show through its own halo
+  float core = exp(-d * d * 30.0);
   float halo = exp(-d * d * 3.5) * 0.35;
-  gl_FragColor = vec4(vColor * (core * 0.9 + halo * 0.7) * vAlpha * visibility(vWorld), 1.0);
+  gl_FragColor = vec4(vColor * (core * 0.6 + halo * 0.7) * vAlpha * visibility(vWorld), 1.0);
 }
 `;
 

@@ -272,3 +272,97 @@ export function patchMediaFilter(
   }
   return patched;
 }
+
+// --- narrow (portrait) layout ------------------------------------------------
+
+/** Columns of the narrow board shown on upright phones. */
+export const NARROW_COLS = 24;
+
+/** Viewports narrower than this (width / height) get the narrow board. */
+export const NARROW_ASPECT = 0.8;
+
+export function isNarrowAspect(aspect: number): boolean {
+  return aspect < NARROW_ASPECT;
+}
+
+/**
+ * One line of the ledger as displayed. The wide board shows display rows 1:1
+ * (the height lives in each row's gutter). The narrow board has no room for a
+ * gutter, so every block is introduced by a `block` line of its own.
+ */
+export type ViewRow =
+  | { type: "block"; height: number; spends: number }
+  | { type: "spend"; row: DisplayRow; index: number };
+
+/** Spends a display row stands for: an aggregate's count, else one. */
+const spendsIn = (row: DisplayRow): number => (row.type === "aggregated" ? row.count : 1);
+
+/** Display rows → ledger lines; `narrow` inserts a block line before each block's rows. Pure. */
+export function toViewRows(rows: DisplayRow[], narrow: boolean): ViewRow[] {
+  const out: ViewRow[] = [];
+  let header: { type: "block"; height: number; spends: number } | null = null;
+  rows.forEach((row, index) => {
+    if (narrow) {
+      if (!header || header.height !== row.height) {
+        header = { type: "block", height: row.height, spends: 0 };
+        out.push(header);
+      }
+      header.spends += spendsIn(row);
+    }
+    out.push({ type: "spend", row, index });
+  });
+  return out;
+}
+
+/** Whether two ledger lines are the same line across a rebuild of the view. */
+export function sameViewRow(a: ViewRow, b: ViewRow): boolean {
+  if (a.type === "block") return b.type === "block" && a.height === b.height;
+  return b.type === "spend" && a.row === b.row;
+}
+
+/** The narrow board's block line: `7000001▸` … `22 SPENDS`. Pure; NARROW_COLS wide. */
+export function blockRowText(height: number, spends: number): string {
+  const head = `${height}${BLOCK_START_MARK}`;
+  const tail = `${spends} ${spends === 1 ? "SPEND" : "SPENDS"}`;
+  return padR(head, NARROW_COLS - tail.length - 1) + " " + tail;
+}
+
+/**
+ * The narrow board's spend line: type, asset (8), amount (11). The wide
+ * board's status column is dropped — a mint's `★ NEW` takes the amount field
+ * an NFT has no use for, and an aggregate's spend count is on the block line
+ * (and in the detail card). Pure; NARROW_COLS wide.
+ */
+export function narrowRowText(row: DisplayRow): string {
+  let assetStr: string;
+  let amountStr: string;
+  if (row.type === "aggregated") {
+    assetStr = row.kind === "cat" ? catLabel(row.catTicker, row.catName) : "-";
+    const total = row.totalMojos.toString();
+    amountStr =
+      row.kind === "xch" ? clampFrac(mojosToXch(total), 4) : clampFrac(mojosToCAT(total), 3);
+  } else {
+    assetStr = asset(row);
+    amountStr = row.mint ? "★ NEW" : amount(row);
+  }
+  return padR(row.kind.toUpperCase(), 3) + " " + padR(assetStr, 8) + " " + padL(amountStr, 11);
+}
+
+/**
+ * The line shown at ledger row `r` when scrolled `offset` lines back. On the
+ * narrow board the top row is sticky: scrolled into the middle of a block, it
+ * shows that block's line instead of the spend that would be there, so the
+ * view never loses track of which block it is in (the wide board's top row
+ * always prints its height for the same reason). Pure.
+ */
+export function viewRowAt(
+  view: ViewRow[],
+  offset: number,
+  r: number,
+  narrow: boolean
+): ViewRow | undefined {
+  const line = view[offset + r];
+  if (!narrow || r !== 0 || !line || line.type === "block") return line;
+  for (let i = offset - 1; i >= 0; i--) if (view[i].type === "block") return view[i];
+  return line;
+}

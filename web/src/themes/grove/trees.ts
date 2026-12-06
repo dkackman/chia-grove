@@ -82,3 +82,67 @@ export function createTreeline(scene: THREE.Scene): THREE.Mesh {
   scene.add(mesh);
   return mesh;
 }
+
+/** Radius of the mist band: just inside the innermost trunks. */
+export const MIST_RADIUS = TREELINE_INNER - 2;
+const MIST_HEIGHT = 7;
+
+/**
+ * Ground mist pooled along the foot of the tree ring: an open cylinder just
+ * inside the trunks, densest just above the ground and thinning upward, in slow drifting
+ * banks. It lifts the trees' feet off the meadow — the far ring then reads as
+ * trunks standing in haze behind the glade rather than one flat cut-out — and
+ * catches a little of the horizon glow. Unfogged (it *is* the haze) and unlit.
+ */
+export function createMist(scene: THREE.Scene): { update(t: number): void } {
+  const geometry = new THREE.CylinderGeometry(MIST_RADIUS, MIST_RADIUS, MIST_HEIGHT, 96, 1, true);
+  geometry.translate(0, MIST_HEIGHT / 2, 0);
+  const uniforms = { uTime: { value: 0 } };
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          // u wraps the ring: whole-number frequencies keep the seam invisible
+          float a = vUv.x * 6.2831853;
+          float banks = 0.55
+            + 0.25 * sin(a * 5.0 + uTime * 0.021)
+            + 0.14 * sin(a * 13.0 - uTime * 0.034 + 1.7)
+            + 0.08 * sin(a * 29.0 + uTime * 0.05 + 4.1);
+          // each bank rises to its own height; dense at the ground, gone by the top
+          float top = 0.45 + 0.5 * banks;
+          float body = 1.0 - smoothstep(0.0, top, vUv.y);
+          // ...and feathered into the fogged ground at its foot, or the band's
+          // base draws a bright hard rim along the meadow's far edge
+          float foot = smoothstep(0.0, 0.22, vUv.y);
+          float alpha = body * body * foot * (0.35 + 0.65 * banks) * 0.22;
+          gl_FragColor = vec4(vec3(0.12, 0.34, 0.37) * alpha, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.BackSide, // seen from inside the ring only
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor, // premultiplied
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+    })
+  );
+  mesh.raycast = () => {};
+  mesh.renderOrder = -1; // behind the flora's glows and wisps
+  scene.add(mesh);
+  return {
+    update(t: number): void {
+      uniforms.uTime.value = t;
+    },
+  };
+}

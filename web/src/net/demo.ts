@@ -108,11 +108,24 @@ export interface DemoSink {
 // cutoff, so the backlog appears without per-block celebrations, as a real
 // connect's snapshot does.
 const BLOCK_INTERVAL_S = 52;
-const BACKLOG_BLOCKS = 30;
+const BACKLOG_BLOCKS = 90;
 const LIVE_BLOCK_MS = 8000;
 // One live block in this many replaces the previous block (a 1-deep reorg), so
 // every theme's reorg path gets exercised offline too.
 const REORG_EVERY = 12;
+
+/**
+ * Spends in a demo block, shaped like mainnet's: most blocks carry a few
+ * dozen, some are nearly empty, and now and then one is several times the
+ * median (log-normal around ~22, clamped to 1..160). Uniformly small blocks
+ * left the farm's rows and the mine's cells four-fifths bare, which is not
+ * what the live scenes look like.
+ */
+export function demoSpendCount(random: () => number = Math.random): number {
+  // Box–Muller: one standard normal from two uniforms
+  const n = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+  return Math.max(1, Math.min(160, Math.round(22 * Math.exp(0.75 * n))));
+}
 
 export function blockWithSprouts(
   height: number,
@@ -120,7 +133,7 @@ export function blockWithSprouts(
   mempool?: { included: number; remaining: number },
   timestamp = Math.floor(Date.now() / 1000)
 ): GroveEvent[] {
-  const count = 2 + Math.floor(Math.random() * 14);
+  const count = demoSpendCount();
   return [
     {
       type: "block",

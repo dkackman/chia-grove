@@ -1,5 +1,6 @@
 import type { GroveEvent } from "@grove/shared";
 import { mojosToXch } from "./format.js";
+import { SMALL_SCREEN } from "./small-screen.js";
 
 const MAX_LINES = 6;
 const COLLAPSED_KEY = "grove.console.collapsed";
@@ -46,7 +47,7 @@ export class BlockConsole {
     this.body.id = "console-body";
 
     const stored = localStorage.getItem(COLLAPSED_KEY);
-    this.collapsed = stored === null ? matchMedia("(max-width: 640px)").matches : stored === "1";
+    this.collapsed = stored === null ? matchMedia(SMALL_SCREEN).matches : stored === "1";
 
     this.toggle.addEventListener("click", () => {
       this.collapsed = !this.collapsed;

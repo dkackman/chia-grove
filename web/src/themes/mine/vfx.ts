@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { XZ } from "../shared/util.js";
 import { MINE } from "./palette.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cellKey, cellTiles, chunkPosition, slotLevel, torchRadius, type Cell } from "./layout.js";
 import { WATER_LEVEL } from "./water.js";
 
@@ -13,10 +14,29 @@ const CURSOR_REST = 0.14; // build-cursor opacity between spends
 const CURSOR_FLASH = 0.55; // extra opacity on an XCH spend, decaying
 const CURSOR_DECAY = 3.5; // 1/s
 
-export function torchGeometry(): THREE.BufferGeometry {
-  const g = new THREE.BoxGeometry(0.12, 0.6, 0.12);
-  g.translate(0, 0.3, 0);
+/** A box with one flat vertex colour (the torch is drawn with `vertexColors`). */
+function tintedBox(w: number, h: number, d: number, y: number, hex: number): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.translate(0, y, 0);
+  const c = new THREE.Color(hex);
+  const n = g.getAttribute("position").count;
+  const colors = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   return g;
+}
+
+/**
+ * A rim torch: a stick with a pale ember head, standing on a small plank
+ * float. By day the flame sprite is off, and a bare dark stick out on the
+ * water read as debris — the head and float keep it a torch at any hour.
+ */
+export function torchGeometry(): THREE.BufferGeometry {
+  return mergeGeometries([
+    tintedBox(0.5, 0.1, 0.5, 0.03, 0x8a6a42), // float
+    tintedBox(0.14, 0.62, 0.14, 0.39, 0x6b4a2b), // stick
+    tintedBox(0.18, 0.16, 0.18, 0.78, 0xffd27a), // ember head
+  ]);
 }
 
 /** Torch `i` of the rim ring at radius `r` (xz only). */
@@ -109,7 +129,7 @@ export class Vfx {
     // torches (one InstancedMesh) + flame sprites, placed by setIslandRadius
     this.torches = new THREE.InstancedMesh(
       torchGeometry(),
-      new THREE.MeshStandardMaterial({ color: 0x5a3d23, roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
       TORCH_CAP
     );
     this.torches.count = 0;
@@ -228,7 +248,7 @@ export class Vfx {
     for (let i = 0; i < TORCH_CAP; i++) {
       const p = torchRingPosition(i, r);
       this.torches.setMatrixAt(i, m.makeTranslation(p.x, WATER_LEVEL, p.z));
-      this.flames[i].position.set(p.x, WATER_LEVEL + 0.7, p.z);
+      this.flames[i].position.set(p.x, WATER_LEVEL + 0.92, p.z);
     }
     this.torches.instanceMatrix.needsUpdate = true;
   }

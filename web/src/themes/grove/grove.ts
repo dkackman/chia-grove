@@ -9,9 +9,10 @@ import { BlockSlots, isReplayed } from "./blocks.js";
 import { Lantern } from "./lantern.js";
 import { COLORS } from "./palette.js";
 import { createSky } from "./sky.js";
-import { createTreeline } from "./trees.js";
+import { createMist, createTreeline } from "./trees.js";
 import { createPostFx } from "../shared/postfx.js";
 import { createOrbitControl } from "../shared/orbit.js";
+import { createPortraitFraming } from "../shared/portrait.js";
 
 /** Spiral slots wrap so the grove never grows beyond the meadow. */
 const MAX_BLOCK_SLOTS = 500;
@@ -68,6 +69,7 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
   const sky = createSky(scene, reducedMotion);
   const ground = createGround(scene, reducedMotion);
   createTreeline(scene);
+  const mist = createMist(scene);
   const lantern = new Lantern(scene);
   lantern.setReducedMotion(reducedMotion);
 
@@ -134,17 +136,23 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
 
   feed.onStatus((status) => sky.setSignalLost(status === "stale"));
 
+  // a phone held upright gets a wider lens and a longer orbit, so the glade
+  // keeps its width instead of cropping to a strip of grass
+  const framing = createPortraitFraming(camera);
+
   function update(dt: number, t: number): void {
+    const far = framing();
     const angle = (reducedMotion ? 0.8 : t * 0.02) + orbit.getOffset();
-    const radius = 34 + (reducedMotion ? 0 : Math.sin(t * 0.07) * 2.5);
+    const radius = (34 + (reducedMotion ? 0 : Math.sin(t * 0.07) * 2.5)) * far.distance;
     camera.position.set(
       Math.cos(angle) * radius,
-      13.5 + Math.sin(t * 0.05) * 0.8,
+      (13.5 + Math.sin(t * 0.05) * 0.8) * far.height,
       Math.sin(angle) * radius
     );
     camera.lookAt(0, 2.5, 0);
 
     sky.update(dt, t);
+    if (!reducedMotion) mist.update(t);
     ground.update(dt);
     lantern.update(t, Date.now() / 1000);
     extraUpdate(dt, t);

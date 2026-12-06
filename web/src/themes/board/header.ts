@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { FlapGrid } from "./flapgrid.js";
-import { BOARD_COLS, clampFrac } from "./rows.js";
+import { BOARD_COLS, NARROW_COLS, clampFrac } from "./rows.js";
 import { mojosToXch } from "../../ui/format.js";
 import type { DetailStatus } from "./detail.js";
 import { formatUsd, trendOf } from "../../ui/price.js";
@@ -118,8 +118,62 @@ export function statusRowText(
     : `${clockText}   LIVE   LAST BLOCK ${agoText(sinceBlock)} AGO`;
 }
 
+/** Header rows on the wide board, and on the narrow (portrait) one. */
+export const HEADER_ROWS = 3;
+export const NARROW_HEADER_ROWS = 7;
+
+/**
+ * The narrow board's clock + status line, in NARROW_COLS: the longest form
+ * that fits, so a long wait sheds words rather than truncating a number. Pure.
+ */
+export function narrowStatusText(
+  mode: HeaderMode,
+  clockText: string,
+  sinceBlock: number | null = null
+): string {
+  if (mode === "detail") return `${clockText} ★ BLOCK DETAIL`;
+  if (mode === "history") return `${clockText} ★ HISTORY`;
+  if (sinceBlock === null) return `${clockText} LIVE`;
+  const ago = agoText(sinceBlock);
+  const forms = [
+    `${clockText} LIVE · ${ago} AGO`,
+    `${clockText} LIVE ${ago} AGO`,
+    `${clockText} LIVE ${ago}`,
+  ];
+  return forms.find((f) => f.length <= NARROW_COLS) ?? `${clockText} LIVE`;
+}
+
+/**
+ * The narrow board's three block lines (height / spends or status / fees) —
+ * the wide board's row 0, stacked. Pure.
+ */
+export function narrowBlockLines(
+  height: number,
+  status: DetailStatus,
+  spendCount: number,
+  fees: string
+): [string, string, string] {
+  const head = `BLOCK ${height}`;
+  switch (status) {
+    case "loaded": {
+      let feeLine = feesText(fees);
+      for (let frac = 5; frac >= 0 && feeLine.length > NARROW_COLS; frac--)
+        feeLine = feesText(fees, frac);
+      return [head, `${spendCount} ${spendCount === 1 ? "SPEND" : "SPENDS"}`, feeLine];
+    }
+    case "empty":
+      return [head, "NO SPENDS THIS BLOCK", ""];
+    case "loading":
+      return [head, "LOADING...", ""];
+    case "error":
+      return [head, "COULD NOT LOAD", ""];
+  }
+}
+
 export class Header {
   private readonly grid: FlapGrid;
+  private readonly narrow: boolean;
+  private readonly cols: number;
   private clockText = "00:00:00";
   private mode: HeaderMode = "live";
   private priceText = "";
@@ -129,19 +183,38 @@ export class Header {
   constructor(
     scene: THREE.Scene,
     atlas: THREE.CanvasTexture,
-    opts: { originY?: number; light?: { center: THREE.Vector2; half: THREE.Vector2 } } = {}
+    opts: {
+      originY?: number;
+      light?: { center: THREE.Vector2; half: THREE.Vector2 };
+      /** the portrait board: NARROW_COLS wide, the same fields over more rows */
+      narrow?: boolean;
+    } = {}
   ) {
-    // 3 rows sitting above the ledger; the ledger sets its own originY below this.
-    this.grid = new FlapGrid(scene, atlas, 3, BOARD_COLS, {
-      originY: opts.originY ?? 7,
-      light: opts.light,
-    });
-    this.grid.setRow(0, padR("THE BIG BOARD", BOARD_COLS), true);
+    this.narrow = opts.narrow ?? false;
+    this.cols = this.narrow ? NARROW_COLS : BOARD_COLS;
+    // rows sitting above the ledger; the ledger sets its own originY below this.
+    this.grid = new FlapGrid(
+      scene,
+      atlas,
+      this.narrow ? NARROW_HEADER_ROWS : HEADER_ROWS,
+      this.cols,
+      {
+        originY: opts.originY ?? 7,
+        light: opts.light,
+      }
+    );
+    this.grid.setRow(0, padR("THE BIG BOARD", this.cols), true);
+  }
+
+  /** Narrow rows 0–2: the block's height, spends (or status) and fees. */
+  private setNarrowBlock(lines: [string, string, string]): void {
+    lines.forEach((line, r) => this.grid.setRow(r, padR(line, this.cols)));
   }
 
   /** Shows a live block; `timestamp` (unix seconds) drives LAST BLOCK … AGO. */
   setBlock(height: number, spendCount: number, fees: string, timestamp?: number): void {
-    this.grid.setRow(0, padR(blockLabel(height, spendCount, fees), BOARD_COLS));
+    if (this.narrow) this.setNarrowBlock(narrowBlockLines(height, "loaded", spendCount, fees));
+    else this.grid.setRow(0, padR(blockLabel(height, spendCount, fees), BOARD_COLS));
     if (timestamp !== undefined && timestamp !== this.blockTime) {
       this.blockTime = timestamp;
       this.renderStatusRow();
@@ -149,6 +222,11 @@ export class Header {
   }
 
   setAmbient(mempoolSize: number, netspace: string): void {
+    if (this.narrow) {
+      this.grid.setRow(3, padR(`MEMPOOL [${mempoolGauge(mempoolSize, 12)}]`, this.cols));
+      this.grid.setRow(4, padR(`NETSPACE ${netspaceText(netspace)}`, this.cols));
+      return;
+    }
     this.grid.setRow(
       1,
       padR(
@@ -160,7 +238,8 @@ export class Header {
 
   /** Switches the header into block-detail mode and shows that block's own stats. */
   setDetail(height: number, status: DetailStatus, spendCount: number, fees: string): void {
-    this.grid.setRow(0, padR(detailBlockLabel(height, status, spendCount, fees), BOARD_COLS));
+    if (this.narrow) this.setNarrowBlock(narrowBlockLines(height, status, spendCount, fees));
+    else this.grid.setRow(0, padR(detailBlockLabel(height, status, spendCount, fees), BOARD_COLS));
     this.mode = "detail";
     this.renderStatusRow();
   }
@@ -182,11 +261,17 @@ export class Header {
   /** A fresh quote riffles into the right end of the clock row. */
   setPrice(usd: number, change24h: number | null): void {
     this.priceText = priceFieldText(usd, change24h);
-    this.renderStatusRow();
+    // the narrow board gives the quote a row of its own
+    if (this.narrow) this.grid.setRow(6, padR(this.priceText, this.cols));
+    else this.renderStatusRow();
   }
 
   private renderStatusRow(): void {
     const since = this.blockTime === null || this.now === null ? null : this.now - this.blockTime;
+    if (this.narrow) {
+      this.grid.setRow(5, padR(narrowStatusText(this.mode, this.clockText, since), this.cols));
+      return;
+    }
     const compact = this.priceText !== "";
     const status = statusRowText(this.mode, this.clockText, since, compact);
     this.grid.setRow(
