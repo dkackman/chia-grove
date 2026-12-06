@@ -4,7 +4,7 @@ import type { GroveFeed } from "../../net/feed.js";
 import type { BlockEvent, GroveEvent, SproutEvent } from "@grove/shared";
 import type { VisualizationHandle } from "../types.js";
 import { createRenderLoop } from "../shared/render-loop.js";
-import { BOARD } from "./palette.js";
+import { BOARD, KIND_INK, inkTint } from "./palette.js";
 import { buildGlyphAtlas } from "./glyphs.js";
 import { FlapGrid } from "./flapgrid.js";
 import { Header } from "./header.js";
@@ -124,10 +124,20 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
 
   const maxOffset = () => Math.max(0, displayRows.length - LEDGER_ROWS);
 
+  // the TYPE field sits one column past the height gutter (see rowText)
+  const TYPE_COL = HEIGHT_COLS + 1;
+  const KIND_TINT = {
+    xch: inkTint(KIND_INK.xch),
+    cat: inkTint(KIND_INK.cat),
+    nft: inkTint(KIND_INK.nft),
+    did: inkTint(KIND_INK.did),
+  };
+
   function renderLedger(instant: boolean): void {
     for (let r = 0; r < LEDGER_ROWS; r++) {
       if (detailMessage !== null) {
         ledger.setRow(r, r === 0 ? detailMessage : "", instant);
+        ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
         continue;
       }
       const i = r + scrollOffset;
@@ -137,8 +147,10 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
         const showHeight = shouldShowHeight(prev, row, r === 0);
         const blockStart = isBlockStart(prev, row);
         ledger.setRow(r, rowTextFor(row, { showHeight, blockStart }), instant);
+        ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, KIND_TINT[row.kind]);
       } else {
         ledger.clearRow(r);
+        ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
       }
     }
   }

@@ -9,7 +9,7 @@ import { BlockSlots, isReplayed } from "./blocks.js";
 import { Lantern } from "./lantern.js";
 import { COLORS } from "./palette.js";
 import { createSky } from "./sky.js";
-import { createTreeline } from "./trees.js";
+import { createMist, createTreeline } from "./trees.js";
 import { createPostFx } from "../shared/postfx.js";
 import { createOrbitControl } from "../shared/orbit.js";
 import { createPortraitFraming } from "../shared/portrait.js";
@@ -69,6 +69,7 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
   const sky = createSky(scene, reducedMotion);
   const ground = createGround(scene, reducedMotion);
   createTreeline(scene);
+  const mist = createMist(scene);
   const lantern = new Lantern(scene);
   lantern.setReducedMotion(reducedMotion);
 
@@ -151,6 +152,7 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
     camera.lookAt(0, 2.5, 0);
 
     sky.update(dt, t);
+    if (!reducedMotion) mist.update(t);
     ground.update(dt);
     lantern.update(t, Date.now() / 1000);
     extraUpdate(dt, t);

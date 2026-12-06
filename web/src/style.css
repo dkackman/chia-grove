@@ -591,6 +591,19 @@ body {
   box-shadow: inset 0 0 0 1px #2a2f36;
 }
 
+.sw-kinds {
+  width: 13px;
+  height: 7px;
+  border-radius: 1px;
+  background: linear-gradient(
+    to right,
+    #5fdc8f 0 25%,
+    #63c8f5 25% 50%,
+    #f78fc4 50% 75%,
+    #b9a2ff 75% 100%
+  );
+}
+
 .sw-mint {
   background: #ffd166;
   box-shadow: 0 0 7px rgba(255, 209, 102, 0.9);

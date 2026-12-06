@@ -5,8 +5,6 @@ import { ATLAS_COLS, FLAP_FOLD, charToGlyph, nextGlyph } from "./glyphs.js";
 const FLIP_TIME = 0.06; // seconds per single flap
 const STAGGER = 0.012; // per-column riffle start delay
 const HIGHLIGHT = 1.8; // hovered-row brightness boost
-const ROW_COLOR = new THREE.Color(1, 1, 1);
-const HOVER_COLOR = ROW_COLOR.clone().multiplyScalar(HIGHLIGHT);
 
 // Custom unlit shader: each instance samples atlas cells and is tinted by
 // instanceColor. ShaderMaterial gets three's instancing attribute prefix
@@ -99,7 +97,7 @@ const FRAG = /* glsl */ `
     // glyph pixels to the ink color so the gray card never picks up the tint
     float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
     float mask = smoothstep(0.46, 0.74, luma);
-    vec3 ink = uInk * vTint; // vTint stays white except a hovered row (brightens)
+    vec3 ink = uInk * vTint; // vTint: the cell's ink tint (white = amber), brighter on a hovered row
 
     float light = 1.0;
     if (uLightHalf.x > 0.0) {
@@ -137,6 +135,7 @@ export class FlapGrid {
   private readonly flip: Float32Array; // 0..1 within a flip, -1 = idle
   private readonly wait: Float32Array; // stagger countdown before riffle starts
   private readonly aFlap: THREE.InstancedBufferAttribute; // (from, to, phase)
+  private readonly tint: Float32Array; // per-cell ink tint (1,1,1 = the amber ink)
   private hovered = -1;
   private animating = 0;
 
@@ -186,6 +185,7 @@ export class FlapGrid {
       3
     );
 
+    this.tint = new Float32Array(n * 3).fill(1);
     this.cur = new Int16Array(n);
     this.nxt = new Int16Array(n);
     this.target = new Int16Array(n);
@@ -244,13 +244,36 @@ export class FlapGrid {
 
   highlightRow(row: number | null): void {
     if (this.hovered === (row ?? -1)) return;
-    if (this.hovered >= 0) this.applyRowColor(this.hovered, ROW_COLOR);
+    const was = this.hovered;
     this.hovered = row ?? -1;
-    if (this.hovered >= 0) this.applyRowColor(this.hovered, HOVER_COLOR);
+    if (was >= 0) this.applyRowColor(was);
+    if (this.hovered >= 0) this.applyRowColor(this.hovered);
   }
 
-  private applyRowColor(row: number, color: THREE.Color): void {
-    for (let c = 0; c < this.cols; c++) this.mesh.setColorAt(row * this.cols + c, color);
+  /**
+   * Tint the ink of cells `from..to` (exclusive) of a row; `null` restores the
+   * plain amber. The tint multiplies the ink, so it survives hover brightening.
+   */
+  tintCells(row: number, from: number, to: number, rgb: readonly number[] | null): void {
+    let changed = false;
+    for (let c = from; c < to; c++) {
+      const o = (row * this.cols + c) * 3;
+      for (let k = 0; k < 3; k++) {
+        const v = rgb ? rgb[k] : 1;
+        if (this.tint[o + k] !== v) {
+          this.tint[o + k] = v;
+          changed = true;
+        }
+      }
+    }
+    if (changed) this.applyRowColor(row);
+  }
+
+  private applyRowColor(row: number): void {
+    const gain = row === this.hovered ? HIGHLIGHT : 1;
+    const out = this.mesh.instanceColor!.array as Float32Array;
+    const start = row * this.cols * 3;
+    for (let o = start; o < start + this.cols * 3; o++) out[o] = this.tint[o] * gain;
     this.mesh.instanceColor!.needsUpdate = true;
   }
 

@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 import { BlockSlots, REPLAY_SECONDS, isReplayed } from "../src/themes/grove/blocks.js";
-import { lanternLevel, LANTERN_FLOOR, LANTERN_FRESH } from "../src/themes/grove/lantern.js";
+import {
+  coreLevel,
+  lanternLevel,
+  LANTERN_FLOOR,
+  LANTERN_FRESH,
+} from "../src/themes/grove/lantern.js";
 import { NetspaceTrend, MOON_MAX, MOON_MIN, MOON_REST } from "../src/themes/grove/sky.js";
 import { RipplePool } from "../src/themes/grove/ground.js";
 
@@ -81,4 +86,10 @@ test("RipplePool stores a per-ripple tint", () => {
   pool.spawn(1, 1, 1);
   expect(pool.data[3]).toBe(0);
   expect(pool.data[7]).toBe(1);
+});
+
+test("the lantern's flame is over-bright on a fresh block and an ember after a long wait", () => {
+  expect(coreLevel(LANTERN_FRESH)).toBeGreaterThan(1);
+  expect(coreLevel(LANTERN_FLOOR)).toBeCloseTo(0.25);
+  expect(coreLevel(lanternLevel(60))).toBeLessThan(coreLevel(lanternLevel(10)));
 });
