@@ -1,0 +1,86 @@
+{
+  "board": {
+    "desktop": {
+      "calls": 8,
+      "triangles": 2660,
+      "geometries": 8,
+      "textures": 3
+    },
+    "phone": {
+      "calls": 8,
+      "triangles": 2372,
+      "geometries": 8,
+      "textures": 3
+    }
+  },
+  "farm": {
+    "desktop": {
+      "calls": 198,
+      "triangles": 998138,
+      "geometries": 78,
+      "textures": 26
+    },
+    "phone": {
+      "calls": 200,
+      "triangles": 1001859,
+      "geometries": 82,
+      "textures": 26
+    }
+  },
+  "gallery": {
+    "desktop": {
+      "calls": 227,
+      "triangles": 20654,
+      "geometries": 77,
+      "textures": 65
+    },
+    "phone": {
+      "calls": 106,
+      "triangles": 18100,
+      "geometries": 66,
+      "textures": 54
+    }
+  },
+  "grove": {
+    "desktop": {
+      "calls": 191,
+      "triangles": 97905,
+      "geometries": 33,
+      "textures": 21
+    },
+    "phone": {
+      "calls": 198,
+      "triangles": 97919,
+      "geometries": 33,
+      "textures": 21
+    }
+  },
+  "mine": {
+    "desktop": {
+      "calls": 134,
+      "triangles": 97725,
+      "geometries": 26,
+      "textures": 56
+    },
+    "phone": {
+      "calls": 135,
+      "triangles": 97727,
+      "geometries": 26,
+      "textures": 54
+    }
+  },
+  "timelord": {
+    "desktop": {
+      "calls": 33,
+      "triangles": 1609613,
+      "geometries": 20,
+      "textures": 40
+    },
+    "phone": {
+      "calls": 33,
+      "triangles": 1609613,
+      "geometries": 20,
+      "textures": 40
+    }
+  }
+}
