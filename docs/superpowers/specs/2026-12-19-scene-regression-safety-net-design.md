@@ -14,7 +14,11 @@ heavier to render.
   390×844) in demo mode, compared against committed baselines in CI.
 - Per-theme render budgets (draw calls, triangles, geometries, textures) read
   from three.js `renderer.info`, checked in CI.
-- One command to refresh baselines and budgets after an intended change.
+- One step to refresh baselines and budgets after an intended change.
+- Automated stand-ins for some of the manual device checks: phone-viewport
+  touch emulation that taps a sprout and expects the detail card, and one run
+  per theme with `reducedMotion: 'reduce'` that must render without errors.
+  Real-device FPS and live-data checks stay manual (see the roadmap).
 
 ## Non-goals
 
@@ -62,26 +66,51 @@ heavier to render.
 ## Design
 
 - **Environment:** CI gets a new `e2e` job in `.github/workflows/ci.yml` that
-  runs in the `mcr.microsoft.com/playwright:v1.66.1-noble` container. Baselines
-  are generated in the same image locally via an npm script that runs it with
-  Docker (`npm run test:visual:update`). Running the specs on the host (macOS)
-  skips the screenshot comparison but still runs the budget checks and the
-  existing board-hover spec.
+  runs in the `mcr.microsoft.com/playwright:v1.66.1-noble` container (amd64).
+  Baselines are generated **only in CI**: the developer machine is arm64, and
+  software WebGL output can differ between arm64 and amd64, so local Docker
+  baselines would not match. A manually triggered workflow
+  (`workflow_dispatch`, `update-baselines.yml`) runs on a chosen branch with
+  `--update-snapshots`, refreshes the budgets file, and commits the results
+  back to that branch. Running the specs on the host (macOS) skips the
+  screenshot comparison but still runs the budget, tap and reduced-motion
+  checks and the existing board-hover spec.
 - **Hook:** the shared render loop sets one small read-only global,
   `window.__groveStats`, holding `renderer.info` counts and a frame counter.
   This is the only app change. Exposing it unconditionally is fine (it's
   harmless); the builder may limit it to `?demo=1`.
+- **Clock and locale:** `page.clock.install({ time: <fixed epoch> })`, which
+  otherwise defaults to the real current time, and pause it before `goto` so
+  nothing advances until the test says so. Pin `timezoneId: 'UTC'` and
+  `locale: 'en-US'` in the project config.
+- **Readiness:** theme chunk loads and image decodes run on real time and
+  aren't controlled by the fake clock. The hook reports a frame-independent
+  `ready` (theme loaded, demo backlog drained, no pending texture loads, e.g.
+  via `THREE.DefaultLoadingManager` or `load-pool.ts`). The test waits for
+  `ready` in real time, then advances a fixed number of frames before the
+  screenshot.
 - **Specs:** `web/e2e/scenes.spec.ts` loops over `THEMES` × the two viewports:
   seed, install the clock, open `/?theme=<id>&demo=1`, advance simulated time,
   `toHaveScreenshot()` with a small pixel tolerance (start at
   `maxDiffPixelRatio: 0.01`). Mask the price sign and any other overlay text
   that depends on wall-clock time if it isn't stable.
-- **Budgets:** `web/e2e/render-budgets.json` holds per-theme maxima set at
+- **Budgets:** `postfx.ts` renders through an EffectComposer, so the default
+  `renderer.info` would count only the last fullscreen pass. The hook sets
+  `info.autoReset = false` and resets once per frame in the render loop,
+  so the counts cover the whole frame. `web/e2e/render-budgets.json` holds per-theme maxima set at
   about 20% above the measured values. The same spec fails if any count goes
   over. Refreshing the budgets uses the same update script.
 - **Local perf report:** `npm run perf` opens each theme in headed Chromium on
   the real GPU with a real clock for ~10 s and prints median/p95 frame time
   and the render counts. It reports only and fails nothing.
+
+## Build order
+
+Start with a spike: one theme (grove), run twice in the CI container. The two
+screenshots must be identical, and the wall-clock time gets recorded.
+Software-rendering every faked frame with bloom may be slow. Expand to the
+6 × 2 matrix only once that passes in reasonable time; if it doesn't, rethink
+before continuing (fewer frames, lower resolution, or approach 2).
 
 ## Left to the builder
 
