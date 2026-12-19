@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { THEMES } from "../src/themes/index.js";
 import { openScene, settle, stats } from "./harness.js";
@@ -31,6 +32,29 @@ test("a height older than the scene's history says so", async ({ browser }) => {
     await settle(page);
     await expect(page.locator("#status")).toContainText(`block ${TOO_OLD} isn't in this scene`);
     expect((await stats(page)).focusedHeight).toBeNull();
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("share without Web Share copies the link and saves a picture of the scene", async ({ browser }) => {
+  const page = await openScene(browser, "grove", {
+    query: `height=${IN_BACKLOG}`,
+    context: { permissions: ["clipboard-read", "clipboard-write"] },
+    // desktop Chromium may expose navigator.share; take the copy + download path
+    beforeLoad: (p) => p.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined })),
+  });
+  try {
+    await settle(page);
+    const download = page.waitForEvent("download");
+    await page.click("#legend-share");
+    await page.clock.runFor(32); // the capture waits for the next drawn frame
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`chia-grove-${IN_BACKLOG}.png`);
+    const { size } = await stat(await file.path());
+    expect(size).toBeGreaterThan(50_000); // a real render, not a blank canvas
+    await expect(page.locator("#status")).toContainText("link copied · picture saved");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`height=${IN_BACKLOG}`);
   } finally {
     await page.context().close();
   }

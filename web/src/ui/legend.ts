@@ -9,7 +9,10 @@ export interface LegendHandle {
   toggle(): void;
 }
 
-export function initLegend(active: Visualization): LegendHandle {
+export function initLegend(
+  active: Visualization,
+  opts: { onShare?: () => void } = {}
+): LegendHandle {
   const legend = document.getElementById("legend") as HTMLDivElement;
 
   const header = document.createElement("button");
@@ -43,7 +46,16 @@ export function initLegend(active: Visualization): LegendHandle {
     item.append(swatch, label);
     list.appendChild(item);
   }
-  body.append(picker, list, buildPriceCredit(), buildTipJar());
+  body.append(picker, list, buildPriceCredit());
+  if (opts.onShare) {
+    const share = document.createElement("button");
+    share.type = "button";
+    share.id = "legend-share";
+    share.textContent = "share this scene";
+    share.addEventListener("click", opts.onShare);
+    body.append(share);
+  }
+  body.append(buildTipJar());
 
   // first visit on a phone (upright or on its side): start as the ⓘ button — open, the legend covers
   // nearly half the screen (the log does the same, see console.ts)

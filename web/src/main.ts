@@ -6,6 +6,7 @@ import {
   type LinkOutcome,
 } from "./ui/deep-link.js";
 import { setBlockLinkHandler } from "./ui/detail-card.js";
+import { captureCanvas, shareFileName, shareScene, type ShareResult } from "./ui/share.js";
 import type { VisualizationHandle } from "./themes/types.js";
 import { resolveTheme, switchTheme, THEMES, THEME_STORAGE_KEY } from "./themes/index.js";
 import { attachPicker } from "./ui/picker.js";
@@ -79,6 +80,26 @@ feed.onStatus((s, info) => {
 
 // first listener, so the shared price store is current before any scene sees the event
 feed.onEvent(notePrice);
+const SHARE_MESSAGES: Record<ShareResult, string | null> = {
+  shared: null,
+  cancelled: null,
+  "copied+downloaded": "link copied · picture saved",
+  copied: "link copied",
+  downloaded: "picture saved",
+};
+
+async function share(themeId: string, label: string): Promise<void> {
+  const height = readLinkHeight(location.search);
+  const result = await shareScene({
+    url: location.href,
+    title: height === null ? `chia grove · ${label}` : `chia grove · ${label} · block ${height}`,
+    fileName: shareFileName(themeId, height),
+    capture: () => captureCanvas(canvas),
+  });
+  const message = SHARE_MESSAGES[result];
+  if (message) flashStatus(message, 3000);
+}
+
 const notHere = (height: number) => flashStatus(`block ${height} isn't in this scene`, 4000);
 
 /** Mark the block named by `?height=` once the scene has replayed its history. */
@@ -107,7 +128,7 @@ const RELOAD_KEY = "grove.chunk-reload";
 entry.load().then(
   (theme) => {
     sessionStorage.removeItem(RELOAD_KEY);
-    legend = initLegend(theme);
+    legend = initLegend(theme, { onShare: () => void share(theme.id, theme.label) });
     const handle = theme.start(canvas, feed);
     if (!handle.selfManagedInput) attachPicker(canvas, handle);
     wireDeepLink(handle);
