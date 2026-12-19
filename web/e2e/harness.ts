@@ -11,8 +11,14 @@ import type { GroveStats } from "../src/themes/shared/test-hook.js";
 
 /** Fixed wall-clock instant every scene test starts at. */
 export const CLOCK_EPOCH = Date.UTC(2026, 0, 1, 12, 0, 0);
-/** Simulated time each scene runs before it is judged (demo backlog drained, scene settled). */
-export const SETTLE_MS = 3000;
+/**
+ * Simulated time each scene runs before it is judged. The demo backlog drains
+ * in ~20 frames; grow-in animations may still be mid-flight, which is fine —
+ * the fake clock makes them land identically every run. Every simulated frame
+ * is software-rendered in CI, so this is the suite's main cost (3 s took
+ * >120 s per heavy desktop scene there).
+ */
+export const SETTLE_MS = 1000;
 
 export const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 800 } },
