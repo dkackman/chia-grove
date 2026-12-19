@@ -378,3 +378,40 @@ test("close() clears the drain queue so undrained events never dispatch", () => 
   fireFrame();
   expect(received).toEqual([freshEvent]);
 });
+
+const caughtUpBlock = (height: number): GroveEvent => ({
+  type: "block",
+  height,
+  headerHash: `h${height}`,
+  timestamp: 0,
+  spendCount: 0,
+  fees: "0",
+});
+
+test("onCaughtUp fires once a snapshot has drained, not for live batches", () => {
+  const feed = new GroveFeed();
+  const caughtUp = vi.fn();
+  feed.onCaughtUp(caughtUp);
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: [caughtUpBlock(1), caughtUpBlock(2)] });
+  expect(caughtUp).not.toHaveBeenCalled(); // enqueued, not yet drained
+  fireFrame();
+  expect(caughtUp).toHaveBeenCalledTimes(1);
+  latestSocket().message({ type: "batch", events: [caughtUpBlock(3)] });
+  fireFrame();
+  expect(caughtUp).toHaveBeenCalledTimes(1);
+});
+
+test("onCaughtUp fires again after a reconnect snapshot, even one with nothing new", () => {
+  const feed = new GroveFeed();
+  const caughtUp = vi.fn();
+  feed.onCaughtUp(caughtUp);
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: [caughtUpBlock(1)] });
+  fireFrame();
+  latestSocket().close();
+  vi.advanceTimersByTime(1000);
+  latestSocket().message({ type: "snapshot", events: [caughtUpBlock(1)] }); // all already seen
+  fireFrame();
+  expect(caughtUp).toHaveBeenCalledTimes(2);
+});

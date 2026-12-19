@@ -115,3 +115,29 @@ test("rafScheduler only fires once when both requestAnimationFrame and the fallb
   vi.runOnlyPendingTimers(); // the fallback timer still fires later — must be a no-op
   expect(calls).toBe(1);
 });
+
+test("onIdle fires once after the last item of a batch drains, not per frame", () => {
+  const { scheduler, runFrame } = manualScheduler();
+  const q = new DrainQueue<number>(() => {}, 120, scheduler);
+  const idle = vi.fn();
+  q.onIdle(idle);
+  q.enqueue(Array.from({ length: 250 }, (_, i) => i));
+  runFrame();
+  runFrame();
+  expect(idle).not.toHaveBeenCalled();
+  runFrame();
+  expect(idle).toHaveBeenCalledTimes(1);
+  runFrame(); // nothing scheduled: no extra call
+  expect(idle).toHaveBeenCalledTimes(1);
+});
+
+test("onIdle does not fire for a cleared queue", () => {
+  const { scheduler, runFrame } = manualScheduler();
+  const q = new DrainQueue<number>(() => {}, 2, scheduler);
+  const idle = vi.fn();
+  q.onIdle(idle);
+  q.enqueue([1, 2, 3]);
+  q.clear();
+  runFrame();
+  expect(idle).not.toHaveBeenCalled();
+});

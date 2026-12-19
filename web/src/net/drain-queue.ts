@@ -34,12 +34,23 @@ export class DrainQueue<T> {
   private head = 0;
   private scheduled = false;
   private generation = 0;
+  private readonly idleListeners: Array<() => void> = [];
 
   constructor(
     private readonly sink: (item: T) => void,
     private readonly budget: number,
     private readonly scheduler: FrameScheduler
   ) {}
+
+  /** Called each time a drain empties the queue (not for an emptied-by-clear queue). */
+  onIdle(fn: () => void): void {
+    this.idleListeners.push(fn);
+  }
+
+  /** Items enqueued and not yet drained. */
+  get size(): number {
+    return this.items.length - this.head;
+  }
 
   enqueue(items: T[]): void {
     for (const item of items) this.items.push(item);
@@ -76,6 +87,7 @@ export class DrainQueue<T> {
     if (this.head >= this.items.length) {
       this.items = [];
       this.head = 0;
+      for (const fn of this.idleListeners) fn();
     }
     this.ensureScheduled();
   }
