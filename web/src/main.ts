@@ -1,5 +1,11 @@
 import { GroveFeed } from "./net/feed.js";
-import { BlockLinkTracker, readLinkHeight, type LinkOutcome } from "./ui/deep-link.js";
+import {
+  BlockLinkTracker,
+  readLinkHeight,
+  withHeightParam,
+  type LinkOutcome,
+} from "./ui/deep-link.js";
+import { setBlockLinkHandler } from "./ui/detail-card.js";
 import type { VisualizationHandle } from "./themes/types.js";
 import { resolveTheme, switchTheme, THEMES, THEME_STORAGE_KEY } from "./themes/index.js";
 import { attachPicker } from "./ui/picker.js";
@@ -86,6 +92,12 @@ function wireDeepLink(handle: VisualizationHandle): void {
     if (event.type === "block") act(link.noteBlock(event.height));
   });
   feed.onCaughtUp(() => act(link.caughtUp()));
+  // a detail card's "link to block N": put the link in the address bar and mark it now
+  setBlockLinkHandler((height) => {
+    link.clear();
+    history.replaceState(history.state, "", withHeightParam(location.href, height));
+    if (!handle.focusHeight?.(height)) notHere(height);
+  });
 }
 
 // A chunk that fails to load is almost always a stale tab after a deploy (its

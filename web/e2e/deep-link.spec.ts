@@ -20,3 +20,14 @@ for (const theme of THEMES) {
     }
   });
 }
+
+test("a height older than the scene's history says so", async ({ browser }) => {
+  const page = await openScene(browser, "grove", { query: `height=${TOO_OLD}` });
+  try {
+    await settle(page);
+    await expect(page.locator("#status")).toContainText(`block ${TOO_OLD} isn't in this scene`);
+    expect((await stats(page)).focusedHeight).toBeNull();
+  } finally {
+    await page.context().close();
+  }
+});

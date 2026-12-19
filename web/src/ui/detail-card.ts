@@ -3,7 +3,7 @@ import type { CardMeta } from "../themes/types.js";
 import { mojosToXch, mojosToCAT, shortHex } from "./format.js";
 import { currentPrice, formatUsd, formatUsdEstimate, mojosToUsd } from "./price.js";
 import { resolveMedia, nftMediaEl, sensitiveMediaEl } from "./media.js";
-import { spacescanLink, mintgardenLink } from "./links.js";
+import { blockLink, spacescanLink, mintgardenLink } from "./links.js";
 
 const KIND_LABELS: Record<SproutEvent["kind"], string> = {
   xch: "XCH spend",
@@ -17,6 +17,13 @@ function el(tag: string, cls?: string, text?: string): HTMLElement {
   if (cls) e.className = cls;
   if (text !== undefined) e.textContent = text;
   return e;
+}
+
+let onBlockLink: ((height: number) => void) | null = null;
+
+/** Show a "link to block N" line on spend cards; `fn` runs when it's clicked. */
+export function setBlockLinkHandler(fn: (height: number) => void): void {
+  onBlockLink = fn;
 }
 
 export function showCard(event: CardMeta): void {
@@ -115,6 +122,22 @@ export function showCard(event: CardMeta): void {
     mg.textContent = mintgarden.label;
     mgDiv.appendChild(mg);
     card.appendChild(mgDiv);
+  }
+
+  if (onBlockLink) {
+    const handler = onBlockLink;
+    const link = blockLink(event.height, location.href);
+    const blockDiv = el("div");
+    const b = document.createElement("a");
+    b.href = link.href;
+    b.className = "block-link";
+    b.textContent = link.label;
+    b.addEventListener("click", (e) => {
+      e.preventDefault(); // stay on the page: mark the block instead of reloading
+      handler(event.height);
+    });
+    blockDiv.appendChild(b);
+    card.appendChild(blockDiv);
   }
 
   card.classList.add("visible");
