@@ -59,3 +59,39 @@ test("share without Web Share copies the link and saves a picture of the scene",
     await page.context().close();
   }
 });
+
+test("a detail card's 'link to block' marks that block and puts it in the URL", async ({ browser }) => {
+  const page = await openScene(browser, "grove");
+  try {
+    await settle(page);
+    const { width, height } = page.viewportSize()!;
+    const link = page.locator("#card.visible a.block-link");
+    // click across the meadow until a spend's card opens
+    scan: for (let row = 3; row <= 9; row++) {
+      for (let col = 1; col <= 9; col++) {
+        await page.mouse.click((col / 10) * width, (row / 10) * height);
+        await page.clock.runFor(16);
+        if (await link.count()) break scan;
+      }
+    }
+    const text = await link.textContent();
+    const linked = Number(text?.match(/\d+/)?.[0]);
+    expect(linked).toBeGreaterThan(0);
+    await link.click();
+    await page.clock.runFor(32);
+    expect((await stats(page)).focusedHeight).toBe(linked);
+    expect(new URL(page.url()).searchParams.get("height")).toBe(String(linked));
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the board still opens old ?block= links", async ({ browser }) => {
+  const page = await openScene(browser, "board", { query: `block=${IN_BACKLOG}` });
+  try {
+    await settle(page);
+    expect((await stats(page)).focusedHeight).toBe(IN_BACKLOG);
+  } finally {
+    await page.context().close();
+  }
+});
