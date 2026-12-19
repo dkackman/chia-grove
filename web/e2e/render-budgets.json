@@ -15,72 +15,110 @@
   },
   "farm": {
     "desktop": {
-      "calls": 186,
-      "triangles": 960035,
+      "calls": 185,
+      "triangles": 938750,
       "geometries": 78,
       "textures": 26
     },
     "phone": {
-      "calls": 189,
-      "triangles": 963759,
+      "calls": 186,
+      "triangles": 942471,
       "geometries": 82,
+      "textures": 26
+    }
+  },
+  "farm-night": {
+    "desktop": {
+      "calls": 185,
+      "triangles": 938750,
+      "geometries": 78,
+      "textures": 26
+    }
+  },
+  "farm-storm": {
+    "desktop": {
+      "calls": 186,
+      "triangles": 945950,
+      "geometries": 80,
+      "textures": 26
+    },
+    "phone": {
+      "calls": 188,
+      "triangles": 949671,
+      "geometries": 83,
       "textures": 26
     }
   },
   "gallery": {
     "desktop": {
-      "calls": 208,
-      "triangles": 20495,
+      "calls": 221,
+      "triangles": 20565,
       "geometries": 75,
-      "textures": 60
+      "textures": 57
     },
     "phone": {
-      "calls": 116,
-      "triangles": 18304,
+      "calls": 120,
+      "triangles": 18314,
       "geometries": 59,
-      "textures": 47
+      "textures": 45
     }
   },
   "grove": {
     "desktop": {
-      "calls": 210,
-      "triangles": 114618,
-      "geometries": 33,
+      "calls": 226,
+      "triangles": 119843,
+      "geometries": 32,
       "textures": 21
     },
     "phone": {
-      "calls": 218,
-      "triangles": 114633,
-      "geometries": 33,
+      "calls": 228,
+      "triangles": 119848,
+      "geometries": 30,
+      "textures": 21
+    }
+  },
+  "grove-storm": {
+    "desktop": {
+      "calls": 226,
+      "triangles": 119843,
+      "geometries": 32,
       "textures": 21
     }
   },
   "mine": {
     "desktop": {
-      "calls": 116,
-      "triangles": 93326,
-      "geometries": 24,
-      "textures": 56
+      "calls": 119,
+      "triangles": 96201,
+      "geometries": 26,
+      "textures": 52
     },
     "phone": {
-      "calls": 112,
-      "triangles": 93306,
-      "geometries": 24,
-      "textures": 53
+      "calls": 118,
+      "triangles": 96198,
+      "geometries": 26,
+      "textures": 51
+    }
+  },
+  "mine-storm": {
+    "desktop": {
+      "calls": 120,
+      "triangles": 108201,
+      "geometries": 27,
+      "textures": 52
     }
   },
   "timelord": {
     "desktop": {
       "calls": 32,
-      "triangles": 1609611,
+      "triangles": 1674555,
       "geometries": 20,
-      "textures": 40
+      "textures": 35
     },
     "phone": {
-      "calls": 33,
-      "triangles": 1609613,
+      "calls": 34,
+      "triangles": 1674560,
       "geometries": 20,
-      "textures": 40
+      "textures": 35
     }
   }
 }
