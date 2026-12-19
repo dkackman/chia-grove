@@ -11,7 +11,14 @@ const IN_BACKLOG = 6999995;
 // The gallery only hangs NFTs, so its link needs a backlog block that carries
 // one. Rather than pin a height to today's demo data, read the seeded run's
 // block log ("#6999997 · 12 spends · 1 nft …") and take the newest such block.
+// Found once per file (the run is deterministic, so every test sees the same block).
+let foundNftBlock: number | undefined;
 async function nftBlock(browser: Browser): Promise<number> {
+  foundNftBlock ??= await findNftBlock(browser);
+  return foundNftBlock;
+}
+
+async function findNftBlock(browser: Browser): Promise<number> {
   const page = await openScene(browser, "gallery");
   try {
     await settle(page);
@@ -120,6 +127,8 @@ test("the board still opens old ?block= links", async ({ browser }) => {
 test("gallery · a tap on the linked close-up steps back out, like any zoom", async ({
   browser,
 }) => {
+  // the zoom's fly-in is rendered frame by frame; CI's software WebGL is slow
+  test.slow();
   const height = await nftBlock(browser);
   const page = await openScene(browser, "gallery", { query: `height=${height}` });
   try {
