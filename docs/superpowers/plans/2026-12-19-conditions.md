@@ -21,7 +21,7 @@ These apply to every task:
 - Midday farm (`?hour=12`) and clear weather (`w = 0`) must render exactly today's look: no uniform change when the inputs are at their defaults.
 - Weather never overrides an existing mapping: signal-lost overcast, grove's moon brightness, and the mempool → fireflies, hens and torches.
 - Every Three object is created at scene construction, never lazily.
-- Anything random in a theme uses `mulberry32`, never `Math.random`.
+- New randomness in a theme uses `mulberry32`, never `Math.random`.
 - Reduced motion: no rain.
 
 ## Review Focus

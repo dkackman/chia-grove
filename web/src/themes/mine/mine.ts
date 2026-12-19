@@ -30,6 +30,7 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
     speed: 30,
     radius: 75,
     height: 70,
+    floor: -2, // just under the waterline
     opacity: 0.5,
     seed: 0x3a1e,
   });

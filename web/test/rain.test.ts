@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import * as THREE from "three";
 import { Rain, rainCount } from "../src/themes/shared/rain.js";
 
 const opts = {
@@ -57,4 +58,23 @@ test("rain dims with the scene's light", () => {
     rain.mesh.material as unknown as { uniforms: { uColor: { value: { r: number } } } }
   ).uniforms.uColor.value;
   expect(color.r).toBeCloseTo(0.5);
+});
+
+test("rain time wraps every fall period, so a day-long session keeps float precision", () => {
+  const rain = new Rain(opts); // height 16, speed 14 → period 16/14 s
+  rain.setIntensity(1);
+  const camera = new THREE.PerspectiveCamera();
+  rain.update(86_400.5, camera);
+  const u = (rain.mesh.material as THREE.ShaderMaterial).uniforms;
+  expect(u.uTime.value).toBeLessThan(16 / 14);
+  expect(u.uTime.value).toBeCloseTo(86_400.5 % (16 / 14), 6);
+});
+
+test("the rain box stands on a floor, not around the camera's height", () => {
+  const rain = new Rain({ ...opts, floor: -1 });
+  const material = rain.mesh.material as THREE.ShaderMaterial;
+  expect(material.uniforms.uFloor.value).toBe(-1);
+  expect(material.vertexShader).toContain("uFloor + uHeight - fall");
+  expect(new Rain(opts).mesh.material).toBeDefined(); // floor defaults to 0
+  expect((new Rain(opts).mesh.material as THREE.ShaderMaterial).uniforms.uFloor.value).toBe(0);
 });

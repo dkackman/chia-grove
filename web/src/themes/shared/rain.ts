@@ -12,8 +12,10 @@ export interface RainOptions {
   speed: number;
   /** Half-width of the box of rain around the camera. */
   radius: number;
-  /** Height of that box, centred on the camera. */
+  /** Height of the box; it stands on `floor`, so drops land on the ground. */
   height: number;
+  /** World y the drops fall to (default 0). */
+  floor?: number;
   opacity: number;
   seed: number;
 }
@@ -31,6 +33,7 @@ uniform float uTime;
 uniform vec3 uCam;
 uniform float uRadius;
 uniform float uHeight;
+uniform float uFloor;
 uniform float uSpeed;
 uniform float uWidth;
 uniform float uLength;
@@ -43,7 +46,7 @@ void main() {
   vec2 anchor = aSeed.xz * span;
   vec2 off = mod(anchor - uCam.xz + uRadius, span) - uRadius;
   float fall = mod(aSeed.y * uHeight + uTime * uSpeed, uHeight);
-  vec3 center = vec3(uCam.x + off.x + fall * 0.06, uCam.y + uHeight * 0.5 - fall, uCam.z + off.y);
+  vec3 center = vec3(uCam.x + off.x + fall * 0.06, uFloor + uHeight - fall, uCam.z + off.y);
   // billboard around the vertical: the camera's right vector, kept level
   vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]) + vec3(1e-5, 0.0, 0.0));
   vec3 world = center + right * position.x * uWidth + vec3(0.0, position.y * uLength, 0.0);
@@ -97,6 +100,7 @@ export class Rain {
       uCam: { value: new THREE.Vector3() },
       uRadius: { value: opts.radius },
       uHeight: { value: opts.height },
+      uFloor: { value: opts.floor ?? 0 },
       uSpeed: { value: opts.speed },
       uWidth: { value: opts.width },
       uLength: { value: opts.length },
@@ -142,7 +146,9 @@ export class Rain {
 
   update(t: number, camera: THREE.Camera): void {
     if (!this.mesh.visible) return;
-    this.uniforms.uTime.value = t;
+    // wrap at one fall period (seamless): raw t × speed would lose float32
+    // precision in a page left open for a day
+    this.uniforms.uTime.value = t % (this.opts.height / this.opts.speed);
     camera.getWorldPosition(this.uniforms.uCam.value);
   }
 

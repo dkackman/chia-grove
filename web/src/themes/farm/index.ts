@@ -109,7 +109,10 @@ export const farm: Visualization = {
       length: 0.7,
       speed: 18,
       radius: 22,
-      height: 18,
+      // stands on the field (floor 0) and reaches past the camera, which
+      // rises to ~11 units (higher on an upright phone)
+      height: 26,
+      floor: 0,
       opacity: 0.38,
       seed: 0xfa12,
     });
