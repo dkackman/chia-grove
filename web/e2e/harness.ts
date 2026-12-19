@@ -72,6 +72,9 @@ export async function openScene(
 ): Promise<Page> {
   const context = await browser.newContext({
     ...VIEWPORTS[opts.viewport ?? "desktop"],
+    // farm's light follows the local hour: pin it so a Mac and CI agree
+    // (CLOCK_EPOCH is noon UTC, so farm renders its midday look)
+    timezoneId: "UTC",
     ...opts.context,
   });
   const page = await context.newPage();
@@ -112,8 +115,6 @@ export async function openScene(
 /** Run simulated time, let real-time loads (image decodes) land, then a few more frames. */
 export async function settle(page: Page, ms: number = SETTLE_MS): Promise<void> {
   await page.clock.runFor(ms);
-  await expect
-    .poll(async () => (await stats(page)).pendingLoads, { timeout: 15_000 })
-    .toBe(0);
+  await expect.poll(async () => (await stats(page)).pendingLoads, { timeout: 15_000 }).toBe(0);
   await page.clock.runFor(200);
 }
