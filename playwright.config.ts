@@ -6,18 +6,27 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./web/e2e",
   fullyParallel: false,
+  // one page at a time: parallel software-rendered WebGL pages starve each other into timeouts
+  workers: 1,
+  // scene tests software-render ~200 faked frames while the demo backlog builds
+  timeout: 120_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: "line",
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL: "http://localhost:4173",
     trace: "on-first-retry",
+    timezoneId: "UTC",
+    locale: "en-US",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // The production build under `vite preview`, not the dev server: on a cold
+  // cache Vite's dev server optimises deps on first visit and reloads the page
+  // mid-test, which broke screenshot determinism in the Phase 1 spike.
   webServer: {
-    command: "npm run dev:web",
-    url: "http://localhost:5173",
+    command: "npm run build -w web && npm run preview -w web -- --port 4173 --strictPort",
+    url: "http://localhost:4173",
     reuseExistingServer: true,
-    timeout: 60_000,
+    timeout: 180_000,
   },
 });
