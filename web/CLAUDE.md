@@ -181,7 +181,7 @@ Demo mode has its own seeded PRNG (`net/demo.ts`). Its fee rate rises with its m
 
 ## Scene regression tests (`web/e2e/`, Playwright)
 
-`npm run test:e2e` builds the web app and runs it under `vite preview` (:4173), one page at a time.
+`npm run test:e2e` builds the web app and runs it under `vite preview` (:4173), one page at a time. CI splits the tests across four machines (`--shard=N/4`, `fullyParallel` so the split is by test, each machine still one worker) and skips e2e on a PR that touches nothing under `web/`, `shared/`, the root package files or the CI workflow.
 
 - `harness.ts` makes a demo-mode run deterministic from outside the app: a seeded `Math.random` (mulberry32) and Playwright's paused fake clock, advanced with `clock.runFor`. `openScene` gives each scene its own browser context and loads it twice: Playwright's clock replay adds the real 0–1 ms between `install` and `pauseAt` to the ticks, which moves demo timers against the 16 ms frame grid, so the first load measures that gap and the reload cancels it. Waits poll from Node (`expect.poll`), because in-page rAF polling never fires on a paused clock.
 - `shared/test-hook.ts` publishes `window.__groveStats` each frame: whole-frame `renderer.info` counts (`autoReset` is off and `drawFrame` resets once per frame, so every postfx pass counts) and `pendingLoads` from `LoadPool`.

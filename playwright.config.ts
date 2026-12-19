@@ -5,8 +5,10 @@ import { defineConfig, devices } from "@playwright/test";
 // the vitest unit suite (`web/test`, `server/test`); run with `npm run test:e2e`.
 export default defineConfig({
   testDir: "./web/e2e",
-  fullyParallel: false,
-  // one page at a time: parallel software-rendered WebGL pages starve each other into timeouts
+  // lets CI's --shard split by test rather than by file (scenes.spec alone is
+  // half the suite); within a machine it is still one page at a time:
+  fullyParallel: true,
+  // parallel software-rendered WebGL pages starve each other into timeouts
   workers: 1,
   // scene tests software-render ~200 faked frames while the demo backlog builds
   timeout: 120_000,
