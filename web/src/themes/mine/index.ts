@@ -20,6 +20,7 @@ export const mine: Visualization = {
     ["sw-villager", "villager — DID"],
     ["sw-beacon", "beacon — mint"],
     ["sw-torch", "torches — mempool"],
+    ["sw-rain", "grey sky & rain — fee pressure"],
     ["sw-suncycle", "sun / moon — netspace + time"],
     ["sw-creeper", "creeper — reorg"],
   ],

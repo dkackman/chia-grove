@@ -45,10 +45,19 @@ const ARC_LIFT = 0.13; // noon elevation ≈ atan(0.13 / 0.6) ≈ 12°
 const ARC_DEPTH = 0.6;
 const SKY_DIST = 400; // inside the camera far plane (600) and the dome (450)
 
+/** Weather (0..1) → daylight multiplier and how far sky, fog and cloud go to storm grey. */
+export function mineStorm(weather: number): { day: number; grey: number } {
+  return { day: 1 - 0.35 * weather, grey: 0.6 * weather };
+}
+
+const STORM_GREY = new THREE.Color(0x6b7178);
+
 export interface MineSky {
   update(dt: number, t: number, camera: THREE.Camera): void;
   setNetspace(bytes: string): void;
   setSignalLost(lost: boolean): void;
+  /** Eased weather level, 0 (clear) .. 1 (storm). */
+  setWeather(level: number): void;
   /** current daylight 0..1, read by the renderer for ambient tone. */
   daylight: number;
   /** current cloud tint (day white → night slate, warmed at dawn/dusk). */
@@ -173,6 +182,8 @@ export function createMineSky(scene: THREE.Scene, reducedMotion = false): MineSk
 
   let netspace = 1;
   let signalLost = false;
+  let weather = 0;
+  const stormGrey = new THREE.Color();
   let shownPhase = -1;
   const cloudColor = new THREE.Color();
   const out: MineSky = {
@@ -182,16 +193,20 @@ export function createMineSky(scene: THREE.Scene, reducedMotion = false): MineSk
       const phase = reducedMotion ? 0.2 : cyclePhase(t);
       const h = sunHeight(phase);
       const c = Math.cos(phase * Math.PI * 2);
-      const day = daylight(phase) * (signalLost ? 0.5 : 1);
-      const glow = horizonGlow(phase) * (signalLost ? 0.4 : 1);
+      const storm = mineStorm(weather);
+      const day = daylight(phase) * (signalLost ? 0.5 : 1) * storm.day;
+      const glow = horizonGlow(phase) * (signalLost ? 0.4 : 1) * storm.day;
       out.daylight = day;
-      zenith.copy(skyNight).lerp(skyDay, day);
-      fog.color.copy(fogNight).lerp(fogDay, day);
+      // storm grey follows the light: slate by day, near-black at night
+      stormGrey.copy(STORM_GREY).multiplyScalar(0.25 + 0.75 * daylight(phase));
+      zenith.copy(skyNight).lerp(skyDay, day).lerp(stormGrey, storm.grey);
+      fog.color.copy(fogNight).lerp(fogDay, day).lerp(stormGrey, storm.grey);
       bg.copy(fog.color);
       cloudColor
         .copy(cloudNight)
         .lerp(cloudDay, day)
-        .lerp(glowColor, glow * 0.35);
+        .lerp(glowColor, glow * 0.35)
+        .lerp(stormGrey, storm.grey);
       const cam = camera.position;
       dome.position.copy(cam);
       // sun light rides a steep arc (good block shading); moon light opposite
@@ -223,6 +238,9 @@ export function createMineSky(scene: THREE.Scene, reducedMotion = false): MineSk
     },
     setSignalLost(lost) {
       signalLost = lost;
+    },
+    setWeather(level) {
+      weather = level;
     },
   };
   return out;
