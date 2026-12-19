@@ -3,6 +3,7 @@ import { createFrameLimiter } from "./frame-limiter.js";
 import type { PostFx } from "./postfx.js";
 import { QualityGovernor, type QualityLevel } from "./quality.js";
 import { drawFrame } from "./test-hook.js";
+import { flushAfterDraw } from "./after-draw.js";
 
 /** Largest dt handed to a theme's update; longer gaps are clamped. */
 const MAX_DT = 0.1;
@@ -120,6 +121,7 @@ export function createRenderLoop(canvas: HTMLCanvasElement): RenderLoop {
           if (postfx) postfx.render();
           else renderer.render(scene!, camera);
         });
+        flushAfterDraw(); // the canvas holds this frame only until the browser composites it
       };
       frame();
     },

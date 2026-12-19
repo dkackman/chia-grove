@@ -39,6 +39,14 @@ export class BlockSlots {
     return slot;
   }
 
+  /** Slot holding the block at `height`, or undefined if it was never placed, lapped or rewound. */
+  slotOfHeight(height: number): number | undefined {
+    for (let i = this.placed.length - 1; i >= 0; i--) {
+      if (this.placed[i].height === height) return this.placed[i].slot;
+    }
+    return undefined;
+  }
+
   /** Slot of the newest placed block, or -1 when none remain. */
   current(): number {
     return this.placed.length ? this.placed[this.placed.length - 1].slot : -1;

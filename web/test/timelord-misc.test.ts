@@ -9,7 +9,7 @@ import {
   scaleAt,
   smoothstep,
 } from "../src/themes/timelord/layout.js";
-import { readHeightParam, withHeightParam } from "../src/themes/timelord/deep-link.js";
+import { readHeightParam, withHeightParam } from "../src/ui/deep-link.js";
 import { blockSummaryText } from "../src/themes/timelord/hud.js";
 import { mulberry32 } from "../src/themes/shared/util.js";
 

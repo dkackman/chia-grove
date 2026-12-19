@@ -29,6 +29,7 @@ import type { DisplayRow, ViewRow } from "./rows.js";
 import { fitDistance } from "./fit.js";
 import { BlockDetail, type DetailStatus } from "./detail.js";
 import { readBlockParam, writeBlockParam } from "./url-state.js";
+import { noteFocus } from "../shared/test-hook.js";
 import { BoardNav, stepHeight } from "./block-nav.js";
 import { Cabinet, cabinetLayout } from "./cabinet.js";
 import { BlockLedger } from "./ledger.js";
@@ -293,6 +294,7 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   let lastClock = 0;
 
   function update(dt: number, t: number): void {
+    noteFocus(mode === "detail" ? detail.currentHeight : null);
     // fed every frame so the detector sees the quiet frames between blocks too
     const flooded = flood.observe(sproutsSinceFrame);
     if (mode === "live") {
@@ -469,6 +471,11 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
       return view.type === "spend" ? view.row.height : null;
     },
     selectHeight: (height) => enterDetail(height),
+    focusHeight: (height) => {
+      enterDetail(height);
+      return true;
+    },
+    readsHeightLink: true,
     isDragging: () => dragging || suppressClick,
     setHovered: (object, instanceId) =>
       ledger.highlightRow(

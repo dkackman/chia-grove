@@ -47,3 +47,12 @@ test("a reorg cancels in-flight loads from orphaned heights only", () => {
   expect(f.has("a")).toBe(true);
   expect(f.size).toBe(1);
 });
+
+test("hasHeight is true while a live job from that block is loading", () => {
+  const art = new InFlightArt();
+  const job = art.begin("aa", 10);
+  expect(art.hasHeight(10)).toBe(true);
+  expect(art.hasHeight(11)).toBe(false);
+  art.settle(job);
+  expect(art.hasHeight(10)).toBe(false);
+});

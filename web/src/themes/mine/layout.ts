@@ -310,6 +310,14 @@ export class BlockCursor {
     return index;
   }
 
+  /** Slot of the block at `height` on the current lap, or undefined (never placed, lapped or rewound). */
+  indexOfHeight(height: number): number | undefined {
+    for (let i = this.blocks.length - 1; i >= 0; i--) {
+      if (this.blocks[i].height === height) return this.blocks[i].index;
+    }
+    return undefined;
+  }
+
   /** Rewinds to the fork's slot and returns it, or null if nothing recorded is invalidated. */
   rewind(forkHeight: number): number | null {
     const first = this.blocks.findIndex((b) => b.height >= forkHeight);

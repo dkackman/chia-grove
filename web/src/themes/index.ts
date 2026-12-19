@@ -40,6 +40,14 @@ export function resolveTheme(search: string, stored: string | null): ThemeEntry 
   return THEMES.find((theme) => theme.id === requested) ?? THEMES[0];
 }
 
+/** `href` with `?theme=` set, so a copied or shared link opens the same scene
+ * even when the theme came from localStorage. */
+export function withThemeParam(href: string, id: string): string {
+  const url = new URL(href);
+  url.searchParams.set("theme", id);
+  return url.toString();
+}
+
 /** Persist + reload; the snapshot replay repopulates the new scene. */
 export function switchTheme(id: string): void {
   localStorage.setItem(THEME_STORAGE_KEY, id);

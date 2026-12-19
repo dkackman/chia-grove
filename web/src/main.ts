@@ -1,5 +1,20 @@
 import { GroveFeed } from "./net/feed.js";
-import { resolveTheme, switchTheme, THEMES, THEME_STORAGE_KEY } from "./themes/index.js";
+import {
+  BlockLinkTracker,
+  readLinkHeight,
+  withHeightParam,
+  type LinkOutcome,
+} from "./ui/deep-link.js";
+import { setBlockLinkHandler } from "./ui/detail-card.js";
+import { captureCanvas, shareFileName, shareScene, type ShareResult } from "./ui/share.js";
+import type { VisualizationHandle } from "./themes/types.js";
+import {
+  resolveTheme,
+  switchTheme,
+  THEMES,
+  THEME_STORAGE_KEY,
+  withThemeParam,
+} from "./themes/index.js";
 import { attachPicker } from "./ui/picker.js";
 import { BlockConsole } from "./ui/console.js";
 import { initLegend, type LegendHandle } from "./ui/legend.js";
@@ -10,6 +25,8 @@ const canvas = document.getElementById("grove") as HTMLCanvasElement;
 const status = document.getElementById("status") as HTMLDivElement;
 
 const entry = resolveTheme(location.search, localStorage.getItem(THEME_STORAGE_KEY));
+// pin the scene in the address bar: share and card links copy location.href
+history.replaceState(history.state, "", withThemeParam(location.href, entry.id));
 let legend: LegendHandle | null = null;
 
 // 1–6 switch scene, L toggles the legend (ignored while typing or with modifiers)
@@ -33,11 +50,30 @@ statusRetry.setAttribute("aria-hidden", "true");
 status.append(statusLabel, statusRetry);
 let retryTicker: number | undefined;
 
+// A short message on the status line ("block N isn't in this scene", "link
+// copied"), after which the line goes back to whatever the feed status says.
+let feedLabel = "";
+let feedHidden = false;
+let flashTimer: number | undefined;
+function flashStatus(text: string, ms: number): void {
+  clearTimeout(flashTimer);
+  statusLabel.textContent = text;
+  status.hidden = false;
+  flashTimer = window.setTimeout(() => {
+    flashTimer = undefined;
+    statusLabel.textContent = feedLabel;
+    status.hidden = feedHidden;
+  }, ms);
+}
+
 const feed = new GroveFeed();
 feed.onStatus((s, info) => {
-  status.hidden = s === "live";
-  const label =
+  feedHidden = s === "live";
+  feedLabel =
     s === "demo" ? "demo" : s === "stale" ? "signal lost" : s === "connecting" ? "connecting" : "";
+  if (flashTimer !== undefined) return; // a message is showing; it restores these when done
+  status.hidden = feedHidden;
+  const label = feedLabel;
   if (statusLabel.textContent !== label) statusLabel.textContent = label;
   clearInterval(retryTicker);
   statusRetry.textContent = "";
@@ -52,6 +88,53 @@ feed.onStatus((s, info) => {
 
 // first listener, so the shared price store is current before any scene sees the event
 feed.onEvent(notePrice);
+const SHARE_MESSAGES: Record<ShareResult, string | null> = {
+  shared: null,
+  cancelled: null,
+  "copied+downloaded": "link copied · picture saved",
+  copied: "link copied",
+  downloaded: "picture saved",
+};
+
+async function share(themeId: string, label: string): Promise<void> {
+  const height = readLinkHeight(location.search);
+  const result = await shareScene({
+    url: location.href,
+    title: height === null ? `chia grove · ${label}` : `chia grove · ${label} · block ${height}`,
+    fileName: shareFileName(themeId, height),
+    capture: () => captureCanvas(canvas),
+  });
+  const message = SHARE_MESSAGES[result];
+  if (message) flashStatus(message, 3000);
+}
+
+const notHere = (height: number) => flashStatus(`block ${height} isn't in this scene`, 4000);
+
+/** Mark the block named by `?height=` once the scene has replayed its history. */
+function wireDeepLink(handle: VisualizationHandle): void {
+  const link = new BlockLinkTracker(
+    handle.readsHeightLink ? null : readLinkHeight(location.search)
+  );
+  const act = (outcome: LinkOutcome): void => {
+    if (outcome === null) return;
+    if (outcome.kind === "missing" || !handle.focusHeight?.(outcome.height))
+      notHere(outcome.height);
+  };
+  feed.onEvent((event) => {
+    if (event.type !== "block") return;
+    const outcome = link.noteBlock(event.height);
+    // a live block's sprouts follow it in the batch: mark once they've landed
+    if (outcome !== null) feed.afterDrain(() => act(outcome));
+  });
+  feed.onCaughtUp(() => act(link.caughtUp()));
+  // a detail card's "link to block N": put the link in the address bar and mark it now
+  setBlockLinkHandler((height) => {
+    link.clear();
+    history.replaceState(history.state, "", withHeightParam(location.href, height));
+    if (!handle.focusHeight?.(height)) notHere(height);
+  });
+}
+
 // A chunk that fails to load is almost always a stale tab after a deploy (its
 // hashed scene chunk is gone) — reload once for the fresh HTML; if that also
 // fails, say so instead of looping.
@@ -59,9 +142,10 @@ const RELOAD_KEY = "grove.chunk-reload";
 entry.load().then(
   (theme) => {
     sessionStorage.removeItem(RELOAD_KEY);
-    legend = initLegend(theme);
+    legend = initLegend(theme, { onShare: () => void share(theme.id, theme.label) });
     const handle = theme.start(canvas, feed);
     if (!handle.selfManagedInput) attachPicker(canvas, handle);
+    wireDeepLink(handle);
     feed.onEvent((event) => blockConsole.handle(event));
     feed.start();
   },

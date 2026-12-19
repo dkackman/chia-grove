@@ -33,7 +33,8 @@ import { createStage, dialSweep } from "./stage.js";
 import { TimeTravel, createCameraControl } from "./controls.js";
 import { Hud, blockSummaryText } from "./hud.js";
 import { HoldQueue } from "./held.js";
-import { HeightUrl, readHeightParam } from "./deep-link.js";
+import { HeightUrl, readHeightParam } from "../../ui/deep-link.js";
+import { noteFocus } from "../shared/test-hook.js";
 import { crystalGeometry, coinGeometry, gemGeometry, haloGeometry } from "./geometry.js";
 
 interface BlockMeta {
@@ -487,6 +488,7 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
     if (deepLink.pending === null) {
       heightUrl.update(pinned ? (shown?.height ?? null) : null, performance.now());
     }
+    noteFocus(pinned ? (shown?.height ?? null) : null);
 
     // rebuilt once per frame; the picker may ask several times
     pickList.length = staticPicks.length;
@@ -518,6 +520,15 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
       travel.jump(seq, headSeq);
       traveled = true;
     },
+    focusHeight(height) {
+      const seq = seqByHeight.get(height);
+      if (seq === undefined) return false;
+      cancelDeepLink();
+      travel.jump(seq, headSeq);
+      traveled = true;
+      return true;
+    },
+    readsHeightLink: true,
     setHovered(object, instanceId) {
       const crystal = object === crystals.mesh ? crystals.metaAt(instanceId) : null;
       const rec = crystal ? blocks.get(crystal.seq) : undefined;

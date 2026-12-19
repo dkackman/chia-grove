@@ -27,6 +27,8 @@ import { isFormFieldTarget } from "../../ui/shortcuts.js";
 import { InFlightArt, shouldHangLoaded } from "./art-loads.js";
 import { EmptyWall } from "./empty-state.js";
 import { docentX, shouldStartDocent, type DocentTour } from "./docent.js";
+import { cancelOnInput, FocusTimer } from "../shared/focus.js";
+import { noteFocus } from "../shared/test-hook.js";
 
 const FOV = 45;
 
@@ -226,6 +228,11 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
               return;
             }
             pieces.add(event, texture, video, permanent);
+            if (linkPending === event.height && !permanent) {
+              const art = pieces.imageOfHeight(event.height);
+              linkPending = null;
+              if (art) focusLinked(event.height, art);
+            }
             noteActivity();
             settled();
           },
@@ -263,6 +270,8 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
         breath = 1; // soft light pulse, decays in update()
         break;
       case "reorg":
+        linkFocus.cancelIfAtOrAbove(event.forkHeight);
+        if (linkPending !== null && linkPending >= event.forkHeight) linkPending = null;
         pieces.removeRecent(event.forkHeight);
         // loads still in flight for orphaned blocks must not land afterwards
         for (const job of inflight.cancelFrom(event.forkHeight)) releaseLauncher(job.launcher);
@@ -332,6 +341,40 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
     } else {
       playButton.hide();
     }
+  }
+
+  // a deep-linked block (focusHeight): zoom into its piece, as a tap would, and
+  // let go after FOCUS_SECONDS; a piece still loading is focused when it hangs
+  const linkFocus = new FocusTimer();
+  let linkPending: number | null = null;
+  let linkObject: THREE.Object3D | null = null;
+  // Input ends the link's hold, but the zoom it made is now an ordinary one:
+  // the tap / Escape handlers own it. (The shared cancelOnInput would let the
+  // timer unfocus between press and release, so the tap would zoom back in.)
+  cancelOnInput(canvas, {
+    cancel: () => {
+      linkFocus.cancel();
+      linkObject = null;
+      linkPending = null;
+    },
+  });
+  function focusLinked(height: number, art: THREE.Object3D): void {
+    focus(art);
+    linkObject = art;
+    linkFocus.start(height, nowT);
+  }
+  function focusHeight(height: number): boolean {
+    const art = pieces.imageOfHeight(height);
+    if (art) {
+      linkPending = null;
+      focusLinked(height, art);
+      return true;
+    }
+    if (inflight.hasHeight(height)) {
+      linkPending = height;
+      return true;
+    }
+    return false;
   }
 
   function unfocus(): void {
@@ -436,6 +479,12 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
 
   function update(dt: number, t: number): void {
     nowT = t;
+    // a linked piece's zoom ends with its timer (unless the viewer took over)
+    if (linkObject && linkFocus.level(t) === 0) {
+      if (focusedObject === linkObject) unfocus();
+      linkObject = null;
+    }
+    noteFocus(linkFocus.height);
 
     pieces.update(t, dt);
     emptyWall.setVisible(pieces.count() === 0);
@@ -514,6 +563,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
   return {
     camera,
     selfManagedInput: true,
+    focusHeight,
     onFrame: loop.onFrame,
   };
 }

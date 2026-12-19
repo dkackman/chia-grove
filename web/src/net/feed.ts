@@ -50,14 +50,46 @@ export class GroveFeed {
   private lastMessageAt = 0;
   private started = false;
   private readonly seen = new SeenBlocks();
+  private caughtUpListeners: Array<() => void> = [];
+  /** A snapshot has been enqueued and not yet fully drained. */
+  private awaitingCaughtUp = false;
+  private drainWaiters: Array<() => void> = [];
   private readonly queue = new DrainQueue<GroveEvent>(
     (event) => this.dispatch(event),
     DRAIN_BUDGET,
     rafScheduler
   );
 
+  constructor() {
+    this.queue.onIdle(() => {
+      this.fireCaughtUp();
+      const waiters = this.drainWaiters;
+      this.drainWaiters = [];
+      for (const fn of waiters) fn();
+    });
+  }
+
+  /**
+   * Run `fn` once everything queued so far has been dispatched — e.g. from a
+   * block listener, after the sprouts that follow that block in its batch.
+   * Runs at once when nothing is queued.
+   */
+  afterDrain(fn: () => void): void {
+    if (this.queue.size === 0) fn();
+    else this.drainWaiters.push(fn);
+  }
+
   onEvent(listener: (event: GroveEvent) => void): void {
     this.listeners.push(listener);
+  }
+
+  /**
+   * Fires each time a snapshot replay (the first one, a reconnect's, or the
+   * demo backlog) has been fully dispatched — the scene now holds the history
+   * it is going to hold. Live batches never fire it.
+   */
+  onCaughtUp(listener: () => void): void {
+    this.caughtUpListeners.push(listener);
   }
 
   onStatus(listener: (status: FeedStatus, info: FeedStatusInfo) => void): void {
@@ -71,7 +103,7 @@ export class GroveFeed {
       this.setStatus("demo");
       // same paths a socket's snapshot/batch messages take below
       startDemo({
-        snapshot: (events) => this.queue.enqueue(this.seen.filterSnapshot(events)),
+        snapshot: (events) => this.enqueueSnapshot(events),
         batch: (events) => this.queue.enqueue(events),
       });
       return;
@@ -154,8 +186,7 @@ export class GroveFeed {
         return; // drop a malformed frame rather than throw uncaught in the handler
       }
       if (parsed.type === "hello") this.handleHello(parsed.protocolVersion);
-      else if (parsed.type === "snapshot")
-        this.queue.enqueue(this.seen.filterSnapshot(parsed.events));
+      else if (parsed.type === "snapshot") this.enqueueSnapshot(parsed.events);
       else this.queue.enqueue(parsed.events);
       this.lastMessageAt = Date.now();
       this.setStatus("live");
@@ -167,6 +198,19 @@ export class GroveFeed {
     // error); this exists only so connection errors leave a diagnostic trail.
     ws.onerror = (event) => console.warn("grove feed socket error", event);
     ws.onclose = lost;
+  }
+
+  private enqueueSnapshot(events: GroveEvent[]): void {
+    this.awaitingCaughtUp = true;
+    this.queue.enqueue(this.seen.filterSnapshot(events));
+    // nothing to drain (a reconnect that brought nothing new): caught up already
+    if (this.queue.size === 0) this.fireCaughtUp();
+  }
+
+  private fireCaughtUp(): void {
+    if (!this.awaitingCaughtUp) return;
+    this.awaitingCaughtUp = false;
+    for (const listener of this.caughtUpListeners) listener();
   }
 
   private dispatch(event: GroveEvent): void {

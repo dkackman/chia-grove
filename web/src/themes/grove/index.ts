@@ -78,6 +78,7 @@ export const grove: Visualization = {
       pickables: () => flora.pickables(),
       metaFor: (object, instanceId) => flora.metaFor(object, instanceId),
       setHovered: (object, instanceId) => flora.setHovered(object, instanceId),
+      focusHeight: (height) => runtime.focusHeight(height),
     };
   },
 };

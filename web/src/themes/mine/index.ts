@@ -7,6 +7,8 @@ import { Villagers, Paintings } from "./structures.js";
 import { Vfx } from "./vfx.js";
 import { PriceNametag } from "./nametag.js";
 import { SpecialSeats, SEAT_HEIGHT, torchRadius } from "./layout.js";
+import { cancelOnInput, FocusTimer } from "../shared/focus.js";
+import { noteFocus } from "../shared/test-hook.js";
 
 export const mine: Visualization = {
   id: "mine",
@@ -37,6 +39,9 @@ export const mine: Visualization = {
     // replayed (snapshot / catch-up) blocks skip per-block fanfare
     let liveBlock = true;
     let hovered: { object: THREE.Object3D; index: number | undefined } | null = null;
+    // a deep-linked block's gold beacon (focusHeight)
+    const focus = new FocusTimer();
+    cancelOnInput(canvas, focus);
 
     runtime.setBlockHandler((chunk, index, height, live) => {
       currentChunkRef.value = chunk;
@@ -78,6 +83,7 @@ export const mine: Visualization = {
     });
     runtime.setReorgHandler((forkHeight, forkChunk) => {
       clearHover();
+      focus.cancelIfAtOrAbove(forkHeight);
       island.clearAbove(forkHeight);
       cats.clearAbove(forkHeight);
       villagers.clearAbove(forkHeight);
@@ -99,6 +105,9 @@ export const mine: Visualization = {
       paintings.update(runtime.camera);
       nametag.update(runtime.camera);
       vfx.update(dt, t);
+      vfx.setFocusLevel(focus.level(t));
+      if (focus.height !== null && runtime.chunkOfHeight(focus.height) === undefined) focus.cancel(); // lapped
+      noteFocus(focus.height);
       for (const fn of frameCallbacks) fn();
     });
 
@@ -116,6 +125,13 @@ export const mine: Visualization = {
       camera: runtime.camera,
       onFrame: (fn) => frameCallbacks.push(fn),
       isDragging: () => runtime.isDragging(),
+      focusHeight: (height) => {
+        const chunk = runtime.chunkOfHeight(height);
+        if (!chunk) return false;
+        vfx.focusBeacon(chunk);
+        focus.start(height, clock.t);
+        return true;
+      },
       pickables: () => [
         ...island.pickables(),
         ...cats.pickables(),

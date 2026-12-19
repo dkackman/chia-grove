@@ -1,3 +1,5 @@
+import { withHeightParam } from "./deep-link.js";
+
 export interface CardLink {
   label: string;
   href: string;
@@ -22,4 +24,9 @@ export function mintgardenLink(nftId: string | undefined): CardLink | undefined 
   return nftId
     ? { label: "view on mintgarden ↗", href: `https://mintgarden.io/nfts/${nftId}` }
     : undefined;
+}
+
+/** "link to block N": this page with `?height=N`, so the scene marks that block. Pure. */
+export function blockLink(height: number, href: string): CardLink {
+  return { label: `link to block ${height}`, href: withHeightParam(href, height) };
 }

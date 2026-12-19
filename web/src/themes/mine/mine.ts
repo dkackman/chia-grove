@@ -140,6 +140,11 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
       isReducedMotion: () => reducedMotion,
       /** how far the spiral has populated (≤ MAX_BLOCK_SLOTS) */
       filledBlocks: () => cursor.filled,
+      /** where the block at `height` stands, if the island still holds it */
+      chunkOfHeight: (height: number) => {
+        const index = cursor.indexOfHeight(height);
+        return index === undefined ? undefined : chunkPosition(index);
+      },
     }
   );
 }

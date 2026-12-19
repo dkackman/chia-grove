@@ -178,12 +178,17 @@ body {
 #legend-credit a {
   color: #5ef0a0;
 }
+#legend-share {
+  margin-top: 10px;
+  width: 100%;
+}
 #legend-tip {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid rgba(61, 220, 132, 0.2);
 }
 
+#legend-share,
 #legend-tip-open {
   background: rgba(61, 220, 132, 0.12);
   border: 1px solid rgba(61, 220, 132, 0.35);
@@ -194,6 +199,7 @@ body {
   cursor: pointer;
 }
 
+#legend-share:hover,
 #legend-tip-open:hover:not(:disabled) {
   background: rgba(61, 220, 132, 0.22);
 }
