@@ -15,14 +15,14 @@
   },
   "farm": {
     "desktop": {
-      "calls": 198,
-      "triangles": 995114,
+      "calls": 186,
+      "triangles": 960035,
       "geometries": 78,
       "textures": 26
     },
     "phone": {
-      "calls": 201,
-      "triangles": 998837,
+      "calls": 189,
+      "triangles": 963759,
       "geometries": 82,
       "textures": 26
     }
@@ -43,30 +43,30 @@
   },
   "grove": {
     "desktop": {
-      "calls": 191,
-      "triangles": 97905,
+      "calls": 210,
+      "triangles": 114618,
       "geometries": 33,
       "textures": 21
     },
     "phone": {
-      "calls": 196,
-      "triangles": 97914,
+      "calls": 218,
+      "triangles": 114633,
       "geometries": 33,
       "textures": 21
     }
   },
   "mine": {
     "desktop": {
-      "calls": 119,
-      "triangles": 97137,
-      "geometries": 26,
+      "calls": 116,
+      "triangles": 93326,
+      "geometries": 24,
       "textures": 56
     },
     "phone": {
-      "calls": 118,
-      "triangles": 97134,
-      "geometries": 26,
-      "textures": 54
+      "calls": 112,
+      "triangles": 93306,
+      "geometries": 24,
+      "textures": 53
     }
   },
   "timelord": {
