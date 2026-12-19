@@ -4,6 +4,33 @@ import { protocolAction } from "./protocol-guard.js";
 import { DrainQueue, rafScheduler } from "./drain-queue.js";
 import { startDemo } from "./demo.js";
 import { SeenBlocks } from "./seen-blocks.js";
+import { planReplay, readReplayParam, ReplayGate } from "./replay.js";
+
+/** Drives the replay clock: `tick(dt)` once per animation frame (dt in
+ *  seconds) until it returns false. Injectable for tests. */
+export interface FrameLoop {
+  start(tick: (dt: number) => boolean): void;
+}
+
+export interface ReplayState {
+  playing: boolean;
+  /** The most recently released replay block's own time (unix seconds). */
+  blockTime: number | null;
+  /** Steps still held. */
+  remaining: number;
+}
+
+const rafFrames: FrameLoop = {
+  start(tick) {
+    let last: number | undefined;
+    const frame = (now: number): void => {
+      const dt = last === undefined ? 0 : (now - last) / 1000;
+      last = now;
+      if (tick(dt)) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  },
+};
 
 /**
  * "connecting" is only the very first attempt. Once a connection has been lost
@@ -35,6 +62,8 @@ const RELOAD_KEY = "grove.proto-reloaded";
 const DRAIN_BUDGET = 120;
 const MIN_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30_000;
+// A stalled frame (a GC pause, a slow tab) advances the replay at most this far.
+const MAX_TICK_S = 0.25;
 
 export class GroveFeed {
   private listeners: Array<(event: GroveEvent) => void> = [];
@@ -60,7 +89,12 @@ export class GroveFeed {
     rafScheduler
   );
 
-  constructor() {
+  /** `?replay=1`: the first snapshot is played back rather than drained whole. */
+  private replayPending = false;
+  private gate: ReplayGate | undefined;
+  private replayListeners: Array<(state: ReplayState) => void> = [];
+
+  constructor(private readonly frames: FrameLoop = rafFrames) {
     this.queue.onIdle(() => {
       this.fireCaughtUp();
       const waiters = this.drainWaiters;
@@ -92,6 +126,24 @@ export class GroveFeed {
     this.caughtUpListeners.push(listener);
   }
 
+  /** Fires as a replay starts, releases a block, and ends (skipped, finished
+   *  or cancelled by a lost connection). */
+  onReplay(listener: (state: ReplayState) => void): void {
+    this.replayListeners.push(listener);
+  }
+
+  get replaying(): boolean {
+    return this.gate !== undefined;
+  }
+
+  /** End the replay now: everything held lands at once, as quiet history. */
+  skipReplay(): void {
+    const gate = this.gate;
+    if (!gate) return;
+    this.queue.enqueue(gate.skip());
+    this.endReplay();
+  }
+
   onStatus(listener: (status: FeedStatus, info: FeedStatusInfo) => void): void {
     this.statusListeners.push(listener);
   }
@@ -99,22 +151,27 @@ export class GroveFeed {
   start(): void {
     if (this.started) return;
     this.started = true;
-    if (new URLSearchParams(location.search).get("demo") === "1") {
+    this.replayPending = readReplayParam(location.search);
+    const demo = new URLSearchParams(location.search).get("demo") === "1";
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible") return;
+        // the frame clock froze while hidden: coming back, jump to live
+        this.skipReplay();
+        if (!demo) this.reconnectNow();
+      });
+    }
+    if (demo) {
       this.setStatus("demo");
       // same paths a socket's snapshot/batch messages take below
       startDemo({
         snapshot: (events) => this.enqueueSnapshot(events),
-        batch: (events) => this.queue.enqueue(events),
+        batch: (events) => this.enqueueLive(events),
       });
       return;
     }
     if (typeof window.addEventListener === "function") {
       window.addEventListener("online", () => this.reconnectNow());
-    }
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") this.reconnectNow();
-      });
     }
     this.connect();
   }
@@ -163,6 +220,9 @@ export class GroveFeed {
       // below enqueues a fresh, self-contained Snapshot, which would
       // otherwise land behind these leftovers and get dispatched twice.
       this.queue.clear();
+      // and the replay: its unreleased blocks were never recorded as seen, so
+      // the reconnect snapshot carries them through the normal path
+      if (this.gate) this.endReplay();
       const delay = this.retryMs + Math.random() * 1000;
       this.retryTimer = window.setTimeout(() => this.connect(), delay);
       this.retryMs = Math.min(this.retryMs * 2, MAX_RETRY_MS);
@@ -187,7 +247,7 @@ export class GroveFeed {
       }
       if (parsed.type === "hello") this.handleHello(parsed.protocolVersion);
       else if (parsed.type === "snapshot") this.enqueueSnapshot(parsed.events);
-      else this.queue.enqueue(parsed.events);
+      else this.enqueueLive(parsed.events);
       this.lastMessageAt = Date.now();
       this.setStatus("live");
       this.resetStaleTimer();
@@ -202,9 +262,54 @@ export class GroveFeed {
 
   private enqueueSnapshot(events: GroveEvent[]): void {
     this.awaitingCaughtUp = true;
-    this.queue.enqueue(this.seen.filterSnapshot(events));
+    let fresh = this.seen.filterSnapshot(events);
+    if (this.replayPending) {
+      this.replayPending = false;
+      const { backdrop, steps } = planReplay(fresh);
+      if (steps.length > 0) {
+        fresh = backdrop;
+        this.startReplay(new ReplayGate(steps));
+      }
+    }
+    this.queue.enqueue(fresh);
     // nothing to drain (a reconnect that brought nothing new): caught up already
     if (this.queue.size === 0) this.fireCaughtUp();
+  }
+
+  private enqueueLive(events: GroveEvent[]): void {
+    this.queue.enqueue(this.gate ? this.gate.addLive(events) : events);
+  }
+
+  private startReplay(gate: ReplayGate): void {
+    this.gate = gate;
+    this.emitReplay();
+    this.frames.start((dt) => {
+      if (this.gate !== gate) return false; // skipped or cancelled
+      const before = gate.remaining;
+      const due = gate.tick(Math.min(Math.max(dt, 0), MAX_TICK_S), Date.now() / 1000);
+      if (due.length > 0) this.queue.enqueue(due);
+      if (gate.done) {
+        this.endReplay();
+        return false;
+      }
+      if (gate.remaining !== before) this.emitReplay();
+      return true;
+    });
+  }
+
+  private endReplay(): void {
+    this.gate = undefined;
+    this.emitReplay();
+  }
+
+  private emitReplay(): void {
+    const gate = this.gate;
+    const state: ReplayState = {
+      playing: gate !== undefined,
+      blockTime: gate?.blockTime ?? null,
+      remaining: gate?.remaining ?? 0,
+    };
+    for (const listener of this.replayListeners) listener(state);
   }
 
   private fireCaughtUp(): void {

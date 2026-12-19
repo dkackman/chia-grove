@@ -162,6 +162,18 @@ describe("ReplayGate", () => {
     expect(live.timestamp).toBe(NOW + 52); // a real live block keeps its own time
   });
 
+  test("a live content flag passes at once and stamps its still-held sprout", () => {
+    const gate = new ReplayGate(
+      planReplay([block(1, NOW - 80), block(2, NOW - 40), sprout(2, "L"), block(3, NOW)]).steps
+    );
+    gate.tick(0, NOW);
+    const flag: GroveEvent = { type: "content-flag", launcherId: "L", mediaFilter: "sensitive" };
+    expect(gate.addLive([flag])).toEqual([flag]); // art already on screen is filtered now
+    const rest = [...gate.tick(5, NOW), ...gate.tick(5, NOW)];
+    const nft = rest.find((e) => e.type === "sprout") as SproutEvent;
+    expect(nft.mediaFilter).toBe("sensitive"); // and art still held lands filtered
+  });
+
   test("skip hands back everything left, unrewritten", () => {
     const gate = new ReplayGate(plan());
     gate.tick(0, NOW);

@@ -118,12 +118,20 @@ export class ReplayGate {
     return out;
   }
 
-  /** Live events during a replay: ambient and price pass (returned); the rest
+  /** Live events during a replay: ambient, price and content flags pass
+   *  (returned); the rest
    *  queue behind the replay as further steps. */
   addLive(events: GroveEvent[]): GroveEvent[] {
     const through: GroveEvent[] = [];
     for (const e of events) {
       if (isSticky(e)) {
+        through.push(e);
+        continue;
+      }
+      if (e.type === "content-flag") {
+        // never held: art already on screen is filtered now, and a sprout
+        // still waiting here is stamped so it lands filtered
+        this.stampHeld(e.launcherId, e.mediaFilter);
         through.push(e);
         continue;
       }
@@ -137,6 +145,15 @@ export class ReplayGate {
       }
     }
     return through;
+  }
+
+  private stampHeld(launcherId: string, mediaFilter: SproutEvent["mediaFilter"]): void {
+    for (let i = this.next; i < this.steps.length; i++) {
+      const events = this.steps[i].events;
+      events.forEach((e, j) => {
+        if (e.type === "sprout" && e.launcherId === launcherId) events[j] = { ...e, mediaFilter };
+      });
+    }
   }
 
   /** Everything not yet released, unrewritten (lands as quiet history). */
