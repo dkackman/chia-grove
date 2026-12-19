@@ -92,3 +92,10 @@ Rain starts at level 0.5 and is full at 0.9.
 ## Left to the builder
 
 The keyframe colours, the rain box size, drop counts and colours, and the exact mist and fog gains.
+
+## As built
+
+- **Storm look:** cloud plus dimming alone read as a bright drizzle, so a storm (`stormAmount`) also brings a slate dome, a veiled sun disc and greyer, denser fog.
+- **No second ease:** farm applies the already-eased weather directly, without easing it again, so a page opened mid-storm shows the storm at once.
+- **Rain box:** it stands on the ground (`floor`) rather than around the camera's height, so drops reach the field from a raised phone camera.
+- **Rain time:** it wraps every fall period, so a page left open for a day keeps float precision.
