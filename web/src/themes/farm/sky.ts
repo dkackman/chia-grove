@@ -44,10 +44,30 @@ export function trendStrength(eib: number, baselineEib: number): number {
   return Math.min(SUN_MAX, Math.max(SUN_MIN, 1 + trend * TREND_GAIN));
 }
 
+/** Cloud cover: weather (0..1) builds cloud, signal loss is always a full overcast. */
+export function farmCover(signalLost: boolean, weather: number): number {
+  return Math.max(signalLost ? 1 : 0, 0.85 * weather);
+}
+
+/** Sun strength under the weather's cloud: down to 60% in a storm. */
+export function farmSunDim(weather: number): number {
+  return 1 - 0.4 * weather;
+}
+
+/** How much of the storm look a weather level gets: none until it clouds over. */
+export function stormAmount(weather: number): number {
+  const x = Math.min(1, Math.max(0, (weather - 0.35) / 0.55));
+  return x * x * (3 - 2 * x);
+}
+
+const STORM_FOG = new THREE.Color(0x8a929b);
+
 export interface FarmSky {
   update(dt: number, t: number): void;
   setNetspace(bytes: string): void;
   setSignalLost(lost: boolean): void;
+  /** Eased weather level, 0 (clear) .. 1 (storm). */
+  setWeather(level: number): void;
 }
 
 const DOME_VERTEX = /* glsl */ `
@@ -67,6 +87,7 @@ uniform vec3 uHaze;
 uniform vec3 uSunColor;
 uniform vec3 uSunDir;
 uniform float uSun;
+uniform float uStorm;
 varying vec3 vDir;
 ${CLOUD_GLSL}
 float skyClouds(vec2 p) {
@@ -77,8 +98,10 @@ float skyClouds(vec2 p) {
     p = p * 2.07 + vec2(13.1, -7.7);
     a *= 0.5;
   }
-  // the feed going quiet rolls an overcast in: more, greyer cloud
-  return smoothstep(0.52 - 0.34 * uCloudCover, 0.74 - 0.2 * uCloudCover, n / 0.97);
+  // the feed going quiet rolls an overcast in: more, greyer cloud; a storm
+  // closes the last gaps
+  float c = max(uCloudCover, uStorm);
+  return smoothstep(0.52 - 0.34 * c - 0.2 * uStorm, 0.74 - 0.2 * c - 0.1 * uStorm, n / 0.97);
 }
 void main() {
   vec3 dir = normalize(vDir);
@@ -107,11 +130,16 @@ void main() {
   sky = mix(sky, cloudLit, cloud);
   // and a flat, washed-out sky behind it
   sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.59, 0.11))) * 0.92, uCloudCover * 0.45);
+  // storm: heavy slate cloud, darker toward the zenith
+  vec3 slate = mix(vec3(0.5, 0.53, 0.57), vec3(0.3, 0.33, 0.38), smoothstep(0.0, 0.5, up));
+  sky = mix(sky, slate * (0.85 + 0.3 * cover), uStorm * 0.75);
 
   // sun: a soft glow, a tighter halo and a bright disc
   float glow = pow(sunDot, 48.0) * 0.1 + pow(sunDot, 1200.0) * 0.4;
   float disc = smoothstep(0.9997, 0.99983, sunDot);
-  sky += uSunColor * (glow * (1.0 - cloud * 0.7) + disc * 2.6 * (1.0 - cloud * 0.85)) * uSun;
+  // a heavy overcast swallows the disc and most of its glow
+  float veil = 1.0 - 0.9 * smoothstep(0.3, 0.9, uCloudCover);
+  sky += uSunColor * (glow * (1.0 - cloud * 0.7) + disc * 2.6 * (1.0 - cloud * 0.85)) * uSun * veil;
 
   // below the horizon (past the turf's rim) settle into the fog colour
   sky = mix(sky, uHorizon, 1.0 - smoothstep(-0.04, 0.0, dir.y));
@@ -127,6 +155,7 @@ export function createFarmSky(scene: THREE.Scene, reducedMotion = false): FarmSk
     uSunColor: { value: new THREE.Color(FARM.sun) },
     uSunDir: { value: SUN_DIR.clone() },
     uSun: { value: 1 },
+    uStorm: { value: 0 },
     uCloudTime: cloudUniforms.uCloudTime,
     uCloudCover: cloudUniforms.uCloudCover,
   };
@@ -157,9 +186,14 @@ export function createFarmSky(scene: THREE.Scene, reducedMotion = false): FarmSk
   fillLight.position.set(-30, 80, 60);
   scene.add(fillLight);
 
+  const fog = scene.fog instanceof THREE.FogExp2 ? scene.fog : null;
+  const clearFog = fog ? fog.color.clone() : new THREE.Color();
+  const clearDensity = fog ? fog.density : 0;
+
   let sunTarget = 1.0;
   let baseline = 0;
   let signalLost = false;
+  let weather = 0;
   let level = 1.0;
   const cloudSpeed = reducedMotion ? 0.25 : 1;
   let cloudClock = 0;
@@ -167,14 +201,14 @@ export function createFarmSky(scene: THREE.Scene, reducedMotion = false): FarmSk
   return {
     update(dt, _t) {
       // signal lost: overcast (uCloudCover, below) and a dimmer sun behind it
-      const target = signalLost ? sunTarget * 0.5 : sunTarget;
+      const target = (signalLost ? sunTarget * 0.5 : sunTarget) * farmSunDim(weather);
       level += (target - level) * Math.min(dt, 1);
       sunLight.intensity = KEY_INTENSITY * level;
       fillLight.intensity = FILL_INTENSITY * (0.55 + 0.45 * level);
       domeUniforms.uSun.value = level;
       // ease the overcast in (and out again) over a few seconds
       const cover = cloudUniforms.uCloudCover;
-      cover.value += ((signalLost ? 1 : 0) - cover.value) * Math.min(dt * 0.5, 1);
+      cover.value += (farmCover(signalLost, weather) - cover.value) * Math.min(dt * 0.5, 1);
       cloudClock += dt * cloudSpeed;
       cloudUniforms.uCloudTime.value = cloudTime(cloudClock);
     },
@@ -186,6 +220,16 @@ export function createFarmSky(scene: THREE.Scene, reducedMotion = false): FarmSk
     },
     setSignalLost(lost) {
       signalLost = lost;
+    },
+    setWeather(next) {
+      weather = next;
+      domeUniforms.uStorm.value = stormAmount(next);
+      // the air thickens and greys with the storm (and is untouched when clear)
+      if (fog) {
+        fog.color.copy(clearFog).lerp(STORM_FOG, stormAmount(next) * 0.6);
+        fog.density = clearDensity * (1 + 0.8 * stormAmount(next));
+        if (scene.background instanceof THREE.Color) scene.background.copy(fog.color);
+      }
     },
   };
 }

@@ -1,5 +1,14 @@
 import { expect, test } from "vitest";
-import { netspaceEib, SUN_DIR, SUN_MAX, SUN_MIN, trendStrength } from "../src/themes/farm/sky.js";
+import {
+  farmCover,
+  farmSunDim,
+  netspaceEib,
+  stormAmount,
+  SUN_DIR,
+  SUN_MAX,
+  SUN_MIN,
+  trendStrength,
+} from "../src/themes/farm/sky.js";
 import { cloudTime } from "../src/themes/farm/clouds.js";
 
 // The sky dome paints the sun's disc along SUN_DIR and the key light shines
@@ -49,4 +58,24 @@ test("cloud time wraps so the noise domain stays small", () => {
   expect(cloudTime(10)).toBe(10);
   expect(cloudTime(1e9)).toBeLessThan(20000);
   expect(cloudTime(1e9)).toBeGreaterThanOrEqual(0);
+});
+
+test("weather adds cloud, but signal loss still means a full overcast", () => {
+  expect(farmCover(false, 0)).toBe(0);
+  expect(farmCover(true, 0)).toBe(1);
+  expect(farmCover(true, 0.2)).toBe(1);
+  expect(farmCover(false, 1)).toBeCloseTo(0.85);
+  expect(farmCover(false, 0.5)).toBeCloseTo(0.425);
+});
+
+test("weather dims the sun by up to 40%", () => {
+  expect(farmSunDim(0)).toBe(1);
+  expect(farmSunDim(1)).toBeCloseTo(0.6);
+});
+
+test("the storm look waits for real cloud and is full by 0.9", () => {
+  expect(stormAmount(0)).toBe(0);
+  expect(stormAmount(0.35)).toBe(0);
+  expect(stormAmount(0.9)).toBe(1);
+  expect(stormAmount(0.6)).toBeGreaterThan(0.3);
 });

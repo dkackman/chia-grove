@@ -57,9 +57,7 @@ export function readLinkHeight(search: string): number | null {
 }
 
 export type LinkOutcome =
-  | { kind: "focus"; height: number }
-  | { kind: "missing"; height: number }
-  | null;
+  { kind: "focus"; height: number } | { kind: "missing"; height: number } | null;
 
 /**
  * Decides when a linked block can be marked. Blocks seen during the replay are

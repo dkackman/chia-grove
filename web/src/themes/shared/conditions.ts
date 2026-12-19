@@ -90,3 +90,24 @@ export function moonPhase(date: Date): number {
   const p = (days / SYNODIC_DAYS) % 1;
   return p < 0 ? p + 1 : p;
 }
+
+/** A scene's weather: the feed's fee pressure, eased — or a `?weather=` pin. */
+export class SceneWeather {
+  private readonly ease = new WeatherEase();
+
+  constructor(private readonly override: number | null) {
+    if (override !== null) this.ease.set(override);
+  }
+
+  onAmbient(fees: string, cost: string): void {
+    if (this.override === null) this.ease.set(weatherLevel(fees, cost));
+  }
+
+  update(dt: number): void {
+    this.ease.update(dt);
+  }
+
+  get level(): number {
+    return this.ease.level;
+  }
+}

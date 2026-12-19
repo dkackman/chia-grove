@@ -8,9 +8,7 @@ import { mulberry32 } from "../themes/shared/util.js";
 const random = mulberry32(Math.floor(Math.random() * 2 ** 32));
 
 const randomHex = (bytes: number): string =>
-  Array.from({ length: bytes * 2 }, () => "0123456789abcdef"[Math.floor(random() * 16)]).join(
-    ""
-  );
+  Array.from({ length: bytes * 2 }, () => "0123456789abcdef"[Math.floor(random() * 16)]).join("");
 
 // a few stable fake CAT asset ids so colonies form by color
 const DEMO_ASSET_IDS = Array.from({ length: 6 }, () => randomHex(32));

@@ -5,6 +5,7 @@ import {
   rainAmount,
   readHourOverride,
   readWeatherOverride,
+  SceneWeather,
   weatherLevel,
   WeatherEase,
 } from "../src/themes/shared/conditions.js";
@@ -92,8 +93,25 @@ test("rain starts at 0.5 and is full at 0.9", () => {
 
 test("the demo's fee pressure spans clear to storm across its mempool range", () => {
   const at = (mempool: number) =>
-    weatherLevel(String(Math.floor(mempool * 5e9 * 4 * (mempool / 400) ** 2)), String(Math.floor(mempool * 5e9)));
+    weatherLevel(
+      String(Math.floor(mempool * 5e9 * 4 * (mempool / 400) ** 2)),
+      String(Math.floor(mempool * 5e9))
+    );
   expect(at(5)).toBeLessThan(0.05);
   expect(at(60)).toBeLessThan(0.4);
   expect(at(400)).toBeGreaterThan(0.95);
+});
+
+describe("SceneWeather", () => {
+  test("follows ambient fee pressure, snapping to the first reading", () => {
+    const w = new SceneWeather(null);
+    w.onAmbient("500000000000", "100000000000");
+    expect(w.level).toBeCloseTo(1);
+  });
+  test("a ?weather= override pins it against the feed", () => {
+    const w = new SceneWeather(0.3);
+    w.onAmbient("500000000000", "100000000000");
+    w.update(100);
+    expect(w.level).toBeCloseTo(0.3);
+  });
 });

@@ -26,6 +26,8 @@ import { blockAgeSeconds, contiguousBand, isReplayBlock, RowPlanner } from "./ro
 import { FocusFlag } from "./focus-flag.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
 import { noteFocus } from "../shared/test-hook.js";
+import { rainAmount, readWeatherOverride, SceneWeather } from "../shared/conditions.js";
+import { Rain } from "../shared/rain.js";
 
 export const farm: Visualization = {
   id: "farm",
@@ -37,6 +39,7 @@ export const farm: Visualization = {
     ["sw-scarecrow", "scarecrow — DID activity"],
     ["sw-chicken", "chickens — mempool"],
     ["sw-sun", "sunlight — netspace"],
+    ["sw-rain", "clouds & rain — fee pressure"],
     ["sw-tractor", "tractor pass — new block"],
     ["sw-bale", "bale — a harvested block (bigger = more spends)"],
     ["sw-crow", "crows — reorg"],
@@ -85,9 +88,26 @@ export const farm: Visualization = {
     const bales = new Bales(scene, glow);
     crops.onHarvest = (row, count) => bales.drop(row, count, clockT, reducedMotion);
     const tractor = new Tractor(scene, reducedMotion, glow);
+    // weather: mempool fee pressure builds cloud, dims the sun, then rains
+    const weather = new SceneWeather(readWeatherOverride(location.search));
+    const rain = new Rain({
+      cap: 3000,
+      color: 0xd6dde6,
+      width: 0.022,
+      length: 0.7,
+      speed: 18,
+      radius: 22,
+      height: 18,
+      opacity: 0.38,
+      seed: 0xfa12,
+    });
+    rain.setReducedMotion(reducedMotion);
+    scene.add(rain.mesh);
+    loop.onQualityChange((level) => rain.setSimple(level.simpleGeometry));
     loop.onReducedMotionChange((reduced) => {
       reducedMotion = reduced;
       tractor.setReducedMotion(reduced);
+      rain.setReducedMotion(reduced);
     });
     const chickens = new Chickens(scene, reducedMotion ? 40 : 120);
     const crows = new Crows(scene, reducedMotion ? 10 : 24);
@@ -164,6 +184,7 @@ export const farm: Visualization = {
         case "ambient":
           sky.setNetspace(event.netspace);
           chickens.setMempool(event.mempoolSize);
+          weather.onAmbient(event.mempoolFees, event.mempoolCost);
           break;
         case "reorg": {
           // rewind so the replacement blocks re-plow the invalidated rows
@@ -212,6 +233,10 @@ export const farm: Visualization = {
       );
       camera.lookAt(0, 2.4, -6);
 
+      weather.update(dt);
+      sky.setWeather(weather.level);
+      rain.setIntensity(rainAmount(weather.level));
+      rain.update(t, camera);
       sky.update(dt, t);
       field.update(t);
       tractor.update(t);
