@@ -6,6 +6,9 @@ import { createRenderLoop } from "../shared/render-loop.js";
 import { createGround } from "./ground.js";
 import { blockPosition } from "./layout.js";
 import { BlockSlots, isReplayed } from "./blocks.js";
+import { FocusColumn } from "./focus-marker.js";
+import { cancelOnInput, FocusTimer } from "../shared/focus.js";
+import { noteFocus } from "../shared/test-hook.js";
 import { Lantern } from "./lantern.js";
 import { COLORS } from "./palette.js";
 import { createSky } from "./sky.js";
@@ -96,6 +99,19 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
   const slots = new BlockSlots(MAX_BLOCK_SLOTS);
   let currentBlockPos = blockPosition(0);
 
+  // a deep-linked block's column of light (focusHeight)
+  const focus = new FocusTimer();
+  const focusColumn = new FocusColumn(scene);
+  cancelOnInput(canvas, focus);
+  let sceneTime = 0;
+  function focusHeight(height: number): boolean {
+    const slot = slots.slotOfHeight(height);
+    if (slot === undefined) return false;
+    focusColumn.placeAt(blockPosition(slot));
+    focus.start(height, sceneTime);
+    return true;
+  }
+
   feed.onEvent((event: GroveEvent) => {
     switch (event.type) {
       case "block": {
@@ -118,6 +134,7 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
         break;
       case "reorg": {
         // ember ripple from the newest surviving block (the fork point)
+        focus.cancelIfAtOrAbove(event.forkHeight);
         slots.rewind(event.forkHeight);
         const slot = slots.current();
         if (slot >= 0) {
@@ -141,6 +158,9 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
   const framing = createPortraitFraming(camera);
 
   function update(dt: number, t: number): void {
+    sceneTime = t;
+    focusColumn.update(focus.level(t), t);
+    noteFocus(focus.height);
     const far = framing();
     const angle = (reducedMotion ? 0.8 : t * 0.02) + orbit.getOffset();
     const radius = (34 + (reducedMotion ? 0 : Math.sin(t * 0.07) * 2.5)) * far.distance;
@@ -171,6 +191,7 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
     setReorgHandler: (fn: typeof onReorgExtra) => (onReorgExtra = fn),
     setUpdateHandler: (fn: typeof extraUpdate) => (extraUpdate = fn),
     isDragging: () => orbit.isDragging(),
+    focusHeight,
     /** live: follows the OS setting */
     get reducedMotion() {
       return reducedMotion;

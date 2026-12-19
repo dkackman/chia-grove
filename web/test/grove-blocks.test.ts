@@ -93,3 +93,19 @@ test("the lantern's flame is over-bright on a fresh block and an ember after a l
   expect(coreLevel(LANTERN_FLOOR)).toBeCloseTo(0.25);
   expect(coreLevel(lanternLevel(60))).toBeLessThan(coreLevel(lanternLevel(10)));
 });
+
+test("slotOfHeight finds placed blocks and forgets lapped or rewound ones", () => {
+  const s = new BlockSlots(3);
+  s.place(100);
+  s.place(101);
+  expect(s.slotOfHeight(100)).toBe(0);
+  expect(s.slotOfHeight(101)).toBe(1);
+  expect(s.slotOfHeight(99)).toBeUndefined();
+  s.place(102);
+  s.place(103); // laps onto slot 0: block 100 is gone
+  expect(s.slotOfHeight(100)).toBeUndefined();
+  expect(s.slotOfHeight(103)).toBe(0);
+  s.rewind(102);
+  expect(s.slotOfHeight(102)).toBeUndefined();
+  expect(s.slotOfHeight(101)).toBe(1);
+});
