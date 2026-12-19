@@ -575,6 +575,17 @@ export class Pieces {
     return removed;
   }
 
+  /**
+   * The art plane of a piece showing block `height`'s activity — hung by that
+   * block, or an NFT already on the wall that traded again in it — or null.
+   */
+  imageOfHeight(height: number): THREE.Object3D | null {
+    for (const piece of this.slots) {
+      if (piece && (piece.hungHeight === height || piece.event.height === height)) return piece.image;
+    }
+    return null;
+  }
+
   count(): number {
     return this.slots.reduce((n, s) => n + (s ? 1 : 0), 0);
   }

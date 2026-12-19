@@ -26,6 +26,12 @@ export class InFlightArt {
     return this.jobs.has(launcher);
   }
 
+  /** True while a live job from block `height` is queued or loading. */
+  hasHeight(height: number): boolean {
+    for (const job of this.jobs.values()) if (job.height === height) return true;
+    return false;
+  }
+
   begin(launcher: string, height: number): ArtJob {
     const job: ArtJob = { launcher, height, live: true };
     this.jobs.set(launcher, job);

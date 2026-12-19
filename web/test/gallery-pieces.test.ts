@@ -320,3 +320,24 @@ test("permanent-collection pieces carry no block plaque and don't consume the bl
   pieces.add(nft(id(2), lid(2), 50), new THREE.Texture());
   expect(pieces.hasPlaque(pieces.pickables()[1])).toBe(true);
 });
+
+test("imageOfHeight finds a hung piece from that block, and forgets recycled ones", () => {
+  const pieces = new Pieces(new THREE.Scene(), 2);
+  pieces.add(mint(id(1), 10), new THREE.Texture());
+  pieces.add(mint(id(2), 11), new THREE.Texture());
+  const art = pieces.imageOfHeight(10);
+  expect(art).not.toBeNull();
+  expect(pieces.metaFor(art!)?.height).toBe(10);
+  expect(pieces.imageOfHeight(12)).toBeNull();
+  pieces.add(mint(id(3), 12), new THREE.Texture()); // wraps over block 10's piece
+  expect(pieces.imageOfHeight(10)).toBeNull();
+  expect(pieces.metaFor(pieces.imageOfHeight(12)!)?.height).toBe(12);
+});
+
+test("imageOfHeight also finds a piece whose latest activity came from that block", () => {
+  const pieces = new Pieces(new THREE.Scene(), 28);
+  pieces.add(nft(id(1), lid(1), 10), new THREE.Texture());
+  expect(pieces.imageOfHeight(14)).toBeNull();
+  pieces.ping(nft(id(2), lid(1), 14)); // the same NFT traded again in block 14
+  expect(pieces.imageOfHeight(14)).not.toBeNull();
+});

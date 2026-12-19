@@ -7,14 +7,18 @@ import { openScene, settle, stats } from "./harness.js";
 // a height older than the backlog gets the "isn't in this scene" message.
 
 const IN_BACKLOG = 6999995;
+// The gallery only hangs NFTs, and in its seeded demo run block 6999995 has
+// none (the log shows "29 spends · 1 cat · 2 did"); 6999997 has three.
+const LINKED: Record<string, number> = { gallery: 6999997 };
 const TOO_OLD = 6000000;
 
 for (const theme of THEMES) {
   test(`${theme.id} · ?height= marks the block`, async ({ browser }) => {
-    const page = await openScene(browser, theme.id, { query: `height=${IN_BACKLOG}` });
+    const height = LINKED[theme.id] ?? IN_BACKLOG;
+    const page = await openScene(browser, theme.id, { query: `height=${height}` });
     try {
       await settle(page);
-      expect((await stats(page)).focusedHeight).toBe(IN_BACKLOG);
+      expect((await stats(page)).focusedHeight).toBe(height);
     } finally {
       await page.context().close();
     }
