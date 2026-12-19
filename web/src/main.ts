@@ -1,4 +1,5 @@
 import { GroveFeed } from "./net/feed.js";
+import { withReplayParam } from "./net/replay.js";
 import {
   BlockLinkTracker,
   readLinkHeight,
@@ -86,6 +87,29 @@ feed.onStatus((s, info) => {
   if (info.retryAt !== undefined) retryTicker = window.setInterval(tick, 1000);
 });
 
+// Replay (?replay=1): a pill with the replayed block's own time and a skip
+// button; when the replay ends the URL drops ?replay so a reload is live.
+const replayPill = document.getElementById("replay") as HTMLDivElement;
+const replayLabel = document.getElementById("replay-label") as HTMLSpanElement;
+document.getElementById("replay-skip")?.addEventListener("click", () => feed.skipReplay());
+let replayed = false;
+const clock = (unixS: number): string => {
+  const d = new Date(unixS * 1000);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+feed.onReplay(({ playing, blockTime }) => {
+  replayPill.hidden = !playing;
+  if (playing) {
+    replayed = true;
+    replayLabel.textContent = blockTime === null ? "replay" : `replay · ${clock(blockTime)}`;
+    return;
+  }
+  if (!replayed) return;
+  replayed = false;
+  history.replaceState(history.state, "", withReplayParam(location.href, false));
+  flashStatus("back to live", 3000);
+});
+
 // first listener, so the shared price store is current before any scene sees the event
 feed.onEvent(notePrice);
 const SHARE_MESSAGES: Record<ShareResult, string | null> = {
@@ -142,7 +166,10 @@ const RELOAD_KEY = "grove.chunk-reload";
 entry.load().then(
   (theme) => {
     sessionStorage.removeItem(RELOAD_KEY);
-    legend = initLegend(theme, { onShare: () => void share(theme.id, theme.label) });
+    legend = initLegend(theme, {
+      onShare: () => void share(theme.id, theme.label),
+      onReplay: () => location.assign(withReplayParam(location.href, true)),
+    });
     const handle = theme.start(canvas, feed);
     if (!handle.selfManagedInput) attachPicker(canvas, handle);
     wireDeepLink(handle);

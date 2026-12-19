@@ -33,6 +33,29 @@ body {
   pointer-events: none;
 }
 
+#replay {
+  position: fixed;
+  top: 34px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+  color: rgba(185, 255, 217, 0.85);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#replay[hidden] {
+  display: none;
+}
+#replay-skip {
+  padding: 2px 8px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 #card {
   position: fixed;
   bottom: 24px;
@@ -178,9 +201,13 @@ body {
 #legend-credit a {
   color: #5ef0a0;
 }
-#legend-share {
+#legend-share,
+#legend-replay {
   margin-top: 10px;
   width: 100%;
+}
+#legend-replay {
+  margin-top: 6px;
 }
 #legend-tip {
   margin-top: 10px;
@@ -189,6 +216,8 @@ body {
 }
 
 #legend-share,
+#legend-replay,
+#replay-skip,
 #legend-tip-open {
   background: rgba(61, 220, 132, 0.12);
   border: 1px solid rgba(61, 220, 132, 0.35);
@@ -200,6 +229,8 @@ body {
 }
 
 #legend-share:hover,
+#legend-replay:hover,
+#replay-skip:hover,
 #legend-tip-open:hover:not(:disabled) {
   background: rgba(61, 220, 132, 0.22);
 }
