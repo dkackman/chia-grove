@@ -37,12 +37,15 @@ test("a height older than the scene's history says so", async ({ browser }) => {
   }
 });
 
-test("share without Web Share copies the link and saves a picture of the scene", async ({ browser }) => {
+test("share without Web Share copies the link and saves a picture of the scene", async ({
+  browser,
+}) => {
   const page = await openScene(browser, "grove", {
     query: `height=${IN_BACKLOG}`,
     context: { permissions: ["clipboard-read", "clipboard-write"] },
     // desktop Chromium may expose navigator.share; take the copy + download path
-    beforeLoad: (p) => p.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined })),
+    beforeLoad: (p) =>
+      p.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined })),
   });
   try {
     await settle(page);
@@ -54,13 +57,17 @@ test("share without Web Share copies the link and saves a picture of the scene",
     const { size } = await stat(await file.path());
     expect(size).toBeGreaterThan(50_000); // a real render, not a blank canvas
     await expect(page.locator("#status")).toContainText("link copied · picture saved");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`height=${IN_BACKLOG}`);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      `height=${IN_BACKLOG}`
+    );
   } finally {
     await page.context().close();
   }
 });
 
-test("a detail card's 'link to block' marks that block and puts it in the URL", async ({ browser }) => {
+test("a detail card's 'link to block' marks that block and puts it in the URL", async ({
+  browser,
+}) => {
   const page = await openScene(browser, "grove");
   try {
     await settle(page);
@@ -91,6 +98,34 @@ test("the board still opens old ?block= links", async ({ browser }) => {
   try {
     await settle(page);
     expect((await stats(page)).focusedHeight).toBe(IN_BACKLOG);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("gallery · a tap on the linked close-up steps back out, like any zoom", async ({
+  browser,
+}) => {
+  const height = LINKED.gallery;
+  const page = await openScene(browser, "gallery", { query: `height=${height}` });
+  try {
+    await settle(page);
+    const placard = page.locator(".gallery-label");
+    await expect(placard).toBeVisible();
+    const { width, height: h } = page.viewportSize()!;
+    // a real tap spans frames: the scene updates between press and release
+    await page.mouse.move(width / 2, h / 2);
+    await page.clock.runFor(16);
+    // the press lands on the zoomed piece itself
+    expect(await page.evaluate(() => document.querySelector("canvas")!.style.cursor)).toBe(
+      "pointer"
+    );
+    await page.mouse.down();
+    await page.clock.runFor(16);
+    await page.mouse.up();
+    await page.clock.runFor(16);
+    await expect(placard).toBeHidden();
+    expect((await stats(page)).focusedHeight).toBeNull();
   } finally {
     await page.context().close();
   }

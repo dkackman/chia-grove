@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { resolveTheme, THEMES } from "../src/themes/index.js";
+import { resolveTheme, THEMES, withThemeParam } from "../src/themes/index.js";
 
 test("unknown or missing theme falls back to grove", () => {
   expect(resolveTheme("", null).id).toBe("grove");
@@ -57,4 +57,11 @@ test("timelord theme is registered and resolvable", () => {
   expect(THEMES.map((t) => t.id)).toContain("timelord");
   expect(resolveTheme("?theme=timelord", null).id).toBe("timelord");
   expect(resolveTheme("", "timelord").id).toBe("timelord");
+});
+
+test("withThemeParam pins the scene in the URL, other params kept", () => {
+  const href = withThemeParam("https://chia-grove.com/?height=5", "farm");
+  const url = new URL(href);
+  expect(url.searchParams.get("theme")).toBe("farm");
+  expect(url.searchParams.get("height")).toBe("5");
 });

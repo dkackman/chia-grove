@@ -42,7 +42,7 @@ export class FocusTimer {
 }
 
 /** Any input on the scene (press or wheel on the canvas, a key anywhere) dismisses the marker. */
-export function cancelOnInput(canvas: EventTarget, timer: FocusTimer): void {
+export function cancelOnInput(canvas: EventTarget, timer: Pick<FocusTimer, "cancel">): void {
   const cancel = () => timer.cancel();
   canvas.addEventListener("pointerdown", cancel, { passive: true });
   canvas.addEventListener("wheel", cancel, { passive: true });

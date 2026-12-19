@@ -7,8 +7,16 @@ export function readBlockParam(search: string): number | null {
 
 /** Reflects (or clears) the detail-mode block height in the URL, preserving other params. */
 export function writeBlockParam(height: number | null): void {
-  const url = new URL(location.href);
+  history.pushState(null, "", withBlockParam(location.href, height));
+}
+
+/** `href` with the board's `?block=` set (or removed, for null). A shared
+ * `?height=` is dropped either way: `readLinkHeight` prefers it, so a stale one
+ * would override the block the board just wrote. */
+export function withBlockParam(href: string, height: number | null): string {
+  const url = new URL(href);
+  url.searchParams.delete("height");
   if (height === null) url.searchParams.delete("block");
   else url.searchParams.set("block", String(height));
-  history.pushState(null, "", url.toString());
+  return url.toString();
 }

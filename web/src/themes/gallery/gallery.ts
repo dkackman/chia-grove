@@ -346,9 +346,18 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
   // a deep-linked block (focusHeight): zoom into its piece, as a tap would, and
   // let go after FOCUS_SECONDS; a piece still loading is focused when it hangs
   const linkFocus = new FocusTimer();
-  cancelOnInput(canvas, linkFocus);
   let linkPending: number | null = null;
   let linkObject: THREE.Object3D | null = null;
+  // Input ends the link's hold, but the zoom it made is now an ordinary one:
+  // the tap / Escape handlers own it. (The shared cancelOnInput would let the
+  // timer unfocus between press and release, so the tap would zoom back in.)
+  cancelOnInput(canvas, {
+    cancel: () => {
+      linkFocus.cancel();
+      linkObject = null;
+      linkPending = null;
+    },
+  });
   function focusLinked(height: number, art: THREE.Object3D): void {
     focus(art);
     linkObject = art;

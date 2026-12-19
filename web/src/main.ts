@@ -8,7 +8,13 @@ import {
 import { setBlockLinkHandler } from "./ui/detail-card.js";
 import { captureCanvas, shareFileName, shareScene, type ShareResult } from "./ui/share.js";
 import type { VisualizationHandle } from "./themes/types.js";
-import { resolveTheme, switchTheme, THEMES, THEME_STORAGE_KEY } from "./themes/index.js";
+import {
+  resolveTheme,
+  switchTheme,
+  THEMES,
+  THEME_STORAGE_KEY,
+  withThemeParam,
+} from "./themes/index.js";
 import { attachPicker } from "./ui/picker.js";
 import { BlockConsole } from "./ui/console.js";
 import { initLegend, type LegendHandle } from "./ui/legend.js";
@@ -19,6 +25,8 @@ const canvas = document.getElementById("grove") as HTMLCanvasElement;
 const status = document.getElementById("status") as HTMLDivElement;
 
 const entry = resolveTheme(location.search, localStorage.getItem(THEME_STORAGE_KEY));
+// pin the scene in the address bar: share and card links copy location.href
+history.replaceState(history.state, "", withThemeParam(location.href, entry.id));
 let legend: LegendHandle | null = null;
 
 // 1–6 switch scene, L toggles the legend (ignored while typing or with modifiers)
@@ -104,13 +112,19 @@ const notHere = (height: number) => flashStatus(`block ${height} isn't in this s
 
 /** Mark the block named by `?height=` once the scene has replayed its history. */
 function wireDeepLink(handle: VisualizationHandle): void {
-  const link = new BlockLinkTracker(handle.readsHeightLink ? null : readLinkHeight(location.search));
+  const link = new BlockLinkTracker(
+    handle.readsHeightLink ? null : readLinkHeight(location.search)
+  );
   const act = (outcome: LinkOutcome): void => {
     if (outcome === null) return;
-    if (outcome.kind === "missing" || !handle.focusHeight?.(outcome.height)) notHere(outcome.height);
+    if (outcome.kind === "missing" || !handle.focusHeight?.(outcome.height))
+      notHere(outcome.height);
   };
   feed.onEvent((event) => {
-    if (event.type === "block") act(link.noteBlock(event.height));
+    if (event.type !== "block") return;
+    const outcome = link.noteBlock(event.height);
+    // a live block's sprouts follow it in the batch: mark once they've landed
+    if (outcome !== null) feed.afterDrain(() => act(outcome));
   });
   feed.onCaughtUp(() => act(link.caughtUp()));
   // a detail card's "link to block N": put the link in the address bar and mark it now

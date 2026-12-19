@@ -415,3 +415,17 @@ test("onCaughtUp fires again after a reconnect snapshot, even one with nothing n
   fireFrame();
   expect(caughtUp).toHaveBeenCalledTimes(2);
 });
+
+test("afterDrain runs once the live batch carrying a block has fully dispatched", () => {
+  const feed = new GroveFeed();
+  const order: string[] = [];
+  feed.onEvent((e) => {
+    order.push(e.type);
+    if (e.type === "block") feed.afterDrain(() => order.push("drained"));
+  });
+  feed.start();
+  const sprout: GroveEvent = { type: "sprout", kind: "nft", height: 3, coinId: "c", amount: "1" };
+  latestSocket().message({ type: "batch", events: [caughtUpBlock(3), sprout, sprout] });
+  fireFrame();
+  expect(order).toEqual(["block", "sprout", "sprout", "drained"]);
+});

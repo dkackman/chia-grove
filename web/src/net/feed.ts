@@ -53,6 +53,7 @@ export class GroveFeed {
   private caughtUpListeners: Array<() => void> = [];
   /** A snapshot has been enqueued and not yet fully drained. */
   private awaitingCaughtUp = false;
+  private drainWaiters: Array<() => void> = [];
   private readonly queue = new DrainQueue<GroveEvent>(
     (event) => this.dispatch(event),
     DRAIN_BUDGET,
@@ -60,7 +61,22 @@ export class GroveFeed {
   );
 
   constructor() {
-    this.queue.onIdle(() => this.fireCaughtUp());
+    this.queue.onIdle(() => {
+      this.fireCaughtUp();
+      const waiters = this.drainWaiters;
+      this.drainWaiters = [];
+      for (const fn of waiters) fn();
+    });
+  }
+
+  /**
+   * Run `fn` once everything queued so far has been dispatched — e.g. from a
+   * block listener, after the sprouts that follow that block in its batch.
+   * Runs at once when nothing is queued.
+   */
+  afterDrain(fn: () => void): void {
+    if (this.queue.size === 0) fn();
+    else this.drainWaiters.push(fn);
   }
 
   onEvent(listener: (event: GroveEvent) => void): void {
