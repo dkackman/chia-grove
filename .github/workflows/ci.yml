@@ -29,14 +29,46 @@ jobs:
 
       - run: npm run build
 
+  # Does this change reach the browser app? e2e is slow (software WebGL), so a
+  # PR that touches only the server or docs skips it. Pushes to main always run it.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.diff.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE" HEAD \
+            | grep -qE '^(web/|shared/|package(-lock)?\.json|playwright\.config\.ts|tsconfig|\.github/workflows/ci\.yml)'; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # Scene regression tests (web/e2e): every theme in demo mode, screenshots
   # compared against web/e2e/__screenshots__ and render counts against
   # web/e2e/render-budgets.json. Baselines come from update-baselines.yml,
   # which runs in this same image — software WebGL output is platform-specific.
+  # Split across four machines (each still one worker: parallel pages on one
+  # runner starve each other of CPU and time out).
   e2e:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     container: mcr.microsoft.com/playwright:v1.66.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    name: e2e (${{ matrix.shard }}/4)
     steps:
       - uses: actions/checkout@v7
 
@@ -47,11 +79,11 @@ jobs:
 
       - run: npm ci
 
-      - run: npx playwright test
+      - run: npx playwright test --shard=${{ matrix.shard }}/4
 
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7

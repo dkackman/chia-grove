@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser } from "@playwright/test";
 import { THEMES } from "../src/themes/index.js";
 import { openScene, settle, stats } from "./harness.js";
 
@@ -8,14 +8,35 @@ import { openScene, settle, stats } from "./harness.js";
 // a height older than the backlog gets the "isn't in this scene" message.
 
 const IN_BACKLOG = 6999995;
-// The gallery only hangs NFTs, and in its seeded demo run block 6999995 has
-// none (the log shows "29 spends · 1 cat · 2 did"); 6999997 has three.
-const LINKED: Record<string, number> = { gallery: 6999997 };
+// The gallery only hangs NFTs, so its link needs a backlog block that carries
+// one. Rather than pin a height to today's demo data, read the seeded run's
+// block log ("#6999997 · 12 spends · 1 nft …") and take the newest such block.
+// Found once per file (the run is deterministic, so every test sees the same block).
+let foundNftBlock: number | undefined;
+async function nftBlock(browser: Browser): Promise<number> {
+  foundNftBlock ??= await findNftBlock(browser);
+  return foundNftBlock;
+}
+
+async function findNftBlock(browser: Browser): Promise<number> {
+  const page = await openScene(browser, "gallery");
+  try {
+    await settle(page);
+    const lines = (await page.locator("#console-body").innerText()).split("\n");
+    const height = lines
+      .map((line) => line.match(/^#(\d+) .*\bnft\b/)?.[1])
+      .find((h) => h !== undefined && Number(h) < 7_000_000);
+    expect(height, "a backlog block with an NFT in the demo run").toBeDefined();
+    return Number(height);
+  } finally {
+    await page.context().close();
+  }
+}
 const TOO_OLD = 6000000;
 
 for (const theme of THEMES) {
   test(`${theme.id} · ?height= marks the block`, async ({ browser }) => {
-    const height = LINKED[theme.id] ?? IN_BACKLOG;
+    const height = theme.id === "gallery" ? await nftBlock(browser) : IN_BACKLOG;
     const page = await openScene(browser, theme.id, { query: `height=${height}` });
     try {
       await settle(page);
@@ -106,20 +127,32 @@ test("the board still opens old ?block= links", async ({ browser }) => {
 test("gallery · a tap on the linked close-up steps back out, like any zoom", async ({
   browser,
 }) => {
-  const height = LINKED.gallery;
+  // the zoom's fly-in is rendered frame by frame; CI's software WebGL is slow
+  test.slow();
+  const height = await nftBlock(browser);
   const page = await openScene(browser, "gallery", { query: `height=${height}` });
   try {
     await settle(page);
     const placard = page.locator(".gallery-label");
     await expect(placard).toBeVisible();
+    await page.clock.runFor(2500); // let the zoom finish flying in (it starts at caught-up)
     const { width, height: h } = page.viewportSize()!;
+    // find a point on the zoomed piece (the hover cursor says so): its framing
+    // depends on the piece's shape, so it isn't always under the centre
+    const cursor = () => page.evaluate(() => document.querySelector("canvas")!.style.cursor);
+    let onPiece = false;
+    search: for (const fy of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+      for (const fx of [0.5, 0.4, 0.6]) {
+        await page.mouse.move(width * fx, h * fy);
+        await page.clock.runFor(16);
+        if ((await cursor()) === "pointer") {
+          onPiece = true;
+          break search;
+        }
+      }
+    }
+    expect(onPiece, "the press lands on the zoomed piece itself").toBe(true);
     // a real tap spans frames: the scene updates between press and release
-    await page.mouse.move(width / 2, h / 2);
-    await page.clock.runFor(16);
-    // the press lands on the zoomed piece itself
-    expect(await page.evaluate(() => document.querySelector("canvas")!.style.cursor)).toBe(
-      "pointer"
-    );
     await page.mouse.down();
     await page.clock.runFor(16);
     await page.mouse.up();

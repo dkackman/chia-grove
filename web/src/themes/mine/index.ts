@@ -20,6 +20,7 @@ export const mine: Visualization = {
     ["sw-villager", "villager — DID"],
     ["sw-beacon", "beacon — mint"],
     ["sw-torch", "torches — mempool"],
+    ["sw-rain", "grey sky & rain — fee pressure"],
     ["sw-suncycle", "sun / moon — netspace + time"],
     ["sw-creeper", "creeper — reorg"],
   ],
@@ -106,7 +107,8 @@ export const mine: Visualization = {
       nametag.update(runtime.camera);
       vfx.update(dt, t);
       vfx.setFocusLevel(focus.level(t));
-      if (focus.height !== null && runtime.chunkOfHeight(focus.height) === undefined) focus.cancel(); // lapped
+      if (focus.height !== null && runtime.chunkOfHeight(focus.height) === undefined)
+        focus.cancel(); // lapped
       noteFocus(focus.height);
       for (const fn of frameCallbacks) fn();
     });

@@ -11,8 +11,9 @@ import { cancelOnInput, FocusTimer } from "../shared/focus.js";
 import { noteFocus } from "../shared/test-hook.js";
 import { Lantern } from "./lantern.js";
 import { COLORS } from "./palette.js";
-import { createSky } from "./sky.js";
+import { createSky, groveFog } from "./sky.js";
 import { createMist, createTreeline } from "./trees.js";
+import { moonPhase, readWeatherOverride, SceneWeather } from "../shared/conditions.js";
 import { createPostFx } from "../shared/postfx.js";
 import { createOrbitControl } from "../shared/orbit.js";
 import { createPortraitFraming } from "../shared/portrait.js";
@@ -73,6 +74,13 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
   const ground = createGround(scene, reducedMotion);
   createTreeline(scene);
   const mist = createMist(scene);
+  // tonight's real moon (checked hourly), and weather from fee pressure:
+  // thicker mist and fog, a veiled moon
+  const showMoonPhase = () => sky.setMoonPhase(moonPhase(new Date()));
+  showMoonPhase();
+  setInterval(showMoonPhase, 3_600_000);
+  const weather = new SceneWeather(readWeatherOverride(location.search));
+  const fog = scene.fog as THREE.FogExp2;
   const lantern = new Lantern(scene);
   lantern.setReducedMotion(reducedMotion);
 
@@ -130,6 +138,7 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
         break;
       case "ambient":
         sky.setNetspace(event.netspace);
+        weather.onAmbient(event.mempoolFees, event.mempoolCost);
         onAmbientExtra(event.mempoolSize, event.mempoolCost);
         break;
       case "reorg": {
@@ -171,6 +180,10 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
     );
     camera.lookAt(0, 2.5, 0);
 
+    weather.update(dt);
+    sky.setWeather(weather.level);
+    mist.setWeather(weather.level);
+    fog.density = groveFog(weather.level);
     sky.update(dt, t);
     if (!reducedMotion) mist.update(t);
     ground.update(dt);

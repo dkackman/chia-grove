@@ -79,3 +79,44 @@ for (const theme of THEMES) {
     });
   }
 }
+
+// Conditions (weather from fee pressure, farm's local hour), pinned through
+// their URL overrides since the demo's own weather and the fixed clock never
+// reach a storm or the night. Desktop, plus farm's storm on a phone.
+const CONDITIONS: Array<{ id: string; theme: string; query: string; vp?: ViewportName }> = [
+  { id: "farm-storm", theme: "farm", query: "weather=1" },
+  // an upright phone raises and backs the camera away: the rain must still reach the field
+  { id: "farm-storm", theme: "farm", query: "weather=1", vp: "phone" },
+  { id: "farm-night", theme: "farm", query: "hour=22" },
+  { id: "mine-storm", theme: "mine", query: "weather=1" },
+  { id: "grove-storm", theme: "grove", query: "weather=1" },
+];
+
+for (const c of CONDITIONS) {
+  const vp = c.vp ?? "desktop";
+  test(`${c.id} · ${vp}`, async ({ browser }) => {
+    const errors: string[] = [];
+    const page = await openScene(browser, c.theme, {
+      viewport: vp,
+      query: c.query,
+      beforeLoad: (p) => {
+        p.on("pageerror", (e) => errors.push(String(e)));
+        p.on("console", (m) => {
+          if (m.type() === "error") errors.push(m.text());
+        });
+      },
+    });
+    try {
+      await settle(page);
+      expect(errors).toEqual([]);
+      checkBudget(c.id, vp, await stats(page));
+      if (process.platform !== "linux") {
+        test.info().annotations.push({ type: "screenshot", description: "linux/amd64 only" });
+        return;
+      }
+      await expect(page).toHaveScreenshot(`${c.id}-${vp}.png`);
+    } finally {
+      await page.context().close();
+    }
+  });
+}

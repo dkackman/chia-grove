@@ -139,6 +139,38 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 - Detail cards carry "link to block N" (`ui/links.ts` `blockLink`, `setBlockLinkHandler`): it writes `?height=N` with `replaceState` and marks the block.
 - "share this scene" in the legend (`ui/share.ts`): the system share sheet with the URL and a PNG where `navigator.canShare({ files })`, otherwise copy the link and download the PNG. The canvas is captured in `afterNextDraw` (`themes/shared/after-draw.ts`), flushed by the render loop right after a drawn frame, so no `preserveDrawingBuffer` is needed.
 
+## Conditions (weather and day/night)
+
+`themes/shared/conditions.ts` (pure, tested):
+- **Weather** comes from mempool *fee pressure*, `weatherLevel(fees, cost)`. The fee rate (mojo per unit of CLVM cost) maps on a log scale to 0 (clear) .. 1 (storm), where a rate of 5 is a full storm.
+- **Why fees, not fill.** Mainnet's mempool routinely sits near its cost cap with zero-fee spends, so "full" is not "contested". On 2026-12-19 it held 102B of 110B cost with a minimum fee of 0, which reads as clear.
+- **Easing.** `SceneWeather` applies the first reading at once (a page opened mid-storm shows the storm), then eases with τ = 20 s.
+- **Overrides.** `?weather=0..1` and `?hour=0..24` pin the weather and farm's hour, for testing, demos and device checks.
+- **Clock and moon.** `localHour` gives the visitor's hour; `moonPhase` gives the mean lunar phase.
+
+Per scene:
+- **Farm:**
+  - cloud cover is `max(signal lost, 0.85·w)`, so signal loss still means a full overcast
+  - the sun dims by up to 40%, and a storm (`stormAmount`) adds a slate sky, a veiled disc, and greyer, denser fog
+  - rain from `rainAmount(w)` (0.5 → 0.9)
+  - **daylight follows the visitor's local hour** (`daylightAt`): keyframes for night, dawn, day (9–16, exactly the farm's own palette) and dusk, with a moonlit night with stars and a readable light floor
+  - `SUN_DIR` never moves; only colours and intensities do
+- **Mine:** `mineStorm(w)` dims daylight and greys the sky, fog and clouds, plus blue rain. Its own 150 s day/night cycle is unchanged.
+- **Grove:**
+  - mist and fog thicken (`groveFog`) and the moon is veiled
+  - the disc shows the real lunar phase (`setMoonPhase`)
+  - moon brightness and the moon light still mean netspace
+- Gallery, board and timelord have no conditions.
+
+`themes/shared/rain.ts` `Rain`:
+- one instanced streak per drop in a box that follows the camera sideways but stands on the ground (`floor`), falling in the vertex shader; time wraps every fall period so a day-long session keeps float precision
+- built whole at construction and hidden while dry
+- halved by the quality governor's simple-geometry step (`setSimple`)
+- off under reduced motion
+- dimmed with the light (`setBrightness`)
+
+Demo mode has its own seeded PRNG (`net/demo.ts`). Its fee rate rises with its mempool walk, so the demo passes through clear, cloud and rain.
+
 ## Network
 
 `GroveFeed` (`src/net/feed.ts`) connects to the WebSocket server, handles `Hello`/`Snapshot`/`Batch` messages, and dispatches `GroveEvent`s to the active theme. The `DrainQueue` drains the snapshot at 120 events/frame (~1.5 s at 60 fps) to avoid a single-frame spike.
@@ -149,10 +181,11 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 
 ## Scene regression tests (`web/e2e/`, Playwright)
 
-`npm run test:e2e` builds the web app and runs it under `vite preview` (:4173), one page at a time.
+`npm run test:e2e` builds the web app and runs it under `vite preview` (:4173), one page at a time. CI splits the tests across four machines (`--shard=N/4`, `fullyParallel` so the split is by test, each machine still one worker) and skips e2e on a PR that touches nothing under `web/`, `shared/`, the root package files or the CI workflow.
 
 - `harness.ts` makes a demo-mode run deterministic from outside the app: a seeded `Math.random` (mulberry32) and Playwright's paused fake clock, advanced with `clock.runFor`. `openScene` gives each scene its own browser context and loads it twice: Playwright's clock replay adds the real 0–1 ms between `install` and `pauseAt` to the ticks, which moves demo timers against the 16 ms frame grid, so the first load measures that gap and the reload cancels it. Waits poll from Node (`expect.poll`), because in-page rAF polling never fires on a paused clock.
 - `shared/test-hook.ts` publishes `window.__groveStats` each frame: whole-frame `renderer.info` counts (`autoReset` is off and `drawFrame` resets once per frame, so every postfx pass counts) and `pendingLoads` from `LoadPool`.
 - `scenes.spec.ts`: each theme × desktop 1280×800 / phone 390×844 checks render counts against `render-budgets.json` everywhere and compares a screenshot on Linux only. `interaction.spec.ts`: a phone tap opens `#card` (gallery skipped, it has its own input), and every theme renders with reduced motion and no console errors.
-- The seeded `Math.random` is shared with three.js, whose `generateUUID` draws four values for every new geometry, material, texture and object. A scene that builds one more object at startup therefore shifts the demo feed's data, and its screenshots change everywhere, not only where the object is. Expect that, and regenerate the baselines.
+- The harness pins `timezoneId: "UTC"`; `CLOCK_EPOCH` is noon UTC, so farm renders its midday look. `scenes.spec.ts` also covers `farm-storm`, `farm-night`, `mine-storm` and `grove-storm` (desktop) through the URL overrides.
+- Demo mode draws from its own PRNG, seeded once from `Math.random` when `net/demo.ts` loads, before any scene is built. three.js's `generateUUID` also draws on `Math.random`, so this keeps a scene's object count from shifting the demo data. Older theme code (crows, chickens, fireflies, flora, textures…) still draws `Math.random`, which is safe now that the demo has its own stream; new randomness should use a seeded `mulberry32`.
 - **Baselines** (screenshots and budgets) are made only in CI's `mcr.microsoft.com/playwright:v1.66.1-noble` container, because software WebGL differs between arm64 Macs and amd64 CI. After an intended visual change, add the `update-baselines` label to the PR (or `gh workflow run update-baselines.yml --ref <branch>` once it is on main). That commits the new baselines to the branch; the CI run for that bot commit is held for approval (approve it in the Actions tab, or push a commit of your own). To run it again on the same PR, remove the label and add it again. In CI a missing baseline fails (`updateSnapshots: "none"`). Keep `@playwright/test` pinned to the image's version.

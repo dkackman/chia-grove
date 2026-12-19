@@ -581,7 +581,8 @@ export class Pieces {
    */
   imageOfHeight(height: number): THREE.Object3D | null {
     for (const piece of this.slots) {
-      if (piece && (piece.hungHeight === height || piece.event.height === height)) return piece.image;
+      if (piece && (piece.hungHeight === height || piece.event.height === height))
+        return piece.image;
     }
     return null;
   }

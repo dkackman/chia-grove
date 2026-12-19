@@ -32,6 +32,9 @@ const MOON_FRAG = /* glsl */ `
 uniform vec3 uColor;
 uniform vec3 uHalo;
 uniform float uBright;
+uniform float uPhase;
+uniform float uIllum;
+uniform float uVeil;
 varying vec2 vUv;
 ${NOISE_GLSL}
 void main() {
@@ -44,10 +47,15 @@ void main() {
   float limb = 0.6 + 0.4 * mu;
   float maria = gFbm(q * 1.7 + vec2(3.7, 1.2));
   float surface = mix(1.0, 0.58, smoothstep(0.42, 0.7, maria));
-  vec3 face = uColor * limb * surface * 0.95;
+  // tonight's phase: the sunlit hemisphere, from the right as it waxes, with a
+  // faint earthshine on the dark side
+  float ang = uPhase * 6.2831853;
+  float lit = smoothstep(-0.04, 0.04, dot(vec3(q, mu), vec3(sin(ang), 0.0, -cos(ang))));
+  vec3 face = uColor * limb * surface * 0.95 * mix(0.06, 1.0, lit);
   float out_ = max(r - R, 0.0);
   float halo = (exp(-out_ * 7.0) * 0.28 + exp(-out_ * 30.0) * 0.45) * (1.0 - smoothstep(0.6, 1.0, r));
-  vec3 rgb = (face * disc + uHalo * halo * (1.0 - disc)) * uBright;
+  halo *= 0.25 + 0.75 * uIllum;
+  vec3 rgb = (face * disc + uHalo * halo * (1.0 - disc)) * uBright * uVeil;
   gl_FragColor = vec4(rgb, disc);
 }
 `;
@@ -105,6 +113,20 @@ export interface Sky {
   setNetspace(bytes: string): void;
   setSignalLost(lost: boolean): void;
   setReducedMotion(reduced: boolean): void;
+  /** Lunar phase 0 (new) .. 0.5 (full) .. 1: the disc's shape only, never its brightness. */
+  setMoonPhase(phase: number): void;
+  /** Eased weather level 0..1: cloud veils the disc and halo. */
+  setWeather(level: number): void;
+}
+
+/** Lit fraction of the disc at a phase. */
+export function illumination(phase: number): number {
+  return (1 - Math.cos(phase * Math.PI * 2)) / 2;
+}
+
+/** Fog density: the meadow's own at clear weather, up to 1.6× in a storm. */
+export function groveFog(weather: number): number {
+  return 0.016 * (1 + 0.6 * weather);
 }
 
 /** Moon brightness at rest (netspace on its trend) and its visible range. */
@@ -215,6 +237,9 @@ export function createSky(scene: THREE.Scene, reducedMotion = false): Sky {
     uColor: { value: new THREE.Color(COLORS.moon) },
     uHalo: { value: new THREE.Color(0x7fa6d8) },
     uBright: { value: 0.9 },
+    uPhase: { value: 0.5 },
+    uIllum: { value: 1 },
+    uVeil: { value: 1 },
   };
   const moon = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
@@ -401,6 +426,13 @@ export function createSky(scene: THREE.Scene, reducedMotion = false): Sky {
     },
     setReducedMotion(reduced) {
       reducedMotion = reduced;
+    },
+    setMoonPhase(phase) {
+      moonUniforms.uPhase.value = phase;
+      moonUniforms.uIllum.value = illumination(phase);
+    },
+    setWeather(level) {
+      moonUniforms.uVeil.value = 1 - 0.4 * level;
     },
   };
 }

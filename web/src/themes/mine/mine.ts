@@ -10,6 +10,8 @@ import { chunkPosition, spiralRadius, BlockCursor, MAX_BLOCK_SLOTS } from "./lay
 import { createMineSky } from "./sky.js";
 import { createWater } from "./water.js";
 import { createClouds } from "./clouds.js";
+import { rainAmount, readWeatherOverride, SceneWeather } from "../shared/conditions.js";
+import { Rain } from "../shared/rain.js";
 
 /** Blocks older than this are replay/catch-up, not live — no per-block fanfare. */
 const REPLAY_AGE_MS = 120_000;
@@ -18,7 +20,26 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
   const loop = createRenderLoop(canvas);
   const { renderer } = loop;
   let reducedMotion = loop.reducedMotion;
-  loop.onReducedMotionChange((reduced) => (reducedMotion = reduced));
+  // weather: fee pressure greys the sky and, past the middle, rains
+  const weather = new SceneWeather(readWeatherOverride(location.search));
+  const rain = new Rain({
+    cap: 5000,
+    color: 0x7fa2e0,
+    width: 0.12,
+    length: 1.3,
+    speed: 30,
+    radius: 75,
+    height: 70,
+    floor: -2, // just under the waterline
+    opacity: 0.5,
+    seed: 0x3a1e,
+  });
+  rain.setReducedMotion(reducedMotion);
+  loop.onReducedMotionChange((reduced) => {
+    reducedMotion = reduced;
+    rain.setReducedMotion(reduced);
+  });
+  loop.onQualityChange((level) => rain.setSimple(level.simpleGeometry));
 
   const orbit = createOrbitControl(canvas);
   const scene = new THREE.Scene();
@@ -29,6 +50,7 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
   // the day-night cycle in update() so nights stay dark and moody.
   const hemi = new THREE.HemisphereLight(0xdcecff, 0x8f8272, 1);
   scene.add(hemi);
+  scene.add(rain.mesh);
   const sky = createMineSky(scene, reducedMotion);
   const water = createWater(scene);
   const clouds = createClouds(scene, scene.fog as THREE.FogExp2, reducedMotion);
@@ -71,6 +93,7 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
         break;
       case "ambient":
         sky.setNetspace(event.netspace);
+        weather.onAmbient(event.mempoolFees, event.mempoolCost);
         onAmbientExtra(event.mempoolSize);
         break;
       case "reorg": {
@@ -118,7 +141,12 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
     );
     camera.lookAt(0, 3, 0);
 
+    weather.update(dt);
+    sky.setWeather(weather.level);
     sky.update(dt, t, camera);
+    rain.setIntensity(rainAmount(weather.level));
+    rain.setBrightness(0.35 + 0.65 * sky.daylight);
+    rain.update(t, camera);
     hemi.intensity = 0.55 + 0.5 * sky.daylight;
     clouds.update(t, camera, sky.cloudColor);
     water.update(t);

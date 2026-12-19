@@ -314,6 +314,17 @@ body {
   box-shadow: 0 0 6px rgba(255, 233, 168, 0.8);
 }
 
+.sw-rain {
+  width: 4px;
+  height: 13px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, #8a97a8, #cfe3ff);
+}
+
+.sw-mist {
+  background: radial-gradient(circle, rgba(120, 200, 205, 0.9), rgba(30, 85, 92, 0.3));
+}
+
 .sw-tractor {
   background: #c94f35;
   border-radius: 3px;

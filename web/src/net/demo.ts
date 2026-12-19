@@ -1,10 +1,14 @@
 import type { GroveEvent, SproutEvent, SproutKind } from "@grove/shared";
 import { demoNftImage } from "./demo-art.js";
+import { mulberry32 } from "../themes/shared/util.js";
+
+// The demo's own PRNG, seeded once when this module loads (before any scene is
+// built). three.js draws Math.random for every object's uuid, so sharing it
+// would make a scene's object count change the demo's data.
+const random = mulberry32(Math.floor(Math.random() * 2 ** 32));
 
 const randomHex = (bytes: number): string =>
-  Array.from({ length: bytes * 2 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join(
-    ""
-  );
+  Array.from({ length: bytes * 2 }, () => "0123456789abcdef"[Math.floor(random() * 16)]).join("");
 
 // a few stable fake CAT asset ids so colonies form by color
 const DEMO_ASSET_IDS = Array.from({ length: 6 }, () => randomHex(32));
@@ -36,7 +40,7 @@ const DEMO_LAUNCHERS = Array.from(
 );
 
 function randomKind(): SproutKind {
-  const roll = Math.random();
+  const roll = random();
   if (roll < 0.85) return "xch";
   if (roll < 0.94) return "cat";
   if (roll < 0.98) return "nft";
@@ -51,10 +55,10 @@ function sprout(height: number, sink?: DemoSink): SproutEvent {
     height,
     coinId: randomHex(32),
     // log-uniform mojo amounts from 1000 to ~100 XCH
-    amount: String(Math.floor(10 ** (3 + Math.random() * 11))),
+    amount: String(Math.floor(10 ** (3 + random() * 11))),
   };
   if (kind === "cat") {
-    const idx = Math.floor(Math.random() * DEMO_ASSET_IDS.length);
+    const idx = Math.floor(random() * DEMO_ASSET_IDS.length);
     event.assetId = DEMO_ASSET_IDS[idx];
     const cat = DEMO_CATS[idx];
     if (cat) {
@@ -63,14 +67,14 @@ function sprout(height: number, sink?: DemoSink): SproutEvent {
     }
   }
   if (kind === "nft") {
-    const i = Math.floor(Math.random() * DEMO_LAUNCHERS.length);
+    const i = Math.floor(random() * DEMO_LAUNCHERS.length);
     event.launcherId = DEMO_LAUNCHERS[i];
     event.nftId = DEMO_NFT_IDS[i % DEMO_NFT_IDS.length];
     event.dataUri = demoNftImage(event.launcherId); // same launcher → same art
     event.mediaKind = "image";
-    if (Math.random() < 0.25) event.mint = true;
+    if (random() < 0.25) event.mint = true;
     // exercise the content filter offline: ~12% sensitive (blur), ~6% blocked (hidden)
-    const filterRoll = Math.random();
+    const filterRoll = random();
     if (filterRoll < 0.06) event.mediaFilter = "blocked";
     else if (filterRoll < 0.18) event.mediaFilter = "sensitive";
     // exercise the async content-flag patch path offline
@@ -121,9 +125,9 @@ const REORG_EVERY = 12;
  * left the farm's rows and the mine's cells four-fifths bare, which is not
  * what the live scenes look like.
  */
-export function demoSpendCount(random: () => number = Math.random): number {
+export function demoSpendCount(rand: () => number = random): number {
   // Box–Muller: one standard normal from two uniforms
-  const n = Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+  const n = Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
   return Math.max(1, Math.min(160, Math.round(22 * Math.exp(0.75 * n))));
 }
 
@@ -141,7 +145,7 @@ export function blockWithSprouts(
       headerHash: randomHex(32),
       timestamp,
       spendCount: count,
-      fees: String(Math.floor(Math.random() * 1e9)),
+      fees: String(Math.floor(random() * 1e9)),
       mempoolIncluded: mempool?.included,
       mempoolRemaining: mempool?.remaining,
     },
@@ -168,7 +172,7 @@ export function startDemo(sink: DemoSink): void {
 
   setInterval(() => {
     // a live block takes a random share of the mempool (the backlog above doesn't)
-    const included = Math.floor(mempool * (0.2 + Math.random() * 0.6));
+    const included = Math.floor(mempool * (0.2 + random() * 0.6));
     mempool -= included;
     const inclusion = { included, remaining: Math.floor(mempool) };
     liveBlocks += 1;
@@ -185,7 +189,7 @@ export function startDemo(sink: DemoSink): void {
   let usd = 0.86;
   const open = usd;
   const quote = () => {
-    usd = Math.max(0.05, usd * (1 + (Math.random() - 0.5) * 0.02));
+    usd = Math.max(0.05, usd * (1 + (random() - 0.5) * 0.02));
     sink.batch([
       {
         type: "price",
@@ -199,14 +203,15 @@ export function startDemo(sink: DemoSink): void {
   setInterval(quote, 15_000);
 
   setInterval(() => {
-    mempool = Math.max(5, Math.min(400, mempool + (Math.random() - 0.5) * 40));
+    mempool = Math.max(5, Math.min(400, mempool + (random() - 0.5) * 40));
     sink.batch([
       {
         type: "ambient",
         peakHeight: height,
         mempoolSize: Math.floor(mempool),
         mempoolCost: String(Math.floor(mempool * 5e9)),
-        mempoolFees: String(Math.floor(mempool * 1e7)),
+        // fee pressure rises with the backlog: clear at the low end, storms near 400
+        mempoolFees: String(Math.floor(mempool * 5e9 * 4 * (mempool / 400) ** 2)),
         netspace: String(33n * 2n ** 60n),
       },
     ]);
