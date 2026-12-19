@@ -79,7 +79,8 @@ describe("planReplay", () => {
       block(4, NOW),
     ]);
     const ats = steps.map((s) => s.at);
-    for (let i = 1; i < ats.length; i++) expect(ats[i] - ats[i - 1]).toBeGreaterThanOrEqual(MIN_GAP_S - 1e-9);
+    for (let i = 1; i < ats.length; i++)
+      expect(ats[i] - ats[i - 1]).toBeGreaterThanOrEqual(MIN_GAP_S - 1e-9);
     expect(steps[1].events.at(-1)).toEqual(reorg); // stays in order, ahead of its replacement
   });
 
@@ -124,11 +125,13 @@ describe("asReplayed", () => {
     const r = asReplayed(block(5, NOW - 300), NOW + 100, true) as BlockEvent;
     expect(r.timestamp).toBe(NOW - 300);
   });
-  test("other events pass unchanged", () => expect(asReplayed(sprout(1), NOW, false)).toEqual(sprout(1)));
+  test("other events pass unchanged", () =>
+    expect(asReplayed(sprout(1), NOW, false)).toEqual(sprout(1)));
 });
 
 describe("ReplayGate", () => {
-  const plan = () => planReplay([block(1, NOW - 80), sprout(1), block(2, NOW - 40), block(3, NOW)]).steps;
+  const plan = () =>
+    planReplay([block(1, NOW - 80), sprout(1), block(2, NOW - 40), block(3, NOW)]).steps;
 
   test("releases each step when due, in order, and reports the block time", () => {
     const gate = new ReplayGate(plan());
