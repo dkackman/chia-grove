@@ -18,7 +18,8 @@ export default defineConfig({
   // Runs are pixel-identical on one platform (seeded random + fake clock), so
   // the tolerance can stay tight: a small missing object or a modest colour
   // shift must fail. Loosen only with a comment saying which scene and why.
-  expect: { toHaveScreenshot: { threshold: 0.05, maxDiffPixels: 200 } },
+  // (timeout: capturing timelord's ~1.6M triangles in CI's software renderer can exceed the default 5 s)
+  expect: { toHaveScreenshot: { threshold: 0.05, maxDiffPixels: 200, timeout: 30_000 } },
   // In CI a missing baseline must fail, not be written and then "pass" on retry.
   updateSnapshots: process.env.CI ? "none" : "missing",
   use: {

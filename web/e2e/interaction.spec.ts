@@ -26,7 +26,9 @@ for (const theme of THEMES) {
       scan: for (let row = 1; row <= 10; row++) {
         for (let col = 1; col <= 6; col++) {
           await page.touchscreen.tap((col / 7) * width, (row / 11) * height);
-          await page.clock.runFor(100);
+          // the picker opens the card in its click handler; one frame is enough,
+          // and each simulated frame of farm costs seconds in CI's software renderer
+          await page.clock.runFor(16);
           if (await cardVisible(page)) {
             opened = true;
             break scan;
