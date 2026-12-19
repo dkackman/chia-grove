@@ -68,24 +68,90 @@ test("clearAbove removes planted and pending crops from reorged blocks", () => {
   expect(litGlows()).toBe(0); // culled sunflower's glow is extinguished
 });
 
-test("re-plowing a row clears the crops still standing on it", () => {
+test("re-plowing a row harvests it as the tractor passes, then reports the row", () => {
   const scene = new THREE.Scene();
   const tractor = new Tractor(scene);
   const crops = new CropSystem(scene, new THREE.Texture());
+  const harvested: Array<[number, number]> = [];
+  crops.onHarvest = (row, count) => harvested.push([row, count]);
   tractor.startRow(9, 0);
-  crops.plant(sprout("xch", "00000001" + "00".repeat(28), 10), 0, 0);
-  crops.plant(sprout("nft", "00000002" + "00".repeat(28), 10), 0, 1);
+  crops.plant(sprout("xch", "00000001" + "00".repeat(28), 10), 0, 0); // row 0, near its start
+  crops.plant(sprout("nft", "00000002" + "00".repeat(28), 10), 0, 100); // row 0, near its end
   crops.plant(sprout("cat", "00000003" + "00".repeat(28), 11), 1, 0);
   crops.update(0.01, 0.01, tractor);
   expect(activeHeights(crops)).toEqual([10, 10, 11]);
 
-  // the field wrapped: row 0 is plowed again for a new block
-  crops.clearRow(0);
+  // the field wrapped: row 0 is plowed again for a new block. A fresh tractor
+  // has no headland route to drive, so the pass starts at once.
+  const plow = new Tractor(scene);
+  crops.harvestRow(0);
+  const start = plow.startRow(0, 100);
+  expect(crops.reapingCount()).toBe(2);
+  expect(activeHeights(crops)).toEqual([10, 10, 11]); // nothing cut before the plow moves
+
+  crops.update(start + PASS_SECONDS * 0.2, 0.1, plow); // past the near crop only
+  expect(activeHeights(crops)).toEqual([10, 11]);
+  expect(harvested).toEqual([]);
+
+  crops.update(start + PASS_SECONDS + 0.1, 0.1, plow); // pass complete
   expect(activeHeights(crops)).toEqual([11]);
+  expect(crops.reapingCount()).toBe(0);
+  expect(harvested).toEqual([[0, 2]]);
   const visibleGlows = scene.children.filter((o) => o instanceof THREE.Sprite && o.visible);
-  // the tractor's own sprites are hidden while it is unused, so any visible
-  // sprite would be a stale sunflower glow
+  // the tractors' own sprites are hidden while unused, so any visible sprite
+  // would be the cut sunflower's stale glow
   expect(visibleGlows.length).toBe(0);
+});
+
+test("a row with nothing standing reports no harvest", () => {
+  const scene = new THREE.Scene();
+  const tractor = new Tractor(scene);
+  const crops = new CropSystem(scene, new THREE.Texture());
+  let harvests = 0;
+  crops.onHarvest = () => harvests++;
+  crops.harvestRow(3);
+  tractor.startRow(3, 0);
+  crops.update(PASS_SECONDS + 1, 0.1, tractor);
+  expect(harvests).toBe(0);
+});
+
+test("crops of the new block sprout behind the plow while the old row is cut ahead of it", () => {
+  const scene = new THREE.Scene();
+  const first = new Tractor(scene);
+  const crops = new CropSystem(scene, new THREE.Texture());
+  first.startRow(0, 0);
+  crops.plant(sprout("xch", "00000001" + "00".repeat(28), 10), 0, 100); // far end
+  crops.update(PASS_SECONDS + 1, 0.1, first);
+
+  const plow = new Tractor(scene);
+  crops.harvestRow(0);
+  const start = plow.startRow(0, 100);
+  crops.plant(sprout("xch", "00000002" + "00".repeat(28), 58), 0, 0); // near end, new block
+  crops.update(start + PASS_SECONDS * 0.2, 0.1, plow);
+  // the new crop is up, the old one at the far end still stands
+  expect(activeHeights(crops)).toEqual([10, 58]);
+  crops.update(start + PASS_SECONDS + 0.1, 0.1, plow);
+  expect(activeHeights(crops)).toEqual([58]);
+});
+
+test("a reorged block's crops awaiting harvest leave no bale", () => {
+  const scene = new THREE.Scene();
+  const first = new Tractor(scene);
+  const crops = new CropSystem(scene, new THREE.Texture());
+  const harvested: Array<[number, number]> = [];
+  crops.onHarvest = (row, count) => harvested.push([row, count]);
+  first.startRow(0, 0);
+  crops.plant(sprout("xch", "00000001" + "00".repeat(28), 10), 0, 0);
+  crops.update(PASS_SECONDS + 1, 0.1, first);
+
+  const plow = new Tractor(scene);
+  crops.harvestRow(0);
+  plow.startRow(0, 100);
+  crops.clearAbove(10); // block 10 is orphaned before the plow reaches its crop
+  expect(crops.reapingCount()).toBe(0);
+  crops.update(100 + PASS_SECONDS + 1, 0.1, plow);
+  expect(harvested).toEqual([]);
+  expect(activeHeights(crops)).toEqual([]);
 });
 
 test("sunflower glows stay hidden until their sunflower is planted", () => {

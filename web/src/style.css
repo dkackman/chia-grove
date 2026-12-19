@@ -591,6 +591,11 @@ body {
   box-shadow: inset 0 0 0 1px #2a2f36;
 }
 
+.sw-bale {
+  background: #d6c07c;
+  box-shadow: inset 0 0 0 2px #b59a55;
+}
+
 .sw-kinds {
   width: 13px;
   height: 7px;

@@ -68,3 +68,25 @@ export const POND = { x: 9, z: 47, rx: 9, rz: 5.4 } as const;
 export function pondDistance(x: number, z: number): number {
   return Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz);
 }
+
+/**
+ * How far from the field's centre line a harvest bale lands: just past the
+ * swing of the tractor's headland turn (tractor.ts: EDGE_X + TURN_OUT = 25.3).
+ */
+export const BALE_X = FIELD.rowLength / 2 + 4.6;
+
+/**
+ * Where a row's harvest bale lands (bales.ts): off the end the tractor leaves
+ * the row by. Rows alternate direction, so bales on one side are two rows
+ * (1.7) apart — room for a full-size bale each. Lives here so props.ts can
+ * keep its scatter off these spots without importing bales.ts.
+ */
+export function baleSpot(row: number): XZ {
+  return { x: rowDirection(row) * BALE_X, z: rowZ(row) };
+}
+
+/** Whether (x, z) is within `clearance` of any row's harvest-bale spot. */
+export function nearBaleSpot(x: number, z: number, clearance: number): boolean {
+  if (Math.abs(Math.abs(x) - BALE_X) > clearance) return false;
+  return z < rowZ(0) + clearance && z > rowZ(FIELD.rows - 1) - clearance;
+}

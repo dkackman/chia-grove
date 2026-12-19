@@ -9,6 +9,7 @@ import { createPortraitFraming } from "../shared/portrait.js";
 import { FIELD, rowZ } from "./layout.js";
 import { FARM } from "./palette.js";
 import { CropSystem } from "./crops.js";
+import { Bales } from "./bales.js";
 import { PASS_SECONDS, Tractor } from "./tractor.js";
 import { createField } from "./field.js";
 import { createMarketSign } from "./market-sign.js";
@@ -34,6 +35,7 @@ export const farm: Visualization = {
     ["sw-chicken", "chickens — mempool"],
     ["sw-sun", "sunlight — netspace"],
     ["sw-tractor", "tractor pass — new block"],
+    ["sw-bale", "bale — a harvested block (bigger = more spends)"],
     ["sw-crow", "crows — reorg"],
   ],
   start(canvas, feed) {
@@ -75,6 +77,10 @@ export const farm: Visualization = {
     // a slow device past the last pixel-ratio step trades the wheat's kernels
     // and awns for a simpler ear before it loses bloom (see quality.ts)
     loop.onQualityChange((level) => crops.setSimpleGeometry(level.simpleGeometry));
+    // when the field wraps, the row the tractor re-plows is harvested as it
+    // passes and leaves a bale at the row's end
+    const bales = new Bales(scene, glow);
+    crops.onHarvest = (row, count) => bales.drop(row, count, clockT, reducedMotion);
     const tractor = new Tractor(scene, reducedMotion, glow);
     loop.onReducedMotionChange((reduced) => {
       reducedMotion = reduced;
@@ -112,9 +118,9 @@ export const farm: Visualization = {
       switch (event.type) {
         case "block": {
           const row = rows.next(event.height);
-          // the field wrapped (or a reorg rewound onto this row): clear what
-          // still stands there before it is re-plowed
-          crops.clearRow(row);
+          // the field wrapped (or a reorg rewound onto this row): what still
+          // stands there is harvested as the tractor re-plows it
+          crops.harvestRow(row);
           plantIndex = 0;
           const now = Date.now();
           if (isReplayBlock(event.timestamp, now)) {
@@ -192,6 +198,7 @@ export const farm: Visualization = {
       field.update(t);
       tractor.update(t);
       crops.update(t, dt, tractor);
+      bales.update(t);
       chickens.update(t, dt, tractor.position(t));
       crows.update(t);
       turbines.update(t, dt);
