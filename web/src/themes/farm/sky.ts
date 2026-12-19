@@ -333,20 +333,23 @@ export function createFarmSky(scene: THREE.Scene, reducedMotion = false): FarmSk
   let signalLost = false;
   let weather = 0;
   let level = 1.0;
+  let lostCover = 0;
   const cloudSpeed = reducedMotion ? 0.25 : 1;
   let cloudClock = 0;
 
   return {
     update(dt, _t) {
-      // signal lost: overcast (uCloudCover, below) and a dimmer sun behind it
-      const target = (signalLost ? sunTarget * 0.5 : sunTarget) * farmSunDim(weather);
+      // signal lost: overcast (uCloudCover, below) and a dimmer sun behind it,
+      // both eased in here; the weather arrives already eased (SceneWeather),
+      // so it applies directly and a page opened mid-storm shows the storm
+      const target = signalLost ? sunTarget * 0.5 : sunTarget;
       level += (target - level) * Math.min(dt, 1);
-      sunLight.intensity = KEY_INTENSITY * level * light.key;
-      fillLight.intensity = FILL_INTENSITY * (0.55 + 0.45 * level) * light.fill;
-      domeUniforms.uSun.value = level;
-      // ease the overcast in (and out again) over a few seconds
-      const cover = cloudUniforms.uCloudCover;
-      cover.value += (farmCover(signalLost, weather) - cover.value) * Math.min(dt * 0.5, 1);
+      const sun = level * farmSunDim(weather);
+      sunLight.intensity = KEY_INTENSITY * sun * light.key;
+      fillLight.intensity = FILL_INTENSITY * (0.55 + 0.45 * sun) * light.fill;
+      domeUniforms.uSun.value = sun;
+      lostCover += ((signalLost ? 1 : 0) - lostCover) * Math.min(dt * 0.5, 1);
+      cloudUniforms.uCloudCover.value = Math.max(lostCover, farmCover(false, weather));
       cloudClock += dt * cloudSpeed;
       cloudUniforms.uCloudTime.value = cloudTime(cloudClock);
     },

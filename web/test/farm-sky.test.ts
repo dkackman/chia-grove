@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { FARM } from "../src/themes/farm/palette.js";
 import {
+  createFarmSky,
   daylightAt,
   farmCover,
   farmSunDim,
@@ -11,7 +12,8 @@ import {
   SUN_MIN,
   trendStrength,
 } from "../src/themes/farm/sky.js";
-import { cloudTime } from "../src/themes/farm/clouds.js";
+import { cloudTime, cloudUniforms } from "../src/themes/farm/clouds.js";
+import * as THREE from "three";
 
 // The sky dome paints the sun's disc along SUN_DIR and the key light shines
 // from it, so the disc must be where the camera can actually see it: above
@@ -117,4 +119,24 @@ describe("daylightAt (the visitor's local hour)", () => {
     expect(daylightAt(36).key).toBe(daylightAt(12).key);
     expect(daylightAt(Number.NaN).key).toBe(1);
   });
+});
+
+test("a page opened mid-storm shows the storm at once (weather is already eased upstream)", () => {
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(FARM.haze, 0.003);
+  const sky = createFarmSky(scene);
+  sky.update(0.016, 0);
+  const clearKey = scene.children.find(
+    (c) => c instanceof THREE.DirectionalLight
+  ) as THREE.DirectionalLight;
+  const clearIntensity = clearKey.intensity;
+  sky.setWeather(1);
+  sky.update(0.016, 0.016);
+  expect(cloudUniforms.uCloudCover.value).toBeCloseTo(0.85, 2);
+  expect(clearKey.intensity).toBeCloseTo(clearIntensity * farmSunDim(1), 2);
+  // signal loss still rolls its overcast in gently
+  sky.setWeather(0);
+  sky.setSignalLost(true);
+  sky.update(0.1, 0.1);
+  expect(cloudUniforms.uCloudCover.value).toBeLessThan(0.2);
 });
