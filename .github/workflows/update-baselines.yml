@@ -1,0 +1,51 @@
+name: Update scene baselines
+
+# Run after an intended visual or render-cost change, either by adding the
+# `update-baselines` label to the pull request or (once this file is on main)
+#   gh workflow run update-baselines.yml --ref <branch>
+# Regenerates web/e2e/__screenshots__ and web/e2e/render-budgets.json in the
+# same container the CI e2e job uses, and commits them back to the branch.
+# A push made with GITHUB_TOKEN starts no workflows: re-run CI afterwards
+# (push another commit, or `gh run rerun` the PR's CI run).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'update-baselines'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # the branch itself (a PR event otherwise checks out a detached merge commit)
+          ref: ${{ github.head_ref || github.ref_name }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright test web/e2e/scenes.spec.ts --update-snapshots
+
+      - name: Commit baselines
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/e2e/__screenshots__ web/e2e/render-budgets.json
+          if git diff --cached --quiet; then
+            echo "baselines unchanged"
+          else
+            git commit -m "chore(e2e): update scene baselines"
+            git push
+          fi

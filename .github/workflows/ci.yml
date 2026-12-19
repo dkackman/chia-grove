@@ -28,3 +28,30 @@ jobs:
       - run: npm test
 
       - run: npm run build
+
+  # Scene regression tests (web/e2e): every theme in demo mode, screenshots
+  # compared against web/e2e/__screenshots__ and render counts against
+  # web/e2e/render-budgets.json. Baselines come from update-baselines.yml,
+  # which runs in this same image — software WebGL output is platform-specific.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright test
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: test-results/
+          retention-days: 7
