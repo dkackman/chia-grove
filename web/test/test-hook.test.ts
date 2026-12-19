@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import {
   drawFrame,
   noteLoadEnd,
+  noteFocus,
   noteLoadStart,
   pendingLoads,
   publishStats,
@@ -46,7 +47,17 @@ test("publishStats increments frames and copies render counts", () => {
     geometries: 12,
     textures: 4,
     pendingLoads: base,
+    focusedHeight: null,
   });
+});
+
+test("noteFocus is published with the next frame's stats", () => {
+  noteFocus(6999995);
+  publishStats(fakeRenderer(1, 1));
+  expect(readStats()!.focusedHeight).toBe(6999995);
+  noteFocus(null);
+  publishStats(fakeRenderer(1, 1));
+  expect(readStats()!.focusedHeight).toBeNull();
 });
 
 test("pendingLoads tracks start/end and never goes negative", () => {

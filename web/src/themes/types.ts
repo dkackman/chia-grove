@@ -23,6 +23,15 @@ export interface VisualizationHandle {
   pickHeight?(object: THREE.Object3D, instanceId: number | undefined): number | null;
   /** Invoked by the picker on a `pickHeight` click; the theme owns what "selecting" a height means. */
   selectHeight?(height: number): void;
+  /**
+   * Mark block `height` for a deep link or a detail card's "link to block":
+   * timelord travels to it, the board opens its detail view, the other themes
+   * show a fading marker where the block sits. Returns false when the scene no
+   * longer holds that block.
+   */
+  focusHeight?(height: number): boolean;
+  /** The theme reads `?height=` / `?block=` itself at start, so main.ts must not act on it too. */
+  readsHeightLink?: boolean;
   setHovered?(object: THREE.Object3D | null, instanceId: number | undefined): void;
   /**
    * A stable identity for the thing under the pointer, used by the picker to

@@ -1,4 +1,6 @@
 import { GroveFeed } from "./net/feed.js";
+import { BlockLinkTracker, readLinkHeight, type LinkOutcome } from "./ui/deep-link.js";
+import type { VisualizationHandle } from "./themes/types.js";
 import { resolveTheme, switchTheme, THEMES, THEME_STORAGE_KEY } from "./themes/index.js";
 import { attachPicker } from "./ui/picker.js";
 import { BlockConsole } from "./ui/console.js";
@@ -33,11 +35,30 @@ statusRetry.setAttribute("aria-hidden", "true");
 status.append(statusLabel, statusRetry);
 let retryTicker: number | undefined;
 
+// A short message on the status line ("block N isn't in this scene", "link
+// copied"), after which the line goes back to whatever the feed status says.
+let feedLabel = "";
+let feedHidden = false;
+let flashTimer: number | undefined;
+function flashStatus(text: string, ms: number): void {
+  clearTimeout(flashTimer);
+  statusLabel.textContent = text;
+  status.hidden = false;
+  flashTimer = window.setTimeout(() => {
+    flashTimer = undefined;
+    statusLabel.textContent = feedLabel;
+    status.hidden = feedHidden;
+  }, ms);
+}
+
 const feed = new GroveFeed();
 feed.onStatus((s, info) => {
-  status.hidden = s === "live";
-  const label =
+  feedHidden = s === "live";
+  feedLabel =
     s === "demo" ? "demo" : s === "stale" ? "signal lost" : s === "connecting" ? "connecting" : "";
+  if (flashTimer !== undefined) return; // a message is showing; it restores these when done
+  status.hidden = feedHidden;
+  const label = feedLabel;
   if (statusLabel.textContent !== label) statusLabel.textContent = label;
   clearInterval(retryTicker);
   statusRetry.textContent = "";
@@ -52,6 +73,21 @@ feed.onStatus((s, info) => {
 
 // first listener, so the shared price store is current before any scene sees the event
 feed.onEvent(notePrice);
+const notHere = (height: number) => flashStatus(`block ${height} isn't in this scene`, 4000);
+
+/** Mark the block named by `?height=` once the scene has replayed its history. */
+function wireDeepLink(handle: VisualizationHandle): void {
+  const link = new BlockLinkTracker(handle.readsHeightLink ? null : readLinkHeight(location.search));
+  const act = (outcome: LinkOutcome): void => {
+    if (outcome === null) return;
+    if (outcome.kind === "missing" || !handle.focusHeight?.(outcome.height)) notHere(outcome.height);
+  };
+  feed.onEvent((event) => {
+    if (event.type === "block") act(link.noteBlock(event.height));
+  });
+  feed.onCaughtUp(() => act(link.caughtUp()));
+}
+
 // A chunk that fails to load is almost always a stale tab after a deploy (its
 // hashed scene chunk is gone) — reload once for the fresh HTML; if that also
 // fails, say so instead of looping.
@@ -62,6 +98,7 @@ entry.load().then(
     legend = initLegend(theme);
     const handle = theme.start(canvas, feed);
     if (!handle.selfManagedInput) attachPicker(canvas, handle);
+    wireDeepLink(handle);
     feed.onEvent((event) => blockConsole.handle(event));
     feed.start();
   },

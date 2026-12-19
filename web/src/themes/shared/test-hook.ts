@@ -14,6 +14,8 @@ export interface GroveStats {
   textures: number;
   /** Media loads submitted to a LoadPool and not yet finished, dropped or timed out. */
   pendingLoads: number;
+  /** The block a deep link has marked (`focusHeight`), while its marker shows. */
+  focusedHeight: number | null;
 }
 
 declare global {
@@ -26,6 +28,12 @@ type InfoSource = Pick<THREE.WebGLRenderer, "info">;
 
 let frames = 0;
 let pending = 0;
+let focused: number | null = null;
+
+/** The scene's currently marked block (or null); published with the next frame. */
+export function noteFocus(height: number | null): void {
+  focused = height;
+}
 
 const target = (): (Window & typeof globalThis) | undefined =>
   typeof window === "undefined" ? undefined : window;
@@ -54,6 +62,7 @@ export function publishStats(renderer: InfoSource): void {
     geometries: memory.geometries,
     textures: memory.textures,
     pendingLoads: pending,
+    focusedHeight: focused,
   };
 }
 

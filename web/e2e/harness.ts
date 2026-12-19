@@ -64,6 +64,8 @@ export async function openScene(
     viewport?: ViewportName;
     seed?: number;
     context?: BrowserContextOptions;
+    /** Extra query string, e.g. "height=6999995", appended to `?theme=<id>&demo=1`. */
+    query?: string;
     /** Runs on the new page before its first navigation, e.g. to attach error listeners. */
     beforeLoad?: (page: Page) => void | Promise<void>;
   } = {}
@@ -97,7 +99,7 @@ export async function openScene(
       .poll(() => page.evaluate(() => window.__groveStats !== undefined), { timeout: 30_000 })
       .toBe(true);
   };
-  await page.goto(`/?theme=${themeId}&demo=1`);
+  await page.goto(`/?theme=${themeId}&demo=1${opts.query ? `&${opts.query}` : ""}`);
   await load();
   await page.clock.runFor(16); // one frame, so the gap has been measured
   const gap = await page.evaluate(() => (window as { __clockGap?: number }).__clockGap ?? NaN);

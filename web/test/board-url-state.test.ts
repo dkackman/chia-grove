@@ -23,3 +23,8 @@ test("block=0 is a valid height", () => {
 test("returns null for a value beyond Number.MAX_SAFE_INTEGER", () => {
   expect(readBlockParam("?block=99999999999999999999")).toBeNull();
 });
+
+test("readBlockParam also accepts the shared ?height= link", () => {
+  expect(readBlockParam("?height=6999995")).toBe(6999995);
+  expect(readBlockParam("?block=12&height=34")).toBe(34);
+});
