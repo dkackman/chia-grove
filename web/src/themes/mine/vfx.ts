@@ -100,6 +100,8 @@ export class Vfx {
   private readonly cursorFill: THREE.Mesh;
   private readonly cursorMats: THREE.Material[] = [];
   private pulseAt = -Infinity;
+  // a deep-linked block's beacon: wider and gold, apart from the mint beacons
+  private readonly focusBeam: THREE.Mesh;
 
   constructor(
     scene: THREE.Scene,
@@ -125,6 +127,23 @@ export class Vfx {
       scene.add(mesh);
       return { mesh, bornAt: 0, active: false };
     });
+
+    const focusGeo = new THREE.CylinderGeometry(0.42, 0.42, 60, 12, 1, true);
+    focusGeo.translate(0, 30, 0);
+    this.focusBeam = new THREE.Mesh(
+      focusGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffd34d,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        fog: false,
+      })
+    );
+    this.focusBeam.visible = false;
+    scene.add(this.focusBeam);
 
     // torches (one InstancedMesh) + flame sprites, placed by setIslandRadius
     this.torches = new THREE.InstancedMesh(
@@ -228,6 +247,17 @@ export class Vfx {
     b.mesh.visible = true;
     b.active = true;
     b.bornAt = t;
+  }
+
+  /** Stand the deep-link beacon on a block's chunk; `setFocusLevel` drives it. */
+  focusBeacon(chunk: XZ): void {
+    this.focusBeam.position.set(chunk.x, 0, chunk.z);
+  }
+
+  /** Deep-link beacon strength 0..1 (the shared FocusTimer level). */
+  setFocusLevel(level: number): void {
+    this.focusBeam.visible = level > 0;
+    (this.focusBeam.material as THREE.MeshBasicMaterial).opacity = 0.8 * level;
   }
 
   /** Mempool size → number of lit rim torches. */

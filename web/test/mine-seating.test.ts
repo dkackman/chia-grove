@@ -139,3 +139,17 @@ test("a reorg back across the wrap point rewinds onto the previous lap's slots",
   expect(c.filled).toBe(MAX_BLOCK_SLOTS - 2);
   expect(c.advance(MAX_BLOCK_SLOTS - 2)).toBe(MAX_BLOCK_SLOTS - 2);
 });
+
+test("BlockCursor.indexOfHeight finds this lap's blocks, not lapped or rewound ones", () => {
+  const cursor = new BlockCursor();
+  for (let h = 1000; h < 1000 + MAX_BLOCK_SLOTS; h++) cursor.advance(h);
+  expect(cursor.indexOfHeight(1000)).toBe(0);
+  expect(cursor.indexOfHeight(1005)).toBe(5);
+  cursor.advance(1000 + MAX_BLOCK_SLOTS); // laps onto slot 0
+  expect(cursor.indexOfHeight(1000)).toBeUndefined();
+  expect(cursor.indexOfHeight(1000 + MAX_BLOCK_SLOTS)).toBe(0);
+  cursor.rewind(1005);
+  expect(cursor.indexOfHeight(1006)).toBeUndefined();
+  expect(cursor.indexOfHeight(1004)).toBe(4);
+  expect(cursor.indexOfHeight(999)).toBeUndefined();
+});
