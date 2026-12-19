@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { createFrameLimiter } from "./frame-limiter.js";
 import type { PostFx } from "./postfx.js";
 import { QualityGovernor, type QualityLevel } from "./quality.js";
+import { drawFrame } from "./test-hook.js";
 
 /** Largest dt handed to a theme's update; longer gaps are clamped. */
 const MAX_DT = 0.1;
@@ -48,6 +49,8 @@ export function createRenderLoop(canvas: HTMLCanvasElement): RenderLoop {
   const pixelRatio = () => Math.min(devicePixelRatio, governor.level.maxPixelRatio);
   renderer.setPixelRatio(pixelRatio());
   renderer.setSize(innerWidth, innerHeight);
+  // reset once per frame in drawFrame, so multi-pass (postfx) frames count every pass
+  renderer.info.autoReset = false;
 
   const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
   let reducedMotion = motionQuery.matches;
@@ -113,8 +116,10 @@ export function createRenderLoop(canvas: HTMLCanvasElement): RenderLoop {
         const t = timer.getElapsed();
         update(dt, t);
         for (const fn of frameCallbacks) fn();
-        if (postfx) postfx.render();
-        else renderer.render(scene!, camera);
+        drawFrame(renderer, () => {
+          if (postfx) postfx.render();
+          else renderer.render(scene!, camera);
+        });
       };
       frame();
     },
