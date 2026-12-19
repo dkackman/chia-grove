@@ -49,3 +49,12 @@ test("no rain under reduced motion", () => {
   rain.setReducedMotion(false);
   expect(rain.mesh.visible).toBe(true);
 });
+
+test("rain dims with the scene's light", () => {
+  const rain = new Rain(opts);
+  rain.setBrightness(0.5);
+  const color = (
+    rain.mesh.material as unknown as { uniforms: { uColor: { value: { r: number } } } }
+  ).uniforms.uColor.value;
+  expect(color.r).toBeCloseTo(0.5);
+});

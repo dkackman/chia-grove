@@ -130,6 +130,11 @@ export class Rain {
     this.apply();
   }
 
+  /** Scale the drops' colour with the scene's light (dim rain at night). */
+  setBrightness(brightness: number): void {
+    this.uniforms.uColor.value.set(this.opts.color).multiplyScalar(brightness);
+  }
+
   setReducedMotion(on: boolean): void {
     this.reducedMotion = on;
     this.apply();

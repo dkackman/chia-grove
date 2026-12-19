@@ -26,7 +26,13 @@ import { blockAgeSeconds, contiguousBand, isReplayBlock, RowPlanner } from "./ro
 import { FocusFlag } from "./focus-flag.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
 import { noteFocus } from "../shared/test-hook.js";
-import { rainAmount, readWeatherOverride, SceneWeather } from "../shared/conditions.js";
+import {
+  localHour,
+  rainAmount,
+  readHourOverride,
+  readWeatherOverride,
+  SceneWeather,
+} from "../shared/conditions.js";
 import { Rain } from "../shared/rain.js";
 
 export const farm: Visualization = {
@@ -40,6 +46,7 @@ export const farm: Visualization = {
     ["sw-chicken", "chickens — mempool"],
     ["sw-sun", "sunlight — netspace"],
     ["sw-rain", "clouds & rain — fee pressure"],
+    ["sw-sun", "daylight — your local time"],
     ["sw-tractor", "tractor pass — new block"],
     ["sw-bale", "bale — a harvested block (bigger = more spends)"],
     ["sw-crow", "crows — reorg"],
@@ -71,6 +78,11 @@ export const farm: Visualization = {
     });
 
     const sky = createFarmSky(scene, reducedMotion);
+    // the light follows the visitor's own clock (or a ?hour= pin), checked each minute
+    const pinnedHour = readHourOverride(location.search);
+    const setHour = () => sky.setHour(pinnedHour ?? localHour(new Date()));
+    setHour();
+    if (pinnedHour === null) setInterval(setHour, 60_000);
     const anisotropy = renderer.capabilities.getMaxAnisotropy();
     createTerrain(scene, anisotropy);
     const field = createField(scene, reducedMotion, anisotropy);
@@ -236,6 +248,7 @@ export const farm: Visualization = {
       weather.update(dt);
       sky.setWeather(weather.level);
       rain.setIntensity(rainAmount(weather.level));
+      rain.setBrightness(sky.brightness);
       rain.update(t, camera);
       sky.update(dt, t);
       field.update(t);
