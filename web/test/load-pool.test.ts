@@ -187,3 +187,18 @@ test("a job that completes normally doesn't get double-reclaimed when its timeou
   vi.advanceTimersByTime(10_000); // A's (already-cleared) timer would have fired by now
   expect(started).toEqual(["A", "B"]); // no extra effect — no double pump / crash
 });
+
+test("pendingLoads returns to its starting value for done, dropped and timed-out jobs", async () => {
+  const { pendingLoads } = await import("../src/themes/shared/test-hook.js");
+  vi.useFakeTimers();
+  const base = pendingLoads();
+  const pool = new LoadPool(1, 1000);
+  let finishA: () => void = () => {};
+  pool.submit({ stillWanted: () => true, start: (done) => (finishA = done) });
+  pool.submit({ stillWanted: () => false, start: () => {} }); // dropped when reached
+  pool.submit({ stillWanted: () => true, start: () => {} }); // never calls done → times out
+  expect(pendingLoads()).toBe(base + 3);
+  finishA();
+  vi.advanceTimersByTime(1000);
+  expect(pendingLoads()).toBe(base);
+});

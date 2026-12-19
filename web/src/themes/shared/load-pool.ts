@@ -9,6 +9,8 @@
  * /img proxy's per-IP rate limit (429s) and wastes bandwidth. Capping concurrency
  * and skipping stale jobs collapses that to roughly the handful of survivors.
  */
+import { noteLoadEnd, noteLoadStart } from "./test-hook.js";
+
 export interface PooledLoad {
   /** Re-checked when the job reaches the front; false → dropped without loading. */
   stillWanted: () => boolean;
@@ -43,6 +45,7 @@ export class LoadPool {
   ) {}
 
   submit(job: PooledLoad): void {
+    noteLoadStart(); // ended when the job settles, times out or is dropped
     this.queue.push(job);
     this.pump();
   }
@@ -52,6 +55,7 @@ export class LoadPool {
       const job = this.queue[this.head++];
       if (!job.stillWanted()) {
         job.onDrop?.(); // slot recycled before we got to it — let it clean up
+        noteLoadEnd();
         continue;
       }
       this.active++;
@@ -60,6 +64,7 @@ export class LoadPool {
       const finish = (): void => {
         if (settled) return; // ignore a double done() (or a timeout after done())
         settled = true;
+        noteLoadEnd();
         clearTimeout(timer);
         this.active--;
         this.pump();
