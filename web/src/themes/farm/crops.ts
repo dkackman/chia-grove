@@ -229,6 +229,15 @@ export class CropSystem {
   private wilting: Array<{ kind: InstancedKind; index: number }> = [];
   /** which field row each planted crop stands in (keyed by its event) */
   private readonly rowOf = new WeakMap<SproutEvent, number>();
+  /** standing crops waiting for the tractor to cut them (see `harvestRow`) */
+  private reaping: Array<{ event: SproutEvent; row: number; x: number }> = [];
+  /** crops cut so far from each row being harvested, and how many are left */
+  private readonly harvests = new Map<number, { cut: number; left: number }>();
+  /**
+   * Called once a harvested row's last crop has been cut, with how many crops
+   * came off it (never for a row that had none standing).
+   */
+  onHarvest: (row: number, crops: number) => void = () => {};
   private readonly matrix = new THREE.Matrix4();
   private readonly dipMatrix = new THREE.Matrix4();
 
@@ -414,16 +423,76 @@ export class CropSystem {
   /** Reorg: remove crops (planted or still queued) from blocks at or above the fork. */
   clearAbove(forkHeight: number): void {
     this.pending = this.pending.filter((crop) => crop.event.height < forkHeight);
+    // an orphaned block's crops are not harvest: they leave no bale
+    for (const crop of this.reaping) {
+      if (crop.event.height < forkHeight) continue;
+      const harvest = this.harvests.get(crop.row);
+      if (harvest && --harvest.left === 0) {
+        this.harvests.delete(crop.row);
+        if (harvest.cut > 0) this.onHarvest(crop.row, harvest.cut);
+      }
+    }
+    this.reaping = this.reaping.filter((crop) => crop.event.height < forkHeight);
     for (const kind of this.allKinds()) kind.clearWhere((meta) => meta.height >= forkHeight);
     this.hideOrphanGlows();
   }
 
-  /** The tractor is about to re-plow `row` (the field wrapped, or a reorg
-   *  rewound onto it): clear whatever still stands there. */
-  clearRow(row: number): void {
+  /**
+   * The tractor is about to re-plow `row` (the field wrapped, or a reorg
+   * rewound onto it): harvest whatever still stands there. Each crop is cut as
+   * the plow reaches it (`reap`, driven from `update`), so the old block's row
+   * falls ahead of the new block's crops sprouting behind the tractor; when
+   * the last one is cut, `onHarvest` reports the row. Crops of the old block
+   * that never sprouted are simply dropped. Call before `Tractor.startRow`.
+   */
+  harvestRow(row: number): void {
     this.pending = this.pending.filter((crop) => crop.row !== row);
-    for (const kind of this.allKinds()) kind.clearWhere((meta) => this.rowOf.get(meta) === row);
+    // a row re-plowed again before its last harvest finished: start over
+    this.reaping = this.reaping.filter((crop) => crop.row !== row);
+    let standing = 0;
+    for (const kind of this.allKinds()) {
+      for (let index = 0; index < kind.mesh.count; index++) {
+        const event = kind.metaAt(index);
+        if (!event || this.rowOf.get(event) !== row) continue;
+        this.reaping.push({ event, row, x: kind.slots[index].x });
+        standing++;
+      }
+    }
+    if (standing > 0) this.harvests.set(row, { cut: 0, left: standing });
+    else this.harvests.delete(row);
+  }
+
+  /** Standing crops still waiting to be cut (for tests). */
+  reapingCount(): number {
+    return this.reaping.length;
+  }
+
+  /** Cut every crop awaiting harvest that the plow has reached. */
+  private reap(tractor: Tractor, t: number): void {
+    if (this.reaping.length === 0) return;
+    const cut = new Set<SproutEvent>();
+    const keep: typeof this.reaping = [];
+    const done: Array<[number, number]> = [];
+    for (const crop of this.reaping) {
+      if (!tractor.hasPassed(crop.row, crop.x, t)) {
+        keep.push(crop);
+        continue;
+      }
+      cut.add(crop.event);
+      const harvest = this.harvests.get(crop.row);
+      if (!harvest) continue;
+      harvest.cut++;
+      if (--harvest.left === 0) {
+        this.harvests.delete(crop.row);
+        done.push([crop.row, harvest.cut]);
+      }
+    }
+    if (cut.size === 0) return;
+    this.reaping = keep;
+    // (a slot the ring has since recycled holds a different event and is left alone)
+    for (const kind of this.allKinds()) kind.clearWhere((meta) => cut.has(meta));
     this.hideOrphanGlows();
+    for (const [row, crops] of done) this.onHarvest(row, crops);
   }
 
   private hideOrphanGlows(): void {
@@ -438,6 +507,7 @@ export class CropSystem {
   }
 
   update(t: number, dt: number, tractor: Tractor): void {
+    this.reap(tractor, t);
     this.release(tractor, t);
     const remaining = Math.max(0, this.wiltUntil - t);
     const dip =

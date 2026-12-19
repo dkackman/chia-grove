@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { FIELD, pondDistance, rowZ, TURF_RADIUS } from "./layout.js";
+import { FIELD, nearBaleSpot, pondDistance, rowZ, TURF_RADIUS } from "./layout.js";
 import { FARM } from "./palette.js";
 import { groundHeight, hillHeight } from "./terrain.js";
 import { blobShadow } from "./scenery.js";
@@ -48,6 +48,9 @@ function inForeground(kind: PropKind, x: number, z: number): boolean {
  * and bales sit further out in the pasture. Pure, so a test can prove nothing has
  * landed anywhere it must not.
  */
+/** Room kept around the harvest-bale strip: a big bale's radius plus a boulder's. */
+const BALE_CLEARANCE = 1.6;
+
 export function propPlacements(): Placement[] {
   const rand = mulberry32(SEED);
   const out: Placement[] = [];
@@ -92,7 +95,10 @@ export function propPlacements(): Placement[] {
     out.push({ kind: "bale", x, z, s: 1, yaw: rand() * 0.4 });
   }
 
-  return out;
+  // The harvest's bales land in a strip off each end of the rows (bales.ts).
+  // Anything solid the scatter put there is dropped — after the fact rather
+  // than as a rejection rule, so the seeded layout of everything else stays put.
+  return out.filter((p) => p.kind === "tuft" || !nearBaleSpot(p.x, p.z, BALE_CLEARANCE));
 }
 
 /** A faceted boulder, sunk to its waist so it sits in the ground, not on it. */
