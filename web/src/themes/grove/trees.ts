@@ -94,10 +94,14 @@ const MIST_HEIGHT = 7;
  * trunks standing in haze behind the glade rather than one flat cut-out — and
  * catches a little of the horizon glow. Unfogged (it *is* the haze) and unlit.
  */
-export function createMist(scene: THREE.Scene): { update(t: number): void } {
+export function createMist(scene: THREE.Scene): {
+  update(t: number): void;
+  /** Weather 0..1: the banks thicken and climb. */
+  setWeather(level: number): void;
+} {
   const geometry = new THREE.CylinderGeometry(MIST_RADIUS, MIST_RADIUS, MIST_HEIGHT, 96, 1, true);
   geometry.translate(0, MIST_HEIGHT / 2, 0);
-  const uniforms = { uTime: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uWeather: { value: 0 } };
   const mesh = new THREE.Mesh(
     geometry,
     new THREE.ShaderMaterial({
@@ -111,6 +115,7 @@ export function createMist(scene: THREE.Scene): { update(t: number): void } {
       `,
       fragmentShader: /* glsl */ `
         uniform float uTime;
+        uniform float uWeather;
         varying vec2 vUv;
         void main() {
           // u wraps the ring: whole-number frequencies keep the seam invisible
@@ -120,12 +125,12 @@ export function createMist(scene: THREE.Scene): { update(t: number): void } {
             + 0.14 * sin(a * 13.0 - uTime * 0.034 + 1.7)
             + 0.08 * sin(a * 29.0 + uTime * 0.05 + 4.1);
           // each bank rises to its own height; dense at the ground, gone by the top
-          float top = 0.45 + 0.5 * banks;
+          float top = (0.45 + 0.5 * banks) * (1.0 + 0.4 * uWeather);
           float body = 1.0 - smoothstep(0.0, top, vUv.y);
           // ...and feathered into the fogged ground at its foot, or the band's
           // base draws a bright hard rim along the meadow's far edge
           float foot = smoothstep(0.0, 0.22, vUv.y);
-          float alpha = body * body * foot * (0.35 + 0.65 * banks) * 0.22;
+          float alpha = body * body * foot * (0.35 + 0.65 * banks) * 0.22 * (1.0 + 1.2 * uWeather);
           gl_FragColor = vec4(vec3(0.12, 0.34, 0.37) * alpha, alpha);
         }
       `,
@@ -143,6 +148,9 @@ export function createMist(scene: THREE.Scene): { update(t: number): void } {
   return {
     update(t: number): void {
       uniforms.uTime.value = t;
+    },
+    setWeather(level: number): void {
+      uniforms.uWeather.value = level;
     },
   };
 }
