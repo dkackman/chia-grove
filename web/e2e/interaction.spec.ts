@@ -41,9 +41,14 @@ for (const theme of THEMES) {
 
   test(`${theme.id} · renders with reduced motion`, async ({ browser }) => {
     const errors: string[] = [];
-    const page = await openScene(browser, theme.id, { context: { reducedMotion: "reduce" } });
-    page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    const page = await openScene(browser, theme.id, {
+      context: { reducedMotion: "reduce" },
+      // attached before the first load, so errors while the scene builds count too
+      beforeLoad: (p) => {
+        p.on("pageerror", (e) => errors.push(e.message));
+        p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      },
+    });
     try {
       await settle(page);
       expect((await stats(page)).frames).toBeGreaterThan(0);

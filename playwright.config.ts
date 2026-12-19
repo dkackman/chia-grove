@@ -15,7 +15,12 @@ export default defineConfig({
   reporter: "line",
   // no platform suffix: screenshots are only compared on linux (see web/e2e/scenes.spec.ts)
   snapshotPathTemplate: "{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01 } },
+  // Runs are pixel-identical on one platform (seeded random + fake clock), so
+  // the tolerance can stay tight: a small missing object or a modest colour
+  // shift must fail. Loosen only with a comment saying which scene and why.
+  expect: { toHaveScreenshot: { threshold: 0.05, maxDiffPixels: 200 } },
+  // In CI a missing baseline must fail, not be written and then "pass" on retry.
+  updateSnapshots: process.env.CI ? "none" : "missing",
   use: {
     baseURL: "http://localhost:4173",
     trace: "on-first-retry",

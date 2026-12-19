@@ -1,5 +1,6 @@
 import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 import type { GroveStats } from "../src/themes/shared/test-hook.js";
+import { padToFrameGrid } from "./clock-grid.js";
 
 // Deterministic scene runs, driven from outside the app: Math.random is
 // replaced by a seeded PRNG before any module loads, and Playwright's fake
@@ -53,19 +54,26 @@ export async function stats(page: Page): Promise<GroveStats> {
  * fire on a 16 ms grid of ticks, and the demo's timers fire at load-time ticks
  * plus their delay, so that 1 ms moves timers across frame boundaries and the
  * scene drifts. Fix: load once, measure the gap at the first frame (rAF
- * timestamp vs Date), run `16 - gap` more ms so the replayed log sums to the
- * same ticks either way, and reload.
+ * timestamp vs Date), pad to the next whole frame so the replayed log lands on
+ * the frame grid whatever the gap was (`padToFrameGrid`), and reload.
  */
 export async function openScene(
   browser: Browser,
   themeId: string,
-  opts: { viewport?: ViewportName; seed?: number; context?: BrowserContextOptions } = {}
+  opts: {
+    viewport?: ViewportName;
+    seed?: number;
+    context?: BrowserContextOptions;
+    /** Runs on the new page before its first navigation, e.g. to attach error listeners. */
+    beforeLoad?: (page: Page) => void | Promise<void>;
+  } = {}
 ): Promise<Page> {
   const context = await browser.newContext({
     ...VIEWPORTS[opts.viewport ?? "desktop"],
     ...opts.context,
   });
   const page = await context.newPage();
+  await opts.beforeLoad?.(page);
   await page.addInitScript(seededRandom, opts.seed ?? 1);
   await page.clock.install({ time: CLOCK_EPOCH - 1000 });
   await page.clock.pauseAt(CLOCK_EPOCH);
@@ -93,8 +101,7 @@ export async function openScene(
   await load();
   await page.clock.runFor(16); // one frame, so the gap has been measured
   const gap = await page.evaluate(() => (window as { __clockGap?: number }).__clockGap ?? NaN);
-  if (!(gap >= 0 && gap < 16)) throw new Error(`unexpected fake-clock gap: ${gap}`);
-  await page.clock.runFor(16 - gap);
+  await page.clock.runFor(padToFrameGrid(gap));
   await page.reload();
   await load();
   return page;

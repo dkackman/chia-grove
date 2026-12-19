@@ -5,8 +5,9 @@ name: Update scene baselines
 #   gh workflow run update-baselines.yml --ref <branch>
 # Regenerates web/e2e/__screenshots__ and web/e2e/render-budgets.json in the
 # same container the CI e2e job uses, and commits them back to the branch.
-# A push made with GITHUB_TOKEN starts no workflows: re-run CI afterwards
-# (push another commit, or `gh run rerun` the PR's CI run).
+# The CI run for the bot's commit is held for approval ("action_required"):
+# approve it in the Actions tab, or push a commit of your own. To run this again
+# on the same PR, remove the label and add it again.
 
 on:
   workflow_dispatch:
@@ -16,9 +17,17 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-baselines-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   update:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'update-baselines'
+    # same-repo branches only: a fork's PR has no business committing here
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'update-baselines' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container: mcr.microsoft.com/playwright:v1.66.1-noble
@@ -27,6 +36,8 @@ jobs:
         with:
           # the branch itself (a PR event otherwise checks out a detached merge commit)
           ref: ${{ github.head_ref || github.ref_name }}
+          # no write token on disk while npm ci and the tests run; only the push step gets it
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -38,6 +49,9 @@ jobs:
       - run: npx playwright test web/e2e/scenes.spec.ts --update-snapshots
 
       - name: Commit baselines
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config user.name "github-actions[bot]"
@@ -47,5 +61,5 @@ jobs:
             echo "baselines unchanged"
           else
             git commit -m "chore(e2e): update scene baselines"
-            git push
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${BRANCH}"
           fi
