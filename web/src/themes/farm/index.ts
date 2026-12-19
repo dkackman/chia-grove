@@ -23,6 +23,9 @@ import { Crows } from "./crows.js";
 import { Turbines } from "./turbines.js";
 import { applyCloudShadows } from "./clouds.js";
 import { blockAgeSeconds, contiguousBand, isReplayBlock, RowPlanner } from "./rows.js";
+import { FocusFlag } from "./focus-flag.js";
+import { cancelOnInput, FocusTimer } from "../shared/focus.js";
+import { noteFocus } from "../shared/test-hook.js";
 
 export const farm: Visualization = {
   id: "farm",
@@ -114,10 +117,24 @@ export const farm: Visualization = {
     let plantIndex = 0;
     let clockT = 0;
 
+    // a deep-linked block's pennant (focusHeight)
+    const focus = new FocusTimer();
+    const focusFlag = new FocusFlag(scene);
+    cancelOnInput(canvas, focus);
+    function focusHeight(height: number): boolean {
+      const row = rows.rowOfHeight(height);
+      if (row === undefined) return false;
+      focusFlag.placeAtRow(row);
+      focus.start(height, clockT);
+      return true;
+    }
+
     feed.onEvent((event) => {
       switch (event.type) {
         case "block": {
           const row = rows.next(event.height);
+          // re-plowing the marked block's row harvests it: the marker goes too
+          if (focus.height !== null && rows.rowOfHeight(focus.height) === undefined) focus.cancel();
           // the field wrapped (or a reorg rewound onto this row): what still
           // stands there is harvested as the tractor re-plows it
           crops.harvestRow(row);
@@ -150,6 +167,7 @@ export const farm: Visualization = {
           break;
         case "reorg": {
           // rewind so the replacement blocks re-plow the invalidated rows
+          focus.cancelIfAtOrAbove(event.forkHeight);
           const removed = rows.rewind(event.forkHeight);
           crops.clearAbove(event.forkHeight);
           const recent = rows.recentRows(6);
@@ -203,6 +221,8 @@ export const farm: Visualization = {
       crows.update(t);
       turbines.update(t, dt);
       motes.update(t, dt);
+      focusFlag.update(focus.level(t), t, reducedMotion);
+      noteFocus(focus.height);
     }
     loop.start({ camera, postfx, update });
 
@@ -213,6 +233,7 @@ export const farm: Visualization = {
       pickables: () => crops.pickables(),
       metaFor: (object, instanceId) => crops.metaFor(object, instanceId),
       setHovered: (object, instanceId) => crops.setHovered(object, instanceId),
+      focusHeight,
     };
   },
 };
