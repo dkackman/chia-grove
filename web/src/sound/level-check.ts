@@ -2,6 +2,9 @@ import type { SproutEvent } from "@grove/shared";
 import { SoundEngine } from "./engine.js";
 import { paletteFor } from "./palettes.js";
 import { bedLevel, blockNote, Spreader, sproutNote } from "./score.js";
+import { loadClips } from "./clips.js";
+import { mulberry32 } from "../themes/shared/util.js";
+import { clipsOf, NATURE, NatureScore, type NatureSpec, type Trigger } from "./nature.js";
 
 /**
  * The measured stand-in for listening (loaded only under `?soundcheck=1`):
@@ -32,6 +35,8 @@ export async function renderLevels(themeId: string): Promise<Levels> {
   const ctx = new OfflineAudioContext(2, SECONDS * RATE, RATE);
   const palette = paletteFor(themeId);
   const engine = new SoundEngine(ctx, palette, { compressor: false });
+  const nature = NATURE[themeId];
+  if (nature) return measure(await renderNature(ctx, engine, nature));
   engine.setBed(bedLevel(1));
   engine.fadeIn();
   const spreader = new Spreader();
@@ -67,7 +72,65 @@ export async function renderLevels(themeId: string): Promise<Levels> {
     });
   }
 
-  const buffer = await ctx.startRendering();
+  return measure(await ctx.startRendering());
+}
+
+/**
+ * A recorded-nature theme's busy minute: midday (farm's birds), a storm (rain
+ * bed and thunder), calls on their own each second, and the same blocks of 60
+ * spends every 4 s.
+ */
+async function renderNature(
+  ctx: OfflineAudioContext,
+  engine: SoundEngine,
+  spec: NatureSpec
+): Promise<AudioBuffer> {
+  const clips = await loadClips(ctx, clipsOf(spec));
+  const score = new NatureScore(spec, mulberry32(7));
+  const DAY = 1;
+  const STORM = 1;
+  engine.setBed({ pad: 0, noise: 0 });
+  engine.setLoops(score.bedGains(DAY, STORM), clips);
+  engine.fadeIn();
+  const play = (triggers: Trigger[]) => {
+    for (const t of triggers) {
+      const buffer = clips.get(t.clip);
+      if (buffer) engine.playClip(buffer, t);
+    }
+  };
+  for (let t = 0.5, n = 0; t < SECONDS - 1; t += 1, n++) {
+    const at = t;
+    const blockDue = n % BLOCK_EVERY_S === 0;
+    void ctx.suspend(at).then(() => {
+      play([...score.ambient(at, DAY), ...score.thunder(at, STORM)]);
+      if (blockDue) {
+        play(score.block(at, DAY));
+        for (let i = 0; i < SPROUTS; i++) {
+          const kind = KINDS[i % KINDS.length];
+          const mint = (n / BLOCK_EVERY_S) % 3 === 0 && i === 5;
+          play(
+            score.sprout(
+              {
+                type: "sprout",
+                kind,
+                height: n,
+                coinId: `c${i}`,
+                amount: "1",
+                ...(mint ? { mint } : {}),
+              },
+              at,
+              DAY
+            )
+          );
+        }
+      }
+      void ctx.resume();
+    });
+  }
+  return ctx.startRendering();
+}
+
+function measure(buffer: AudioBuffer): Levels {
   let peak = 0;
   let sum = 0;
   for (let c = 0; c < buffer.numberOfChannels; c++) {

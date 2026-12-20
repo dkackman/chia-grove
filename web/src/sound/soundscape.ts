@@ -1,5 +1,14 @@
 import type { GroveEvent } from "@grove/shared";
-import { weatherLevel } from "../themes/shared/conditions.js";
+import { localHour, readHourOverride, weatherLevel } from "../themes/shared/conditions.js";
+import { loadClips } from "./clips.js";
+import {
+  clipsOf,
+  dayAmount,
+  NATURE,
+  NatureScore,
+  type NatureSpec,
+  type Trigger,
+} from "./nature.js";
 import { SoundEngine, FADE_OUT_S } from "./engine.js";
 import { paletteFor, type Palette } from "./palettes.js";
 import {
@@ -59,6 +68,13 @@ export class Soundscape {
   private listeners: Array<(s: SoundState) => void> = [];
   private scored = 0;
   private suspendTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Recorded nature (farm, grove): clips in place of the synth notes and pad. */
+  private readonly nature: NatureSpec | undefined;
+  private readonly natureScore: NatureScore | undefined;
+  private clips = new Map<string, AudioBuffer>();
+  private clipsRequested = false;
+  private ticker: ReturnType<typeof setInterval> | undefined;
+  private readonly hour: () => number;
 
   constructor(
     themeId: string,
@@ -67,9 +83,18 @@ export class Soundscape {
       storage?: Store;
       /** Wall clock, unix seconds (the live gate compares block timestamps). */
       clock?: () => number;
+      /** The visitor's local hour, 0..24 (farm's day and night). */
+      hour?: () => number;
     } = {}
   ) {
     this.palette = paletteFor(themeId);
+    this.nature = NATURE[themeId];
+    this.natureScore = this.nature ? new NatureScore(this.nature) : undefined;
+    this.hour =
+      opts.hour ??
+      (() =>
+        (typeof location === "undefined" ? null : readHourOverride(location.search)) ??
+        localHour(new Date()));
     this.createContext = opts.createContext ?? defaultContext;
     this.storage = opts.storage ?? (typeof localStorage === "undefined" ? undefined : localStorage);
     this.clock = opts.clock ?? (() => Date.now() / 1000);
@@ -105,12 +130,13 @@ export class Soundscape {
   handle(e: GroveEvent): void {
     if (e.type === "ambient") {
       this.weather = weatherLevel(e.mempoolFees, e.mempoolCost);
-      this.engine?.setBed(bedLevel(this.weather));
+      if (!this.nature) this.engine?.setBed(bedLevel(this.weather));
     }
     const heard = this.gate.accept(e, this.clock()); // runs while off, so turning on mid-block is right
     if (!heard || this.current !== "on" || !this.engine || !this.ctx) return;
     // a suspended context's clock is frozen: notes scored now would all land at once later
     if (!running(this.ctx)) return;
+    if (this.natureScore) return this.handleNature(e, this.natureScore, this.ctx.currentTime);
     let notes: Note[];
     let blockStart = false;
     if (e.type === "block") {
@@ -129,13 +155,53 @@ export class Soundscape {
     this.publish();
   }
 
+  private handleNature(e: GroveEvent, score: NatureScore, now: number): void {
+    const day = dayAmount(this.hour());
+    if (e.type === "block") this.playTriggers(score.block(now, day));
+    else if (e.type === "sprout") this.playTriggers(score.sprout(e, now, day));
+  }
+
+  /** Once a second while on: the beds follow the hour and the rain, calls come on their own. */
+  private tick(): void {
+    const score = this.natureScore;
+    if (!score || this.current !== "on" || !this.engine || !this.ctx || !running(this.ctx)) return;
+    const now = this.ctx.currentTime;
+    const day = dayAmount(this.hour());
+    this.engine.setLoops(score.bedGains(day, this.weather), this.clips);
+    this.playTriggers([...score.ambient(now, day), ...score.thunder(now, this.weather)]);
+  }
+
+  private playTriggers(triggers: Trigger[]): void {
+    for (const t of triggers) {
+      const buffer = this.clips.get(t.clip);
+      if (buffer) this.engine?.playClip(buffer, t);
+    }
+    if (triggers.length === 0) return;
+    this.scored += triggers.length;
+    this.publish();
+  }
+
+  private startNature(ctx: BaseAudioContext): void {
+    if (!this.nature) return;
+    if (!this.clipsRequested) {
+      this.clipsRequested = true;
+      void loadClips(ctx, clipsOf(this.nature)).then((clips) => {
+        this.clips = clips;
+        this.tick();
+      });
+    }
+    clearInterval(this.ticker);
+    this.ticker = setInterval(() => this.tick(), 1000);
+  }
+
   private start(): void {
     clearTimeout(this.suspendTimer);
     try {
       this.ctx ??= this.createContext();
       if (!this.ctx) return this.set("off");
       this.engine ??= new SoundEngine(this.ctx, this.palette);
-      this.engine.setBed(bedLevel(this.weather));
+      this.engine.setBed(this.nature ? { pad: 0, noise: 0 } : bedLevel(this.weather));
+      this.startNature(this.ctx);
       this.engine.fadeIn();
       this.write("on");
       const ctx = this.ctx;
@@ -157,6 +223,7 @@ export class Soundscape {
   }
 
   private stop(): void {
+    clearInterval(this.ticker);
     this.write(null);
     this.set("off");
     const ctx = this.ctx as AudioContext | null;

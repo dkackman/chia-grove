@@ -25,7 +25,12 @@ function store(initial: Record<string, string> = {}) {
 }
 
 function setup(
-  opts: { stored?: Record<string, string>; ctx?: () => BaseAudioContext | null } = {}
+  opts: {
+    stored?: Record<string, string>;
+    ctx?: () => BaseAudioContext | null;
+    /** A synth palette by default; farm and grove play recorded nature. */
+    theme?: string;
+  } = {}
 ) {
   const contexts: FakeContext[] = [];
   const storage = store(opts.stored);
@@ -36,7 +41,12 @@ function setup(
       contexts.push(c);
       return c as unknown as BaseAudioContext;
     });
-  const sound = new Soundscape("farm", { createContext, storage, clock: () => NOW });
+  const sound = new Soundscape(opts.theme ?? "gallery", {
+    createContext,
+    storage,
+    clock: () => NOW,
+    hour: () => 12,
+  });
   /** Sources started after the bed (voices). */
   const voices = () =>
     contexts.flatMap((c) =>
@@ -157,4 +167,33 @@ test("a remembered on stays waiting until the browser actually starts the audio"
   await Promise.resolve();
   await Promise.resolve();
   expect(sound.state).toBe("on");
+});
+
+test("farm plays recorded nature: a live block and its spends are scored as calls", () => {
+  const { sound } = setup({ theme: "farm" });
+  sound.toggle();
+  sound.handle(block(NOW - 1));
+  sound.handle(sprout);
+  sound.handle(sprout);
+  expect(sound.notes).toBe(3); // the hens, then two bird calls
+  sound.toggle(); // off: stops the once-a-second ticker
+});
+
+test("a nature theme never raises the synth pad or rain noise", () => {
+  const { sound, contexts } = setup({ theme: "grove" });
+  sound.handle({
+    type: "ambient",
+    peakHeight: 1,
+    mempoolSize: 1,
+    mempoolCost: "1000000",
+    mempoolFees: "100000000",
+    netspace: "1",
+  });
+  sound.toggle();
+  const targets = contexts[0].nodes
+    .flatMap((n) => ("gain" in n ? [(n as unknown as { gain: { calls: unknown[][] } }).gain] : []))
+    .flatMap((g) => g.calls)
+    .filter((c) => c[0] === "target" && (c[1] as number) > 0);
+  expect(targets).toHaveLength(1); // only the master fade-in
+  sound.toggle(); // off: stops the once-a-second ticker
 });

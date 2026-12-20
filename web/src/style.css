@@ -247,12 +247,14 @@ body {
   margin-top: 6px;
 }
 
-#legend-credit {
+#legend-credit,
+#legend-sound-credit {
   margin-top: 6px;
   font-size: 11px;
   color: rgba(185, 255, 217, 0.6);
 }
-#legend-credit a {
+#legend-credit a,
+#legend-sound-credit a {
   color: #5ef0a0;
 }
 #legend-share,
