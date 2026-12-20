@@ -40,3 +40,13 @@ test("past the cap the oldest coin is overwritten", () => {
     coins.place(tradeCoinFor(spend(`c${i}`))!, i, chunk, seat);
   expect(coins.count).toBe(TRADE_COIN_CAP);
 });
+
+test("the coin lies flat, so the orbiting camera never sees it edge-on", () => {
+  const scene = new THREE.Scene();
+  new TradeCoins(scene);
+  const mesh = scene.children.find((o) => o instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
+  mesh.geometry.computeBoundingBox();
+  const size = mesh.geometry.boundingBox!.getSize(new THREE.Vector3());
+  expect(size.x).toBeCloseTo(size.z, 5); // the same width from every azimuth
+  expect(size.y).toBeLessThan(size.x / 4); // thin side up
+});

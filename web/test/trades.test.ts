@@ -34,9 +34,18 @@ test("demoTrade flags about 1/50 XCH, 1/25 CAT, 1/4 non-mint NFT, no DID or mint
     expect(r).toBeGreaterThan(want * 0.5);
     expect(r).toBeLessThan(want * 1.5);
   };
-  near(rate(() => spend("xch")), 1 / 50);
-  near(rate(() => spend("cat")), 1 / 25);
-  near(rate(() => spend("nft")), 1 / 4);
+  near(
+    rate(() => spend("xch")),
+    1 / 50
+  );
+  near(
+    rate(() => spend("cat")),
+    1 / 25
+  );
+  near(
+    rate(() => spend("nft")),
+    1 / 4
+  );
   expect(rate(() => spend("did"))).toBe(0);
   expect(rate(() => spend("nft", { mint: true }))).toBe(0);
 });

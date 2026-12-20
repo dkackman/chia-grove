@@ -21,8 +21,8 @@ interface Piece {
   outerHalfW: number; // outer half-extents of the moulding (framing, labels)
   outerHalfH: number;
   soldDot: THREE.Mesh | null;
-  /** hung with the "new acquisition" card (a later sold dot goes left of it) */
-  acquired: boolean;
+  /** the wall tag it hung with (a later sold dot goes left of a tag) */
+  tag: ReturnType<typeof hangTag>;
   plaque: THREE.Mesh | null; // per-piece block-height plaque (own texture)
   permanent: boolean; // hung from the permanent collection, not the live feed
   event: SproutEvent; // latest event seen for this NFT
@@ -169,6 +169,15 @@ function acquisitionTag(): THREE.Mesh {
   return new THREE.Mesh(tagGeo, tagMat);
 }
 
+/**
+ * Where a sold dot added after hanging goes: left of the acquisition card or
+ * collection tag (they span `ox - 0.46` and `ox - 0.62` to `ox`), or where a
+ * dot hung with the piece sits when there is no tag. Pure.
+ */
+export function soldDotX(tag: "collection" | "acquisition" | "sold" | "none", ox: number): number {
+  return tag === "acquisition" || tag === "collection" ? ox - 0.7 : ox - 0.05;
+}
+
 let collectionGeo: THREE.PlaneGeometry | null = null;
 let collectionMat: THREE.MeshStandardMaterial | null = null;
 
@@ -296,6 +305,8 @@ export class Pieces {
   // still loading (nothing hung yet to blur) — applied when add() lands it.
   // The caller forgets an entry once that load is dropped/fails/times out.
   private pendingSensitive = new Map<string, THREE.Texture>();
+  /** a spend that settled an offer, seen while its NFT's art was loading */
+  private pendingTrade = new Map<string, SproutEvent>();
   private next = 0; // next hangSlot index (rewinds when a reorg empties the tail)
   // indexes below this were overwritten by the pool wrap: a rewind never
   // re-opens them, so the wall can't jump back over pieces long gone
@@ -438,7 +449,7 @@ export class Pieces {
       outerHalfW: ox,
       outerHalfH: oy,
       soldDot: dot,
-      acquired: tagKind === "acquisition",
+      tag: tagKind,
       permanent,
       plaque,
       event,
@@ -453,6 +464,25 @@ export class Pieces {
     this.picks = null;
     if (event.launcherId) this.byLauncher.set(event.launcherId, slotId);
     if (video) this.videoBySlot.set(slotId, video);
+    // the offer's flagged spend arrived while this art was loading
+    const trade = event.launcherId ? this.pendingTrade.get(event.launcherId) : undefined;
+    if (trade) {
+      this.pendingTrade.delete(event.launcherId!);
+      this.ping(trade);
+    }
+  }
+
+  /**
+   * A spend of an NFT whose art is still loading. An offered NFT is usually
+   * spent twice in a block and only the second spend carries `trade`, so
+   * that one is remembered and applied when the piece hangs (`add`).
+   */
+  noteInFlight(event: SproutEvent): void {
+    if (!event.trade || !event.launcherId) return;
+    this.pendingTrade.set(event.launcherId, event);
+    while (this.pendingTrade.size > PENDING_SENSITIVE_CAP) {
+      this.pendingTrade.delete(this.pendingTrade.keys().next().value as string);
+    }
   }
 
   /** Slot count: at most this many pieces hang before the oldest wraps off. */
@@ -489,8 +519,7 @@ export class Pieces {
       const dot = soldDot();
       // a sold dot goes just left of the acquisition card, or where a dot hung
       // with the piece would sit
-      const x = piece.acquired ? piece.outerHalfW - 0.7 : piece.outerHalfW - 0.05;
-      dot.position.set(x, -piece.outerHalfH - LABEL_Y, -0.02);
+      dot.position.set(soldDotX(piece.tag, piece.outerHalfW), -piece.outerHalfH - LABEL_Y, -0.02);
       piece.group.add(dot);
       piece.soldDot = dot;
     }
@@ -766,6 +795,7 @@ export class Pieces {
    * that never hangs at all.
    */
   forgetSensitive(launcherId: string): void {
+    this.pendingTrade.delete(launcherId); // whatever was remembered for the load goes with it
     const tex = this.pendingSensitive.get(launcherId);
     if (!tex) return;
     tex.dispose();

@@ -260,6 +260,8 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
           if (pieces.ping(event)) refreshPlacardIf(event.launcherId);
           break;
         }
+        // its art may be loading from an earlier spend: keep a trade for when it hangs
+        if (inflight.has(event.launcherId)) pieces.noteInFlight(event);
         hangNft(event);
         break;
       }

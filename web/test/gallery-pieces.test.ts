@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { expect, test, vi } from "vitest";
 import type { SproutEvent } from "@grove/shared";
-import { Pieces, plaqueLines } from "../src/themes/gallery/pieces.js";
+import { soldDotX, Pieces, plaqueLines } from "../src/themes/gallery/pieces.js";
 
 const mint = (coinId: string, height = 1): SproutEvent => ({
   type: "sprout",
@@ -355,4 +355,28 @@ test("a block plaque names who won the block under its height, when that is know
   const solo = { height: 9, farmer: "9fbde1" + "0".repeat(58), pool: "9fbde1" + "0".repeat(58) };
   expect(plaqueLines(9_737_351, [solo])).toEqual(["BLOCK 9,737,351", "won by 9fbde1 · solo"]);
   expect(plaqueLines(9_737_351, undefined)).toEqual(["BLOCK 9,737,351"]);
+});
+
+test("a trade that arrives while the piece's art is still loading still earns the sold dot", () => {
+  const pieces = new Pieces(new THREE.Scene(), 28);
+  // the offer's unflagged spend started the load; the flagged one lands mid-load
+  pieces.noteInFlight({ ...nft(id(2), lid(1)), trade: true });
+  pieces.add(nft(id(1), lid(1)), new THREE.Texture());
+  const obj = imageOf(pieces)!;
+  expect(pieces.isSold(obj)).toBe(true);
+  expect(pieces.metaFor(obj)?.trade).toBe(true); // the card says "settled an offer"
+
+  // a load that never lands forgets it
+  const other = new Pieces(new THREE.Scene(), 28);
+  other.noteInFlight({ ...nft(id(4), lid(3)), trade: true });
+  other.forgetSensitive(lid(3));
+  other.add(nft(id(3), lid(3)), new THREE.Texture());
+  expect(other.isSold(imageOf(other)!)).toBe(false);
+});
+
+test("a late sold dot sits left of any wall tag, and where a hang-time dot would with none", () => {
+  expect(soldDotX("none", 1)).toBeCloseTo(0.95);
+  // the collection tag spans ox-0.62..ox, the acquisition card ox-0.46..ox
+  expect(soldDotX("collection", 1)).toBeLessThan(1 - 0.62);
+  expect(soldDotX("acquisition", 1)).toBeLessThan(1 - 0.46);
 });
