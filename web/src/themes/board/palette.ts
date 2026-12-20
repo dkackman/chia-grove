@@ -1,3 +1,5 @@
+import type { BlockWin } from "@grove/shared";
+import { winColor } from "../shared/winners.js";
 /** Solari departure-board palette: warm characters on near-black flaps. */
 export const BOARD = {
   backdrop: 0x05070a, // room behind the board
@@ -25,4 +27,16 @@ export const KIND_INK = {
 export function inkTint(hex: number): [number, number, number] {
   const ch = (v: number, shift: number) => ((v >> shift) & 0xff) / 255;
   return [16, 8, 0].map((s) => ch(hex, s) / ch(BOARD.flapText, s)) as [number, number, number];
+}
+
+/**
+ * The ink for a block's `▸` marker: the colour of the farm that won the block
+ * (its own win is the last of `rewards`), gold for a solo win. Null — plain
+ * ink — when the winner isn't known. Pure.
+ */
+export function blockMarkInk(
+  rewards: readonly BlockWin[] | undefined
+): [number, number, number] | null {
+  const own = rewards?.at(-1);
+  return own ? inkTint(winColor(own).getHex()) : null;
 }

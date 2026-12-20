@@ -268,6 +268,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
         break;
       case "block":
         breath = 1; // soft light pulse, decays in update()
+        pieces.noteWinners(event.height, event.rewards);
         break;
       case "reorg":
         linkFocus.cancelIfAtOrAbove(event.forkHeight);

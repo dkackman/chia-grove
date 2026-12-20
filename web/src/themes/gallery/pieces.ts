@@ -1,3 +1,5 @@
+import type { BlockWin } from "@grove/shared";
+import { winnersLine } from "../shared/winners.js";
 import * as THREE from "three";
 import type { SproutEvent } from "@grove/shared";
 import { mulberry32 } from "../shared/util.js";
@@ -133,6 +135,7 @@ let dotMat: THREE.MeshStandardMaterial | null = null;
 let tagGeo: THREE.PlaneGeometry | null = null;
 let tagMat: THREE.MeshStandardMaterial | null = null;
 let plaqueGeo: THREE.PlaneGeometry | null = null;
+let plaqueGeo2: THREE.PlaneGeometry | null = null;
 
 function soldDot(): THREE.Mesh {
   dotGeo ??= new THREE.CircleGeometry(0.045, 20);
@@ -186,15 +189,28 @@ function collectionTag(): THREE.Mesh {
   return new THREE.Mesh(collectionGeo, collectionMat);
 }
 
-function blockPlaque(height: number): THREE.Mesh {
+/** A block plaque's text: the height, and who won the block when known. Pure. */
+export function plaqueLines(height: number, rewards: readonly BlockWin[] | undefined): string[] {
+  const won = winnersLine(rewards);
+  const head = `BLOCK ${height.toLocaleString("en-US")}`;
+  return won ? [head, won] : [head];
+}
+
+function blockPlaque(height: number, rewards: readonly BlockWin[] | undefined): THREE.Mesh {
+  const lines = plaqueLines(height, rewards);
+  const two = lines.length > 1;
+  // a winners line makes the plaque a little taller, in a smaller type
   plaqueGeo ??= new THREE.PlaneGeometry(0.5, 0.13);
-  const map = wallTextTexture([`BLOCK ${height.toLocaleString("en-US")}`], {
+  plaqueGeo2 ??= new THREE.PlaneGeometry(0.5, 0.19);
+  const map = wallTextTexture(lines, {
     width: 256,
-    height: 66,
+    height: two ? 96 : 66,
     background: "#8a6a36",
     color: "#2a1d0c",
     border: "#c9a865",
-    font: "700 24px Georgia, 'Times New Roman', serif",
+    font: two
+      ? "700 19px Georgia, 'Times New Roman', serif"
+      : "700 24px Georgia, 'Times New Roman', serif",
   });
   // own material (its texture is per plaque); disposed with the piece
   const material = new THREE.MeshStandardMaterial({
@@ -203,7 +219,7 @@ function blockPlaque(height: number): THREE.Mesh {
     metalness: 0.5,
     roughness: 0.4,
   });
-  return new THREE.Mesh(plaqueGeo, material);
+  return new THREE.Mesh(two ? plaqueGeo2 : plaqueGeo, material);
 }
 
 function rect(hx: number, hy: number, hole = false): THREE.Path {
@@ -283,6 +299,8 @@ export class Pieces {
   // re-opens them, so the wall can't jump back over pieces long gone
   private floor = 0;
   private lastHeight: number | null = null; // block of the newest hung piece (plaques)
+  // who won each recent block, for its plaque (a block's event precedes its pieces)
+  private winners = new Map<number, BlockWin[]>();
   private hovered: number | null = null;
   private focused: number | null = null;
   private lights: PictureLights;
@@ -294,6 +312,13 @@ export class Pieces {
   // until the user clicks play, at which point swapToVideo() replaces the
   // static texture with a VideoTexture and removes the entry from this map.
   private videoBySlot = new Map<number, HTMLVideoElement>();
+
+  /** Note who won block `height`, for the plaque of its first piece. */
+  noteWinners(height: number, rewards: BlockWin[] | undefined): void {
+    if (!rewards?.length) return;
+    this.winners.set(height, rewards);
+    if (this.winners.size > 512) this.winners.delete(this.winners.keys().next().value!);
+  }
 
   constructor(
     private scene: THREE.Scene,
@@ -375,7 +400,7 @@ export class Pieces {
     // (a permanent-collection piece is not part of the block flow: no plaque,
     // and it leaves the "new block" marker alone)
     if (!permanent && event.height !== this.lastHeight) {
-      plaque = blockPlaque(event.height);
+      plaque = blockPlaque(event.height, this.winners.get(event.height));
       // a narrow frame can't fit plaque and tag side by side: drop the plaque a line
       plaque.position.set(-ox + 0.25, ox < 0.55 ? labelY - 0.16 : labelY, -0.02);
       group.add(plaque);

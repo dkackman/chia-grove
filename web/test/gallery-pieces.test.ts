@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { expect, test, vi } from "vitest";
 import type { SproutEvent } from "@grove/shared";
-import { Pieces } from "../src/themes/gallery/pieces.js";
+import { Pieces, plaqueLines } from "../src/themes/gallery/pieces.js";
 
 const mint = (coinId: string, height = 1): SproutEvent => ({
   type: "sprout",
@@ -340,4 +340,10 @@ test("imageOfHeight also finds a piece whose latest activity came from that bloc
   expect(pieces.imageOfHeight(14)).toBeNull();
   pieces.ping(nft(id(2), lid(1), 14)); // the same NFT traded again in block 14
   expect(pieces.imageOfHeight(14)).not.toBeNull();
+});
+
+test("a block plaque names who won the block under its height, when that is known", () => {
+  const solo = { height: 9, farmer: "9fbde1" + "0".repeat(58), pool: "9fbde1" + "0".repeat(58) };
+  expect(plaqueLines(9_737_351, [solo])).toEqual(["BLOCK 9,737,351", "won by 9fbde1 · solo"]);
+  expect(plaqueLines(9_737_351, undefined)).toEqual(["BLOCK 9,737,351"]);
 });
