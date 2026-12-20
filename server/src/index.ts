@@ -1,6 +1,7 @@
 import { RpcClient } from "chia-wallet-sdk";
 import type { GroveEvent, SproutEvent } from "@grove/shared";
 import { blockEvent, classifyBlock } from "./classify/classify.js";
+import { detectMoments } from "./classify/moments.js";
 import { CatRegistry } from "./classify/cats.js";
 import { CoinsetPoller } from "./ingest/coinset-poller.js";
 import { coinsetView } from "./ingest/coinset-view.js";
@@ -206,6 +207,7 @@ const poller = new CoinsetPoller(
       let events: GroveEvent[];
       try {
         events = classifyBlock(block, cats, media);
+        events.push(...detectMoments(block, events));
         await contentFilter.enrich(events);
       } catch (err) {
         log.error(
