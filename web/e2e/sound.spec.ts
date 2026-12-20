@@ -27,6 +27,9 @@ test("sound levels: no palette clips, and none is far louder than another", asyn
 test("grove · the sound button turns sound on, and replayed blocks are scored", async ({
   browser,
 }) => {
+  // grove is the slowest scene to software-render: in CI this test took
+  // ~100 s of the default 120 s before moments, and runs past it since
+  test.setTimeout(240_000);
   const errors: string[] = [];
   // ?replay=1: replayed blocks are heard and land every ~1.3 s, where the
   // demo's own live blocks come every 8 s, too many software-rendered frames
