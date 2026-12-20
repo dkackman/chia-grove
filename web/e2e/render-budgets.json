@@ -15,37 +15,37 @@
   },
   "farm": {
     "desktop": {
-      "calls": 188,
-      "triangles": 944510,
-      "geometries": 81,
+      "calls": 185,
+      "triangles": 938750,
+      "geometries": 78,
       "textures": 26
     },
     "phone": {
-      "calls": 189,
-      "triangles": 948231,
-      "geometries": 84,
+      "calls": 186,
+      "triangles": 942471,
+      "geometries": 82,
       "textures": 26
     }
   },
   "farm-night": {
     "desktop": {
-      "calls": 188,
-      "triangles": 944510,
-      "geometries": 81,
+      "calls": 185,
+      "triangles": 938750,
+      "geometries": 78,
       "textures": 26
     }
   },
   "farm-storm": {
     "desktop": {
-      "calls": 189,
-      "triangles": 951710,
-      "geometries": 82,
+      "calls": 186,
+      "triangles": 945950,
+      "geometries": 80,
       "textures": 26
     },
     "phone": {
-      "calls": 190,
-      "triangles": 955431,
-      "geometries": 86,
+      "calls": 188,
+      "triangles": 949671,
+      "geometries": 83,
       "textures": 26
     }
   },
@@ -87,23 +87,23 @@
   },
   "mine": {
     "desktop": {
-      "calls": 122,
-      "triangles": 142526,
-      "geometries": 28,
+      "calls": 119,
+      "triangles": 96201,
+      "geometries": 26,
       "textures": 52
     },
     "phone": {
-      "calls": 120,
-      "triangles": 142523,
-      "geometries": 28,
+      "calls": 118,
+      "triangles": 96198,
+      "geometries": 26,
       "textures": 51
     }
   },
   "mine-storm": {
     "desktop": {
-      "calls": 123,
-      "triangles": 154526,
-      "geometries": 29,
+      "calls": 120,
+      "triangles": 108201,
+      "geometries": 27,
       "textures": 52
     }
   },
