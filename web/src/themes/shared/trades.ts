@@ -11,3 +11,7 @@ const hsl = { h: 0, s: 0, l: 0 };
 new THREE.Color(TRADE_INK).getHSL(hsl);
 /** TRADE_INK's hue, for themes that keep their own saturation and lightness. */
 export const TRADE_HUE = hsl.h;
+
+/** The hue a spend wears: `own`, or TRADE_HUE when it settled an offer. */
+export const tradeHue = (event: { trade?: true }, own: number): number =>
+  event.trade ? TRADE_HUE : own;

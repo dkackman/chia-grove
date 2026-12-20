@@ -4,7 +4,7 @@ import type { GroveFeed } from "../../net/feed.js";
 import type { VisualizationHandle } from "../types.js";
 import { createRenderLoop } from "../shared/render-loop.js";
 import { createPostFx } from "../shared/postfx.js";
-import { catColor } from "../shared/cat-color.js";
+import { spendColor } from "./spend-color.js";
 import { mulberry32 } from "../shared/util.js";
 import {
   MAX_BLOCKS,
@@ -12,7 +12,6 @@ import {
   PITCH,
   STEP_ANGLE,
   blockPosition,
-  coinColor,
   coinSize,
   crystalScale,
   feeHeat,
@@ -300,12 +299,10 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
     const born = t + INFUSE_SECONDS + Math.min(1.2, j * 0.01);
 
     if (event.kind === "xch") {
-      const [r, g, b] = coinColor(event.amount);
-      color.setRGB(r, g, b, THREE.SRGBColorSpace);
+      spendColor(event, color);
       coins.add(event, rec.pos, orbit, coinSize(event.amount), color, born, 0.35);
     } else if (event.kind === "cat") {
-      const hsl = catColor(event.assetId ?? event.coinId);
-      color.setHSL(hsl.h, 0.85, 0.58, THREE.SRGBColorSpace);
+      spendColor(event, color);
       const tokens = Number(event.amount) / 1000;
       const size = Math.min(
         0.75,

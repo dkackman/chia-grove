@@ -5,6 +5,7 @@ import { mulberry32, type XZ } from "../shared/util.js";
 import { easeOutCubic, InstancedKind, type Pose } from "../shared/instanced.js";
 import { catWidth, xchHeight } from "../shared/scales.js";
 import { catColor } from "../shared/cat-color.js";
+import { tradeHue } from "../shared/trades.js";
 import { COLORS } from "./palette.js";
 import { glowTexture } from "../shared/textures.js";
 import { sproutOffset } from "./layout.js";
@@ -192,7 +193,9 @@ export class FloraSystem {
         )
         .replace(
           "#include <emissivemap_fragment>",
-          "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= mix(0.08, 2.4, vBladeY * vBladeY);"
+          // a traded blade (coral, so red outweighs green — plain grass is
+          // always green-dominant) glows in its own colour, not the meadow's green
+          "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = mix(totalEmissiveRadiance, vColor.rgb * 0.45, step(vColor.g, vColor.r));\n\ttotalEmissiveRadiance *= mix(0.08, 2.4, vBladeY * vBladeY);"
         );
     };
     this.grass = grassGeometries().map(
@@ -371,7 +374,11 @@ export class FloraSystem {
     switch (event.kind) {
       case "xch": {
         const jitter = rand();
-        this.color.setHSL(0.33 + jitter * 0.09, 0.45 + rand() * 0.25, 0.34 + rand() * 0.18);
+        this.color.setHSL(
+          tradeHue(event, 0.33 + jitter * 0.09),
+          0.45 + rand() * 0.25,
+          0.34 + rand() * 0.18
+        );
         pose.color = this.color;
         pose.height =
           xchHeight(event.amount) * GRASS_VARIANT_HEIGHT[variant] * (0.85 + rand() * 0.35);
@@ -381,7 +388,7 @@ export class FloraSystem {
       case "cat": {
         // hue keyed to the asset (colony identity); shade varies per coin
         const { h } = catColor(event.assetId ?? "0".repeat(64));
-        this.color.setHSL(h, 0.58 + rand() * 0.25, 0.5 + rand() * 0.2);
+        this.color.setHSL(tradeHue(event, h), 0.58 + rand() * 0.25, 0.5 + rand() * 0.2);
         pose.color = this.color;
         pose.height = 0.8 + rand() * 0.5;
         pose.width = catWidth(event.amount);
