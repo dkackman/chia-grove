@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+import { openScene, settle } from "./harness.js";
+
+import "../src/sound/level-check.js"; // its Window.__groveSoundCheck type
+const THEME_IDS = ["grove", "farm", "gallery", "mine", "board", "timelord"];
+
+// The measured stand-in for listening: each palette renders a busy minute
+// offline (the mix before the compressor). No clipping, and no scene far
+// louder than the rest.
+test("sound levels: no palette clips, and none is far louder than another", async ({ page }) => {
+  test.slow(); // six 60 s offline renders
+  await page.goto("/?theme=grove&demo=1&soundcheck=1");
+  await expect
+    .poll(() => page.evaluate(() => typeof window.__groveSoundCheck), { timeout: 30_000 })
+    .toBe("function");
+  const levels = await page.evaluate(async (ids) => {
+    const out: Record<string, { peakDb: number; rmsDb: number }> = {};
+    for (const id of ids) out[id] = await window.__groveSoundCheck!(id);
+    return out;
+  }, THEME_IDS);
+  for (const id of THEME_IDS) expect(levels[id].peakDb, `${id} peak`).toBeLessThan(-1);
+  const rms = THEME_IDS.map((id) => levels[id].rmsDb);
+  expect(Math.max(...rms) - Math.min(...rms), "RMS spread across palettes").toBeLessThanOrEqual(6);
+  for (const id of THEME_IDS) expect(levels[id].rmsDb, `${id} is audible`).toBeGreaterThan(-40);
+});
+
+test("grove · the sound button turns sound on, and live blocks are scored", async ({ browser }) => {
+  const errors: string[] = [];
+  const page = await openScene(browser, "grove", {
+    beforeLoad: (p) => {
+      p.on("pageerror", (e) => errors.push(e.message));
+      p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    },
+  });
+  try {
+    await settle(page);
+    const button = page.locator("#legend-sound");
+    await expect(button).toHaveText("sound: off");
+    await button.click();
+    await expect(button).toHaveText("sound: on");
+    // the demo lands a live block every few seconds
+    const notes = () => page.evaluate(() => window.__groveSound?.notes ?? 0);
+    for (let i = 0; i < 20 && (await notes()) === 0; i++) await page.clock.runFor(1000);
+    expect(await notes()).toBeGreaterThan(0);
+    await page.keyboard.press("m");
+    await expect(button).toHaveText("sound: off");
+    expect(errors).toEqual([]);
+  } finally {
+    await page.context().close();
+  }
+});

@@ -162,6 +162,26 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 - **Ending it early.** `skipReplay()` releases the rest unrewritten, as quiet history. A tab that becomes visible again also skips, once the replay has had a frame; a link opened in a background tab plays when first shown, unless it waited over a minute. A lost socket cancels the replay; unreleased blocks were never recorded as seen, so the reconnect snapshot delivers them.
 - **UI (main.ts).** The `#replay` pill ("replay · HH:MM" in the block's own local time, plus `#replay-skip`) sits bottom centre, raised on phones above timelord's HUD, because the top corners and centre hold price signs and theme HUDs. When the replay ends, `?replay` leaves the URL and the status flashes "back to live".
 
+## Sound
+
+An opt-in soundscape, synthesized with the Web Audio API (no audio files). It is off by default. The legend's `#legend-sound` button or the `M` key toggles it, and the choice persists in `localStorage["grove.sound"]`. A remembered "on" reads "sound: tap to start" until the visitor's first press anywhere, because browsers only start audio from a gesture. Themes have no sound code: `main.ts` hands every feed event to a `Soundscape` (`sound/soundscape.ts`), which picks the theme's palette.
+
+- **`sound/score.ts`** (pure, tested):
+  - `LiveGate`: a block under 120 s old is heard, the same rule as the themes' own live gate, so the snapshot drain is silent and replay is heard. Sprouts and reorgs follow their block.
+  - Notes: a block note louder with fees (capped); sprout notes with the scale degree by kind and the octave by amount, plus a quiet fifth for a mint; a low tone for a reorg.
+  - `Spreader`: notes at least 60 ms apart, at most 24 sprout notes per block (the block note is never dropped), so a big block or a hidden tab's 1 s burst is a flurry, not a wall.
+  - `bedLevel(weather)`: the pad thickens with fee pressure; the noise layer (rain, wind, hum) comes in only past `RAIN_START`.
+- **`sound/engine.ts`** `SoundEngine`:
+  - works on any `BaseAudioContext`, with every time relative to `ctx.currentTime` (no timers), so `?soundcheck=1` renders the same code offline
+  - one-shot voices (FM bell and glass, pluck, felt, square blip, noise click) → a generated reverb → master → `DynamicsCompressor`
+  - at most 32 voices; the oldest is cut
+  - the bed eases with τ = 8 s
+- **`sound/palettes.ts`**: one palette per theme (voice, scale, reverb, pad, noise).
+- **Failures are silent:** no `AudioContext`, or one that throws, leaves the state "off" with nothing thrown or logged.
+- **A hidden tab keeps playing:** hearing the chain while looking elsewhere is the point.
+
+Tests: unit tests use a fake `BaseAudioContext` (`web/test/fake-audio.ts`). `e2e/sound.spec.ts` counts notes (`window.__groveSound.notes`), not voices, because CI has no audio device. It also renders a busy minute of every palette through `?soundcheck=1` (`sound/level-check.ts`, its own chunk), measured before the compressor: each peak must be under −1 dBFS and the RMS spread across palettes at most 6 dB.
+
 ## Conditions (weather and day/night)
 
 `themes/shared/conditions.ts` (pure, tested):
@@ -211,7 +231,7 @@ Demo mode has its own seeded PRNG (`net/demo.ts`). Its fee rate rises with its m
 
 - `harness.ts` makes a demo-mode run deterministic from outside the app: a seeded `Math.random` (mulberry32) and Playwright's paused fake clock, advanced with `clock.runFor`. `openScene` gives each scene its own browser context and loads it twice: Playwright's clock replay adds the real 0–1 ms between `install` and `pauseAt` to the ticks, which moves demo timers against the 16 ms frame grid, so the first load measures that gap and the reload cancels it. Waits poll from Node (`expect.poll`), because in-page rAF polling never fires on a paused clock.
 - `shared/test-hook.ts` publishes `window.__groveStats` each frame: whole-frame `renderer.info` counts (`autoReset` is off and `drawFrame` resets once per frame, so every postfx pass counts) and `pendingLoads` from `LoadPool`.
-- `scenes.spec.ts`: each theme × desktop 1280×800 / phone 390×844 checks render counts against `render-budgets.json` everywhere and compares a screenshot on Linux only. `interaction.spec.ts`: a phone tap opens `#card` (gallery skipped, it has its own input), and every theme renders with reduced motion and no console errors. `replay.spec.ts`: grove `?replay=1` shows the pill, and "skip to live" hides it and drops `?replay`; the legend button reloads into a replay.
+- `scenes.spec.ts`: each theme × desktop 1280×800 / phone 390×844 checks render counts against `render-budgets.json` everywhere and compares a screenshot on Linux only. `interaction.spec.ts`: a phone tap opens `#card` (gallery skipped, it has its own input), and every theme renders with reduced motion and no console errors. `replay.spec.ts`: grove `?replay=1` shows the pill, and "skip to live" hides it and drops `?replay`; the legend button reloads into a replay. `sound.spec.ts`: the palettes' measured levels, and the sound button and `M` key.
 - The harness pins `timezoneId: "UTC"`; `CLOCK_EPOCH` is noon UTC, so farm renders its midday look. `scenes.spec.ts` also covers `farm-storm`, `farm-night`, `mine-storm` and `grove-storm` (desktop) through the URL overrides.
 - Demo mode draws from its own PRNG, seeded once from `Math.random` when `net/demo.ts` loads, before any scene is built. three.js's `generateUUID` also draws on `Math.random`, so this keeps a scene's object count from shifting the demo data. Older theme code (crows, chickens, fireflies, flora, textures…) still draws `Math.random`, which is safe now that the demo has its own stream; new randomness should use a seeded `mulberry32`.
 - **Baselines** (screenshots and budgets) are made only in CI's `mcr.microsoft.com/playwright:v1.66.1-noble` container, because software WebGL differs between arm64 Macs and amd64 CI. After an intended visual change, add the `update-baselines` label to the PR (or `gh workflow run update-baselines.yml --ref <branch>` once it is on main). That commits the new baselines to the branch; the CI run for that bot commit is held for approval (approve it in the Actions tab, or push a commit of your own). To run it again on the same PR, remove the label and add it again. In CI a missing baseline fails (`updateSnapshots: "none"`). Keep `@playwright/test` pinned to the image's version.
