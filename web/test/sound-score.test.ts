@@ -4,6 +4,7 @@ import {
   bedLevel,
   blockNote,
   LiveGate,
+  HORIZON_S,
   MAX_NOTES_PER_BLOCK,
   NOTE_SPACING_S,
   type PaletteNotes,
@@ -111,11 +112,43 @@ describe("Spreader", () => {
     }
     expect(offsets[0]).toBe(0);
   });
+  test("a frozen audio clock never builds a backlog past the horizon", () => {
+    const s = new Spreader();
+    const offsets: number[] = [];
+    for (let b = 0; b < 10; b++) {
+      for (const p of s.place([blockNote(block(NOW), P), ...n(40)], 5, true))
+        offsets.push(p.offset);
+    }
+    expect(Math.max(...offsets)).toBeLessThanOrEqual(HORIZON_S);
+  });
+  test("blocks 0.4 s apart (a dense replay) stay within the horizon, and every block note plays", () => {
+    const s = new Spreader();
+    let blocks = 0;
+    for (let b = 0; b < 50; b++) {
+      const placed = s.place([blockNote(block(NOW), P), ...n(30)], b * 0.4, true);
+      blocks += placed.filter((p) => p.note.voice === "bell").length;
+      for (const p of placed) expect(p.offset).toBeLessThanOrEqual(HORIZON_S);
+    }
+    expect(blocks).toBe(50);
+  });
   test("after a quiet spell the next note plays at once", () => {
     const s = new Spreader();
     s.place(n(3), 5, true);
     expect(s.place(n(1), 60, false)[0].offset).toBe(0);
   });
+});
+
+test("every palette's notes stay well inside hearing (the board's one-step scale climbed octaves)", async () => {
+  const { PALETTES } = await import("../src/sound/palettes.js");
+  for (const [id, palette] of Object.entries(PALETTES)) {
+    for (const kind of ["xch", "cat", "nft", "did"] as const) {
+      for (const amount of ["1", "5000000000", "9000000000000"]) {
+        for (const note of sproutNote(sprout(kind, amount, true), palette)) {
+          expect(note.freq, `${id} ${kind} ${amount}`).toBeLessThan(5000);
+        }
+      }
+    }
+  }
 });
 
 test("the bed follows the weather: pad always, noise only past the rain line", () => {

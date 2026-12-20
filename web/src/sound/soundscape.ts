@@ -41,6 +41,10 @@ const defaultContext = (): BaseAudioContext | null => {
   return Ctor ? new Ctor() : null;
 };
 
+/** Running, or a context with no notion of state (always running). */
+const running = (ctx: BaseAudioContext): boolean =>
+  (ctx as { state?: string }).state === undefined || ctx.state === "running";
+
 export class Soundscape {
   private readonly palette: Palette;
   private readonly gate = new LiveGate();
@@ -105,6 +109,8 @@ export class Soundscape {
     }
     const heard = this.gate.accept(e, this.clock()); // runs while off, so turning on mid-block is right
     if (!heard || this.current !== "on" || !this.engine || !this.ctx) return;
+    // a suspended context's clock is frozen: notes scored now would all land at once later
+    if (!running(this.ctx)) return;
     let notes: Note[];
     let blockStart = false;
     if (e.type === "block") {
@@ -131,15 +137,23 @@ export class Soundscape {
       this.engine ??= new SoundEngine(this.ctx, this.palette);
       this.engine.setBed(bedLevel(this.weather));
       this.engine.fadeIn();
-      const resumed = (this.ctx as AudioContext).resume?.();
-      resumed?.catch(() => {});
+      this.write("on");
+      const ctx = this.ctx;
+      const resumed = (ctx as AudioContext).resume?.();
+      if (running(ctx)) return this.set("on");
+      // the browser hasn't started it (the press granted no activation, as a
+      // touch pointerdown or Escape doesn't): wait for one that does
+      this.set("waiting");
+      resumed
+        ?.then(() => {
+          if (running(ctx) && this.current === "waiting") this.set("on");
+        })
+        .catch(() => {});
     } catch {
       this.engine = null;
       this.ctx = null;
-      return this.set("off");
+      this.set("off");
     }
-    this.write("on");
-    this.set("on");
   }
 
   private stop(): void {

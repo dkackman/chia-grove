@@ -49,9 +49,9 @@ export const PALETTES: Record<string, Palette> = {
     pad: { freqs: [98], type: "sine", cutoff: 400 },
     noise: { cutoff: 900, q: 0.5 },
   },
-  // voxel island: square blips, high and bright; rain
+  // voxel island: square blips, bright; rain
   mine: {
-    scale: { root: 523.3, steps: MAJOR_PENT },
+    scale: { root: 392, steps: MAJOR_PENT },
     block: "blip",
     sprout: "blip",
     low: 130.8,
@@ -60,9 +60,9 @@ export const PALETTES: Record<string, Palette> = {
     pad: { freqs: [130.8, 196], type: "square", cutoff: 500 },
     noise: { cutoff: 2200, q: 0.7 },
   },
-  // departure board: a flap click per row, a two-tone station chime per block
+  // departure board: a flap click per row (pitched by kind), a felt ping per block
   board: {
-    scale: { root: 1200, steps: [0] },
+    scale: { root: 440, steps: MAJOR_PENT },
     block: "felt",
     sprout: "click",
     low: 82.4,

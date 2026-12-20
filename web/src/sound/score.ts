@@ -12,6 +12,10 @@ export const LIVE_AGE_S = 120;
 export const NOTE_SPACING_S = 0.06;
 /** Sprout notes heard per block; a big block is a flurry, not a wall. */
 export const MAX_NOTES_PER_BLOCK = 24;
+/** No note is scheduled further ahead than this: when blocks come faster than
+ *  their flurries can play (a dense replay), the overflow is dropped rather
+ *  than queued, so sound never falls behind the picture. */
+export const HORIZON_S = 1.5;
 
 export type Voice = "bell" | "pluck" | "blip" | "click" | "glass" | "felt";
 
@@ -95,10 +99,16 @@ export class Spreader {
     const out: Array<{ offset: number; note: Note }> = [];
     notes.forEach((note, i) => {
       const isBlock = blockStart && i === 0;
-      if (isBlock) this.sinceBlock = 0;
-      else if (this.sinceBlock >= MAX_NOTES_PER_BLOCK) return;
-      else this.sinceBlock++;
+      if (isBlock) {
+        // a block plays as it lands, whatever the last flurry left queued
+        this.sinceBlock = 0;
+        this.nextFree = Math.min(this.nextFree, nowS);
+      } else if (this.sinceBlock >= MAX_NOTES_PER_BLOCK) return;
       const at = Math.max(nowS, this.nextFree);
+      if (!isBlock) {
+        if (at - nowS > HORIZON_S) return;
+        this.sinceBlock++;
+      }
       this.nextFree = at + NOTE_SPACING_S;
       out.push({ offset: at - nowS, note });
     });

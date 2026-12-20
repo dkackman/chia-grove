@@ -30,6 +30,29 @@ describe("SoundEngine", () => {
     expect(e.voices).toBe(1);
   });
 
+  test("a voice rings out before it stops (no tick at the end)", () => {
+    const { ctx, e } = engine();
+    const before = ctx.nodes.length;
+    e.play({ voice: "bell", freq: 440, level: 0.5, length: 2 }, 0);
+    for (const s of voiceSources(ctx, before))
+      expect(s.stopAt! - s.startAt!).toBeGreaterThanOrEqual(3);
+  });
+
+  test("a voice cut by the cap fades out rather than stopping dead", () => {
+    const { ctx, e } = engine();
+    const before = ctx.nodes.length;
+    e.play(note("bell"), 0);
+    const first = voiceSources(ctx, before);
+    const env = ctx.nodes
+      .slice(before)
+      .filter((n) => n.kind === "gain")
+      .at(-1) as unknown as { gain: FakeParam };
+    for (let i = 0; i < MAX_VOICES; i++) e.play(note("pluck"), 0);
+    for (const s of first) expect(s.stopAt).toBeGreaterThan(ctx.currentTime);
+    expect(env.gain.calls.at(-1)?.[0]).toBe("target");
+    expect(env.gain.calls.at(-1)?.[1]).toBe(0);
+  });
+
   test("a finished voice disconnects and frees its slot", () => {
     const { ctx, e } = engine();
     const before = ctx.nodes.length;

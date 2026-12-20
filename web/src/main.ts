@@ -31,9 +31,9 @@ const entry = resolveTheme(location.search, localStorage.getItem(THEME_STORAGE_K
 history.replaceState(history.state, "", withThemeParam(location.href, entry.id));
 let legend: LegendHandle | null = null;
 
-// Opt-in sound: the legend button or M. A remembered "on" waits for the first
-// gesture (browsers start audio only from one): any press but the sound
-// controls themselves, which toggle it on directly.
+// Opt-in sound: the legend button or M. A remembered "on" (or one the browser
+// hasn't started yet) waits for the next gesture: any press but the sound
+// controls themselves, which toggle it directly.
 const sound = new Soundscape(entry.id);
 const SOUND_LABEL: Record<SoundState, string> = {
   off: "sound: off",
@@ -41,20 +41,17 @@ const SOUND_LABEL: Record<SoundState, string> = {
   waiting: "sound: tap to start",
 };
 sound.onChange((s) => legend?.setSoundLabel(SOUND_LABEL[s]));
+// Only events the browser counts as user activation can start audio: pointerup
+// (a touch pointerdown doesn't count) and keydown other than Escape.
 const unlockSound = (e: Event): void => {
+  if (sound.state !== "waiting") return;
   const target = e.target as Element | null;
   if (target?.id === "legend-sound") return;
-  if (e instanceof KeyboardEvent && (e.key === "m" || e.key === "M")) return;
+  if (e instanceof KeyboardEvent && (e.key === "m" || e.key === "M" || e.key === "Escape")) return;
   sound.unlock();
 };
-if (sound.state === "waiting") {
-  addEventListener("pointerdown", unlockSound, { capture: true });
-  addEventListener("keydown", unlockSound, { capture: true });
-  sound.onChange(() => {
-    removeEventListener("pointerdown", unlockSound, { capture: true });
-    removeEventListener("keydown", unlockSound, { capture: true });
-  });
-}
+addEventListener("pointerup", unlockSound, { capture: true });
+addEventListener("keydown", unlockSound, { capture: true });
 if (new URLSearchParams(location.search).get("soundcheck") === "1") {
   // the e2e's measured stand-in for listening; its own chunk, never loaded otherwise
   void import("./sound/level-check.js").then((m) => {

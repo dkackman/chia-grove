@@ -133,3 +133,28 @@ test("the bed follows the latest ambient's fee pressure", () => {
     .filter((c) => c[0] === "target" && (c[1] as number) > 0);
   expect(targets.length).toBeGreaterThanOrEqual(2); // pad and rain both up in a storm
 });
+
+test("a remembered on stays waiting until the browser actually starts the audio", async () => {
+  const contexts: FakeContext[] = [];
+  const sound = new Soundscape("farm", {
+    createContext: () => {
+      const c = new FakeContext();
+      c.state = "suspended";
+      c.resumable = false; // a press that grants no activation (a touch pointerdown, Escape)
+      contexts.push(c);
+      return c as unknown as BaseAudioContext;
+    },
+    storage: store({ [SOUND_KEY]: "on" }),
+    clock: () => NOW,
+  });
+  sound.unlock();
+  await Promise.resolve();
+  expect(sound.state).toBe("waiting");
+  sound.handle(block(NOW - 5));
+  expect(sound.notes).toBe(0); // nothing scored into a frozen clock
+  contexts[0].resumable = true;
+  sound.unlock(); // the next press that does count
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(sound.state).toBe("on");
+});

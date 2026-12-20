@@ -23,8 +23,15 @@ const BED_GAIN = 0.5;
 
 interface ActiveVoice {
   sources: AudioScheduledSourceNode[];
+  /** Every node; the envelope gain is last. */
   nodes: AudioNode[];
 }
+
+/** A note rings this many times its length before it stops: its envelope
+ *  (τ = length/4) is then 52 dB down, so the stop makes no tick. */
+const RING_OUT = 1.5;
+/** A voice cut by the cap fades over this long instead of stopping dead. */
+const CUT_FADE_S = 0.02;
 
 export class SoundEngine {
   private readonly master: GainNode;
@@ -143,7 +150,7 @@ export class SoundEngine {
   }
 
   dispose(): void {
-    for (const v of [...this.active]) this.cut(v);
+    for (const v of [...this.active]) this.release(v);
     const now = this.ctx.currentTime;
     for (const s of this.bedSources) s.stop(now);
     for (const n of this.nodes) n.disconnect();
@@ -154,18 +161,22 @@ export class SoundEngine {
     return node;
   }
 
-  /** Stop a voice now (the cap, or dispose). */
+  /** Free a voice's slot now (the cap, or dispose): it fades out over
+   *  CUT_FADE_S, and its nodes disconnect when its sources end. */
   private cut(voice: ActiveVoice): void {
     const now = this.ctx.currentTime;
+    const i = this.active.indexOf(voice);
+    if (i >= 0) this.active.splice(i, 1);
+    const env = voice.nodes[voice.nodes.length - 1] as GainNode;
+    env.gain.cancelScheduledValues(now);
+    env.gain.setTargetAtTime(0, now, CUT_FADE_S / 4);
+    let ended = 0;
     for (const s of voice.sources) {
-      s.onended = null;
-      try {
-        s.stop(now);
-      } catch {
-        // not started yet in some engines: disconnecting is enough
-      }
+      s.onended = () => {
+        if (++ended === voice.sources.length) this.release(voice);
+      };
+      s.stop(now + CUT_FADE_S); // replaces the scheduled stop; ends it even before its start
     }
-    this.release(voice);
   }
 
   private release(voice: ActiveVoice): void {
@@ -251,7 +262,7 @@ function build(
       nodes.push(n);
       const bp = ctx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.frequency.value = note.freq * 2;
+      bp.frequency.value = Math.min(note.freq * 2, 8000);
       bp.Q.value = 1.5;
       nodes.push(bp);
       n.connect(bp);
@@ -264,7 +275,7 @@ function build(
   env.gain.setValueAtTime(0, t);
   env.gain.linearRampToValueAtTime(peak, t + attack);
   env.gain.setTargetAtTime(0, t + attack, length / 4);
-  const end = t + attack + length;
+  const end = t + attack + length * RING_OUT;
   for (const s of sources) {
     s.start(t);
     s.stop(end);

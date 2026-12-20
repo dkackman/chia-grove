@@ -100,8 +100,10 @@ export class FakeContext {
     });
   }
   state = "running";
+  /** Set false to model a context the browser won't start (no user activation). */
+  resumable = true;
   resume() {
-    this.state = "running";
+    if (this.resumable) this.state = "running";
     return Promise.resolve();
   }
   suspend() {
