@@ -1,4 +1,4 @@
-import type { BlockWin, GroveEvent, SproutEvent, SproutKind } from "@grove/shared";
+import type { BlockWin, GroveEvent, MomentEvent, SproutEvent, SproutKind } from "@grove/shared";
 import { demoNftImage } from "./demo-art.js";
 import { mulberry32 } from "../themes/shared/util.js";
 
@@ -195,10 +195,45 @@ export function demoBacklog(tip: number, nowS: number, sink?: DemoSink): GroveEv
   return events;
 }
 
+const DEMO_MOMENTS = ["whale", "fees", "mint-wave"] as const;
+/** One live block in this many carries a moment. */
+const MOMENT_EVERY = 5;
+
+/**
+ * The moment the `liveBlock`-th live block carries, if any: every 5th rotates
+ * through the kinds, and `?moment=<kind>` puts that kind on the first. Fixed
+ * values, no PRNG draw, so the seeded demo data is unchanged. (The first live
+ * block lands at 8 s, after the scene tests' screenshots.)
+ */
+export function demoMoment(
+  liveBlock: number,
+  height: number,
+  forced: string | null
+): MomentEvent | null {
+  let kind: string | undefined;
+  if (forced !== null) {
+    if (liveBlock === 1 && (DEMO_MOMENTS as readonly string[]).includes(forced)) kind = forced;
+  } else if (liveBlock % MOMENT_EVERY === 0) {
+    kind = DEMO_MOMENTS[(liveBlock / MOMENT_EVERY - 1) % DEMO_MOMENTS.length];
+  }
+  switch (kind) {
+    case "whale":
+      return { type: "moment", kind, height, amount: "25000000000000000" };
+    case "fees":
+      return { type: "moment", kind, height, amount: "52000000000" };
+    case "mint-wave":
+      return { type: "moment", kind, height, count: 14 };
+    default:
+      return null;
+  }
+}
+
 export function startDemo(sink: DemoSink): void {
   let height = 7_000_000;
   let mempool = 60;
   let liveBlocks = 0;
+  const forcedMoment =
+    typeof location === "undefined" ? null : new URLSearchParams(location.search).get("moment");
 
   sink.snapshot(demoBacklog(height, Math.floor(Date.now() / 1000), sink));
 
@@ -213,7 +248,8 @@ export function startDemo(sink: DemoSink): void {
       height -= 1;
       sink.batch([{ type: "reorg", forkHeight: height }]);
     }
-    sink.batch(blockWithSprouts(height++, sink, inclusion));
+    const moment = demoMoment(liveBlocks, height, forcedMoment);
+    sink.batch([...blockWithSprouts(height++, sink, inclusion), ...(moment ? [moment] : [])]);
   }, LIVE_BLOCK_MS);
 
   // a synthetic quote random-walking around a plausible spot, so every
