@@ -7,11 +7,17 @@ const COLLAPSED_KEY = "grove.legend.collapsed";
 export interface LegendHandle {
   /** Collapse or expand the legend (same as clicking its toggle). */
   toggle(): void;
+  /** Relabel the sound button ("sound: on", …); a no-op without one. */
+  setSoundLabel(text: string): void;
 }
 
 export function initLegend(
   active: Visualization,
-  opts: { onShare?: () => void; onReplay?: () => void } = {}
+  opts: {
+    onShare?: () => void;
+    onReplay?: () => void;
+    sound?: { label: string; onToggle: () => void };
+  } = {}
 ): LegendHandle {
   const legend = document.getElementById("legend") as HTMLDivElement;
 
@@ -63,6 +69,15 @@ export function initLegend(
     replay.addEventListener("click", opts.onReplay);
     body.append(replay);
   }
+  let soundButton: HTMLButtonElement | null = null;
+  if (opts.sound) {
+    soundButton = document.createElement("button");
+    soundButton.type = "button";
+    soundButton.id = "legend-sound";
+    soundButton.textContent = opts.sound.label;
+    soundButton.addEventListener("click", opts.sound.onToggle);
+    body.append(soundButton);
+  }
   body.append(buildTipJar());
 
   // first visit on a phone (upright or on its side): start as the ⓘ button — open, the legend covers
@@ -96,7 +111,12 @@ export function initLegend(
   legend.append(header, body);
   render();
   legend.hidden = false;
-  return { toggle };
+  return {
+    toggle,
+    setSoundLabel: (text) => {
+      if (soundButton) soundButton.textContent = text;
+    },
+  };
 }
 
 /**

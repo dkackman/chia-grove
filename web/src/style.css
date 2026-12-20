@@ -215,11 +215,13 @@ body {
   color: #5ef0a0;
 }
 #legend-share,
-#legend-replay {
+#legend-replay,
+#legend-sound {
   margin-top: 10px;
   width: 100%;
 }
-#legend-replay {
+#legend-replay,
+#legend-sound {
   margin-top: 6px;
 }
 #legend-tip {
@@ -230,6 +232,7 @@ body {
 
 #legend-share,
 #legend-replay,
+#legend-sound,
 #replay-skip,
 #legend-tip-open {
   background: rgba(61, 220, 132, 0.12);
@@ -243,6 +246,7 @@ body {
 
 #legend-share:hover,
 #legend-replay:hover,
+#legend-sound:hover,
 #replay-skip:hover,
 #legend-tip-open:hover:not(:disabled) {
   background: rgba(61, 220, 132, 0.22);

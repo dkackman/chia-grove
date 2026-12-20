@@ -1,6 +1,6 @@
 /** Global keyboard shortcuts for the app shell. */
 
-export type Shortcut = { type: "theme"; index: number } | { type: "legend" };
+export type Shortcut = { type: "theme"; index: number } | { type: "legend" } | { type: "sound" };
 
 interface KeyLike {
   key: string;
@@ -24,13 +24,14 @@ export function isFormFieldTarget(target: EventTarget | null): boolean {
 
 /**
  * Map a keydown to a shell shortcut: `1`–`9` pick the nth scene (when one
- * exists), `L` toggles the legend. Ignored with Ctrl/Cmd/Alt held (browser and
+ * exists), `L` toggles the legend, `M` toggles sound. Ignored with Ctrl/Cmd/Alt held (browser and
  * OS shortcuts) or while typing in a form field. Pure.
  */
 export function shortcutFor(e: KeyLike, themeCount: number): Shortcut | null {
   if (e.ctrlKey || e.metaKey || e.altKey) return null;
   if (isFormFieldTarget(e.target)) return null;
   if (e.key === "l" || e.key === "L") return { type: "legend" };
+  if (e.key === "m" || e.key === "M") return { type: "sound" };
   if (/^[1-9]$/.test(e.key)) {
     const index = Number(e.key) - 1;
     return index < themeCount ? { type: "theme", index } : null;
