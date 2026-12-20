@@ -328,6 +328,11 @@ body {
   box-shadow: 0 0 5px rgba(61, 220, 132, 0.5);
 }
 
+.sw-win {
+  background: radial-gradient(circle, #fff3c4 0%, #f2c14e 45%, rgba(242, 193, 78, 0) 75%);
+  box-shadow: 0 0 6px rgba(242, 193, 78, 0.7);
+}
+
 .sw-wheat {
   width: 4px;
   height: 13px;

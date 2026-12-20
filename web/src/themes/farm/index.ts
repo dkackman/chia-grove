@@ -23,6 +23,7 @@ import { Crows } from "./crows.js";
 import { Turbines } from "./turbines.js";
 import { applyCloudShadows } from "./clouds.js";
 import { blockAgeSeconds, contiguousBand, isReplayBlock, RowPlanner } from "./rows.js";
+import { WinPennants } from "./win-pennants.js";
 import { FocusFlag } from "./focus-flag.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
 import { noteFocus } from "../shared/test-hook.js";
@@ -49,6 +50,7 @@ export const farm: Visualization = {
     ["sw-sun", "daylight — your local time"],
     ["sw-tractor", "tractor pass — new block"],
     ["sw-bale", "bale — a harvested block (bigger = more spends)"],
+    ["sw-win", "pennant — who won the block (gold = solo)"],
     ["sw-crow", "crows — reorg"],
   ],
   start(canvas, feed) {
@@ -155,6 +157,7 @@ export const farm: Visualization = {
     // a deep-linked block's pennant (focusHeight)
     const focus = new FocusTimer();
     const focusFlag = new FocusFlag(scene);
+    const winPennants = new WinPennants(scene);
     cancelOnInput(canvas, focus);
     function focusHeight(height: number): boolean {
       const row = rows.rowOfHeight(height);
@@ -173,6 +176,7 @@ export const farm: Visualization = {
           // the field wrapped (or a reorg rewound onto this row): what still
           // stands there is harvested as the tractor re-plows it
           crops.harvestRow(row);
+          winPennants.setRow(row, event.height, event.rewards);
           plantIndex = 0;
           const now = Date.now();
           if (isReplayBlock(event.timestamp, now)) {
@@ -206,6 +210,7 @@ export const farm: Visualization = {
           focus.cancelIfAtOrAbove(event.forkHeight);
           const removed = rows.rewind(event.forkHeight);
           crops.clearAbove(event.forkHeight);
+          winPennants.clearAbove(event.forkHeight);
           const recent = rows.recentRows(6);
           // sweep the crows over the invalidated rows and the recent ones
           // beside them (never across the wrap from row 0 to the far end)

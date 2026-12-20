@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { GroveEvent, SproutEvent } from "@grove/shared";
+import type { BlockEvent, GroveEvent, SproutEvent } from "@grove/shared";
 import type { GroveFeed } from "../../net/feed.js";
 import type { XZ } from "../shared/util.js";
 import { createRenderLoop } from "../shared/render-loop.js";
@@ -67,7 +67,13 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
   // wired up by later tasks (island/cats/structures/vfx via index.ts)
   let onSprout = (_event: SproutEvent, _chunk: XZ, _height: number) => {};
   let onAmbientExtra = (_mempoolSize: number) => {};
-  let onBlockExtra = (_chunk: XZ, _index: number, _height: number, _live: boolean) => {};
+  let onBlockExtra = (
+    _chunk: XZ,
+    _index: number,
+    _height: number,
+    _live: boolean,
+    _event: BlockEvent
+  ) => {};
   let onReorgExtra = (_forkHeight: number, _forkChunk: XZ | null) => {};
   let onContentFlag = (_launcherId: string) => {};
   let extraUpdate = (_dt: number, _t: number) => {};
@@ -85,7 +91,7 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
         // snapshot replay (and catch-up after a reconnect) delivers old blocks
         // in a burst — flag them so per-block fanfare stays quiet
         const live = event.timestamp * 1000 > Date.now() - REPLAY_AGE_MS;
-        onBlockExtra(currentChunk, index, event.height, live);
+        onBlockExtra(currentChunk, index, event.height, live, event);
         break;
       }
       case "sprout":
