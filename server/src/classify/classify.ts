@@ -7,6 +7,10 @@ import { log } from "../logger.js";
 
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 const LAUNCHER_HASH = hex(Constants.singletonLauncherHash());
+/** Offer settlement payments: a coin held by it is being paid out by an offer. */
+const SETTLEMENT_HASH = hex(Constants.settlementPaymentHash());
+const tradeFlag = (p2Hash: Uint8Array): { trade?: true } =>
+  hex(p2Hash) === SETTLEMENT_HASH ? { trade: true } : {};
 
 export interface BlockInput {
   height: number;
@@ -72,6 +76,7 @@ function classifySpend(
     height,
     coinId: hex(spend.coin.coinId()),
     amount: spend.coin.amount.toString(),
+    ...tradeFlag(spend.coin.puzzleHash),
   };
   const mint = launcherCoinIds.has(hex(spend.coin.parentCoinInfo)) ? true : undefined;
 
@@ -97,6 +102,7 @@ function classifySpend(
         ...base,
         kind: "nft",
         mint,
+        ...tradeFlag(nft.p2Puzzle.puzzleHash),
         launcherId,
         nftId: new Address(nft.nft.info.launcherId, "nft").encode(),
         ...(kind ? { mediaKind: kind } : {}),
@@ -111,6 +117,7 @@ function classifySpend(
         ...base,
         kind: "cat",
         assetId,
+        ...tradeFlag(cat.p2Puzzle.puzzleHash),
         ...(info ? { catName: info.name, catTicker: info.ticker, catIconUrl: info.iconUrl } : {}),
       };
     }
