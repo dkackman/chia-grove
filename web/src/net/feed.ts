@@ -64,6 +64,9 @@ const MIN_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30_000;
 // A stalled frame (a GC pause, a slow tab) advances the replay at most this far.
 const MAX_TICK_S = 0.25;
+// A replay that never got a frame (opened in a background tab) still plays
+// when first shown, unless it has waited this long: live blocks pile up behind it.
+const UNSTARTED_REPLAY_MS = 60_000;
 
 export class GroveFeed {
   private listeners: Array<(event: GroveEvent) => void> = [];
@@ -92,6 +95,7 @@ export class GroveFeed {
   /** `?replay=1`: the first snapshot is played back rather than drained whole. */
   private replayPending = false;
   private gate: ReplayGate | undefined;
+  private replayBegunAt = 0;
   private replayListeners: Array<(state: ReplayState) => void> = [];
 
   constructor(private readonly frames: FrameLoop = rafFrames) {
@@ -156,8 +160,13 @@ export class GroveFeed {
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState !== "visible") return;
-        // the frame clock froze while hidden: coming back, jump to live
-        this.skipReplay();
+        // the frame clock froze while hidden: coming back to a replay that was
+        // playing, or one left unstarted too long, jump to live. A link opened
+        // in a background tab plays when first shown.
+        const gate = this.gate;
+        if (gate && (gate.started || Date.now() - this.replayBegunAt > UNSTARTED_REPLAY_MS)) {
+          this.skipReplay();
+        }
         if (!demo) this.reconnectNow();
       });
     }
@@ -282,6 +291,7 @@ export class GroveFeed {
 
   private startReplay(gate: ReplayGate): void {
     this.gate = gate;
+    this.replayBegunAt = Date.now();
     this.emitReplay();
     this.frames.start((dt) => {
       if (this.gate !== gate) return false; // skipped or cancelled

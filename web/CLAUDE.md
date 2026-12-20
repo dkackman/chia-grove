@@ -148,18 +148,18 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 - **`planReplay(events)`** splits the first snapshot (after `SeenBlocks`) into:
   - a **backdrop**, drained as usual (`onCaughtUp` fires once it has): blocks older than the newest block − `REPLAY_WINDOW_S` (3600), plus the sticky ambient and price
   - one **step** per block in the window. Each step's offset is the previous one plus the block gap / `REPLAY_SPEED` (40), clamped to 0.4–3 s, so a reorg's older replacement block still moves forward.
-  - Content flags in the window are stamped onto their sprout's `mediaFilter` and dropped.
+  - A content flag in the window stamps `mediaFilter` onto every held sprout of its NFT and still dispatches with the backdrop (another sprout of that NFT may already be on screen).
 - **`ReplayGate`** releases due steps (`asReplayed`):
-  - a released block's `timestamp` becomes `max(own, now − 5 s)`, so every theme's 120 s live gate plays its arrival; the final block keeps its real time
+  - a released block's `timestamp` becomes `max(own, now − 5 s)`, so every theme's 120 s live gate plays its arrival; the final block keeps its real time if that is under `REAL_TIME_MAX_AGE_S` (90 s) old
   - `mempoolIncluded` and `mempoolRemaining` are removed, so stale mempool numbers drive no hens, dives or timelord hold
 - **Live events during a replay:**
   - ambient, price and content flags pass at once; a flag also stamps any matching sprout still held
-  - other events queue behind the replay as further steps
+  - other events queue behind the replay as further steps, released through the same rewrite (a held live block is as stale as a replayed one)
 
 `GroveFeed`:
 
 - **Clock.** It ticks the gate from an injectable `FrameLoop` (rAF by default; dt capped at 0.25 s) and reports through `onReplay({ playing, blockTime, remaining })`.
-- **Ending it early.** `skipReplay()` releases the rest unrewritten, as quiet history. A tab that becomes visible again also skips. A lost socket cancels the replay; unreleased blocks were never recorded as seen, so the reconnect snapshot delivers them.
+- **Ending it early.** `skipReplay()` releases the rest unrewritten, as quiet history. A tab that becomes visible again also skips, once the replay has had a frame; a link opened in a background tab plays when first shown, unless it waited over a minute. A lost socket cancels the replay; unreleased blocks were never recorded as seen, so the reconnect snapshot delivers them.
 - **UI (main.ts).** The `#replay` pill ("replay · HH:MM" in the block's own local time, plus `#replay-skip`) sits bottom centre, raised on phones above timelord's HUD, because the top corners and centre hold price signs and theme HUDs. When the replay ends, `?replay` leaves the URL and the status flashes "back to live".
 
 ## Conditions (weather and day/night)

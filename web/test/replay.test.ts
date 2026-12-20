@@ -102,7 +102,24 @@ describe("planReplay", () => {
     const stamped = steps[0].events[1] as SproutEvent;
     expect(stamped.mediaFilter).toBe("sensitive");
     expect(steps[0].events.some((e) => e.type === "content-flag")).toBe(false);
-    expect(backdrop.filter((e) => e.type === "content-flag")).toHaveLength(2);
+    // every flag still dispatches up front: other sprouts of the NFT may already be on screen
+    expect(backdrop.filter((e) => e.type === "content-flag")).toHaveLength(3);
+  });
+
+  test("a flag stamps every held sprout of its NFT and still dispatches (backdrop + window)", () => {
+    const flag: GroveEvent = { type: "content-flag", launcherId: "L", mediaFilter: "sensitive" };
+    const { backdrop, steps } = planReplay([
+      block(1, NOW - 7200),
+      sprout(1, "L"),
+      block(2, NOW - 60),
+      sprout(2, "L"),
+      block(3, NOW),
+      sprout(3, "L"),
+      flag,
+    ]);
+    expect(backdrop).toContainEqual(flag); // filters the backdrop's sprout, already shown
+    const held = steps.flatMap((s) => s.events).filter((e) => e.type === "sprout");
+    expect(held.map((e) => (e as SproutEvent).mediaFilter)).toEqual(["sensitive", "sensitive"]);
   });
 
   test("no blocks, or a newest block over an hour old, still plays its last hour", () => {
@@ -122,8 +139,12 @@ describe("asReplayed", () => {
     expect(b.timestamp).toBe(NOW - 3000); // not mutated
   });
   test("the final block keeps its real time (the board's LAST BLOCK stays honest)", () => {
-    const r = asReplayed(block(5, NOW - 300), NOW + 100, true) as BlockEvent;
-    expect(r.timestamp).toBe(NOW - 300);
+    const r = asReplayed(block(5, NOW - 30), NOW, true) as BlockEvent;
+    expect(r.timestamp).toBe(NOW - 30);
+  });
+  test("a final block too old for the themes' live gate is rewritten, so it still lands live", () => {
+    const r = asReplayed(block(5, NOW - 110), NOW, true) as BlockEvent;
+    expect(r.timestamp).toBe(NOW - 5);
   });
   test("other events pass unchanged", () =>
     expect(asReplayed(sprout(1), NOW, false)).toEqual(sprout(1)));
@@ -172,6 +193,23 @@ describe("ReplayGate", () => {
     const rest = [...gate.tick(5, NOW), ...gate.tick(5, NOW)];
     const nft = rest.find((e) => e.type === "sprout") as SproutEvent;
     expect(nft.mediaFilter).toBe("sensitive"); // and art still held lands filtered
+  });
+
+  test("a live block held behind the replay lands live, without stale mempool numbers", () => {
+    const gate = new ReplayGate(plan());
+    gate.tick(0, NOW);
+    gate.addLive([
+      block(4, NOW + 1, { mempoolIncluded: 7, mempoolRemaining: 3 }),
+      block(5, NOW + 2),
+    ]);
+    const rest = [
+      ...gate.tick(5, NOW + 200),
+      ...gate.tick(5, NOW + 200),
+      ...gate.tick(5, NOW + 200),
+    ];
+    const b4 = rest.find((e) => e.type === "block" && e.height === 4) as BlockEvent;
+    expect(b4.timestamp).toBe(NOW + 195); // held ~200 s: rewritten so it still lands live
+    expect("mempoolIncluded" in b4).toBe(false);
   });
 
   test("skip hands back everything left, unrewritten", () => {

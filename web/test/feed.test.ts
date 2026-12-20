@@ -581,10 +581,12 @@ test("replay: a socket loss cancels it; the reconnect snapshot delivers unreleas
 
 test("replay: returning to a hidden tab skips to live", () => {
   const { docListeners } = stubEventTargets();
-  const { feed, received } = replayFeed();
+  const { feed, frames, received } = replayFeed();
   feed.start();
   latestSocket().message({ type: "snapshot", events: replaySnapshot() });
   fireFrame();
+  frames.frame(0);
+  frames.frame(0.1); // playing, then hidden: the frame clock froze
   docListeners.get("visibilitychange")?.();
   fireFrame();
   expect(heights(received)).toEqual([1, 2, 3, 4]);
@@ -603,4 +605,32 @@ test("without ?replay the snapshot dispatches whole, as before", () => {
   expect(heights(received)).toEqual([1, 2, 3, 4]);
   expect(feed.replaying).toBe(false);
   expect(frames.running).toBe(false);
+});
+
+test("replay: a link opened in a background tab still plays when first shown", () => {
+  const { docListeners } = stubEventTargets();
+  const { feed, frames, received } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  vi.advanceTimersByTime(20_000); // hidden: no frames ran
+  docListeners.get("visibilitychange")?.();
+  expect(feed.replaying).toBe(true);
+  frames.frame(0);
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2]);
+});
+
+test("replay: one left hidden for over a minute before it started skips to live", () => {
+  const { docListeners } = stubEventTargets();
+  const { feed, received } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  vi.advanceTimersByTime(61_000);
+  latestSocket().message({ type: "batch", events: [rAmbient] }); // the socket is healthy
+  docListeners.get("visibilitychange")?.();
+  fireFrame();
+  expect(feed.replaying).toBe(false);
+  expect(heights(received)).toEqual([1, 2, 3, 4]);
 });

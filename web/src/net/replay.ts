@@ -41,7 +41,6 @@ export function planReplay(events: GroveEvent[]): { backdrop: GroveEvent[]; step
 
   const backdrop: GroveEvent[] = [];
   const steps: ReplayStep[] = [];
-  const stepOfLauncher = new Map<string, { step: ReplayStep; index: number }>();
   const backdropFlags: GroveEvent[] = [];
   let prevTime = 0;
 
@@ -62,18 +61,11 @@ export function planReplay(events: GroveEvent[]): { backdrop: GroveEvent[]; step
     }
     const step = steps[steps.length - 1];
     if (e.type === "content-flag") {
-      // the verdict is already known: filter the art from its first frame
-      const target = stepOfLauncher.get(e.launcherId);
-      if (target) {
-        const sprout = target.step.events[target.index] as SproutEvent;
-        target.step.events[target.index] = { ...sprout, mediaFilter: e.mediaFilter };
-      } else {
-        backdropFlags.push(e);
-      }
+      // the verdict is already known: filter the NFT's held art from its first
+      // frame, and still dispatch the flag up front for any already shown
+      stampSprouts(steps, 0, e.launcherId, e.mediaFilter);
+      backdropFlags.push(e);
       return;
-    }
-    if (e.type === "sprout" && e.launcherId) {
-      stepOfLauncher.set(e.launcherId, { step, index: step.events.length });
     }
     step.events.push(e);
   });
@@ -81,24 +73,43 @@ export function planReplay(events: GroveEvent[]): { backdrop: GroveEvent[]; step
   return { backdrop: [...backdrop, ...backdropFlags], steps };
 }
 
-/** A replayed event as released: blocks read as just arrived (the final one
- *  keeps its real time) and lose their stale mempool numbers. */
+/** Stamp `mediaFilter` onto every sprout of `launcherId` in `steps[from..]`. */
+function stampSprouts(
+  steps: ReplayStep[],
+  from: number,
+  launcherId: string,
+  mediaFilter: SproutEvent["mediaFilter"]
+): void {
+  for (let i = from; i < steps.length; i++) {
+    const events = steps[i].events;
+    events.forEach((e, j) => {
+      if (e.type === "sprout" && e.launcherId === launcherId) events[j] = { ...e, mediaFilter };
+    });
+  }
+}
+
+/** The youngest the themes' live gate (120 s in grove, farm and mine) allows,
+ *  with a margin: a final block older than this is rewritten too, or the
+ *  replay's last block would land without its arrival. */
+export const REAL_TIME_MAX_AGE_S = 90;
+
+/** A held event as released: blocks read as just arrived and lose their stale
+ *  mempool numbers. The final one keeps its real time while that is still
+ *  young enough to land live (so the board's LAST BLOCK stays honest). */
 export function asReplayed(e: GroveEvent, nowS: number, final: boolean): GroveEvent {
   if (e.type !== "block") return e;
   const { mempoolIncluded: _included, mempoolRemaining: _remaining, ...rest } = e;
-  return final ? rest : { ...rest, timestamp: Math.max(e.timestamp, nowS - LIVE_AGE_S) };
+  if (final && nowS - e.timestamp <= REAL_TIME_MAX_AGE_S) return rest;
+  return { ...rest, timestamp: Math.max(e.timestamp, nowS - LIVE_AGE_S) };
 }
 
 /** Holds the replay's steps and releases them as the clock passes each one. */
 export class ReplayGate {
   private elapsed = 0;
   private next = 0;
-  private readonly replayCount: number;
   private shownTime: number | null = null;
 
-  constructor(private readonly steps: ReplayStep[]) {
-    this.replayCount = steps.length;
-  }
+  constructor(private readonly steps: ReplayStep[]) {}
 
   /** Advance by `dt` seconds; returns the events now due, in order. */
   tick(dt: number, nowS: number): GroveEvent[] {
@@ -108,12 +119,9 @@ export class ReplayGate {
       const i = this.next++;
       const step = this.steps[i];
       this.shownTime = step.blockTime;
-      if (i < this.replayCount) {
-        const final = i === this.replayCount - 1;
-        for (const e of step.events) out.push(asReplayed(e, nowS, final));
-      } else {
-        out.push(...step.events); // live events that arrived during the replay
-      }
+      // live steps too: one held behind the replay is as stale as a replayed one
+      const final = i === this.steps.length - 1;
+      for (const e of step.events) out.push(asReplayed(e, nowS, final));
     }
     return out;
   }
@@ -131,7 +139,7 @@ export class ReplayGate {
       if (e.type === "content-flag") {
         // never held: art already on screen is filtered now, and a sprout
         // still waiting here is stamped so it lands filtered
-        this.stampHeld(e.launcherId, e.mediaFilter);
+        stampSprouts(this.steps, this.next, e.launcherId, e.mediaFilter);
         through.push(e);
         continue;
       }
@@ -147,20 +155,16 @@ export class ReplayGate {
     return through;
   }
 
-  private stampHeld(launcherId: string, mediaFilter: SproutEvent["mediaFilter"]): void {
-    for (let i = this.next; i < this.steps.length; i++) {
-      const events = this.steps[i].events;
-      events.forEach((e, j) => {
-        if (e.type === "sprout" && e.launcherId === launcherId) events[j] = { ...e, mediaFilter };
-      });
-    }
-  }
-
   /** Everything not yet released, unrewritten (lands as quiet history). */
   skip(): GroveEvent[] {
     const rest = this.steps.slice(this.next).flatMap((s) => s.events);
     this.next = this.steps.length;
     return rest;
+  }
+
+  /** The clock has moved: some frame has run since the replay began. */
+  get started(): boolean {
+    return this.elapsed > 0;
   }
 
   get done(): boolean {
