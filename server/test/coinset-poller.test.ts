@@ -287,3 +287,93 @@ test("awaits an async onBlock so blocks are processed in order", async () => {
   await poller.tick();
   expect(order).toEqual([0, 1, 2]);
 });
+
+// ---- resuming from restored history ----
+
+const knownOf = (rpc: FakeRpc, from: number, to: number) =>
+  new Map(
+    Array.from({ length: to - from + 1 }, (_, i) => [
+      from + i,
+      rpc.blocks.get(from + i)!.headerHash,
+    ])
+  );
+
+test("resume picks up after the restored tip, with no backfill on top", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 104 }, (_, i) => ({ h: i, hash: `h${i}` })));
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, {
+    backfillBlocks: 50,
+    resume: { lastHeight: 100, known: knownOf(rpc, 90, 100) },
+  });
+  await poller.tick();
+  expect(sink.blocks.map((b) => b.height)).toEqual([101, 102, 103]);
+});
+
+test("a reorg while the server was down is found from the resumed hashes", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 101 }, (_, i) => ({ h: i, hash: `h${i}` })));
+  const known = knownOf(rpc, 95, 100);
+  known.set(99, "old99");
+  known.set(100, "old100"); // what we saw before going down; the chain moved on
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, {
+    backfillBlocks: 50,
+    resume: { lastHeight: 100, known },
+  });
+  rpc.chain([{ h: 101, hash: "h101" }]);
+  await poller.tick();
+  await poller.tick();
+  expect(sink.reorgs).toEqual([99]);
+  expect(sink.blocks.map((b) => b.headerHash)).toEqual(["h99", "h100", "h101"]);
+});
+
+test("a gap longer than the backfill clears history and backfills as on a fresh start", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 400 }, (_, i) => ({ h: i, hash: `h${i}` })));
+  const sink = collect();
+  const onGap = vi.fn();
+  const poller = new CoinsetPoller(
+    rpc,
+    { ...sink.handlers, onGap },
+    { backfillBlocks: 5, resume: { lastHeight: 100, known: knownOf(rpc, 95, 100) } }
+  );
+  await poller.tick();
+  expect(onGap).toHaveBeenCalledTimes(1);
+  expect(sink.blocks.map((b) => b.height)).toEqual([395, 396, 397, 398, 399]);
+});
+
+test("a reorg of the restored tip is found when the resumed hashes have holes (non-transaction blocks)", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 102 }, (_, i) => ({ h: i, hash: `h${i}` })));
+  // only transaction blocks reach history: every third height
+  const known = new Map<number, string>([
+    [90, "h90"],
+    [93, "h93"],
+    [96, "h96"],
+    [99, "old99"], // the tip we saw before going down, since reorged out
+  ]);
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, {
+    backfillBlocks: 50,
+    resume: { lastHeight: 99, known },
+  });
+  await poller.tick();
+  await poller.tick();
+  expect(sink.reorgs).toEqual([97]);
+  expect(sink.blocks.map((b) => b.height)).toEqual([97, 98, 99, 100, 101]);
+});
+
+test("a reorg deeper than memory re-anchors near the peak instead of walking from genesis", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 102 }, (_, i) => ({ h: i, hash: `h${i}` })));
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, {
+    backfillBlocks: 5,
+    resume: { lastHeight: 100, known: new Map([[100, "old100"]]) },
+  });
+  await poller.tick();
+  await poller.tick();
+  expect(sink.reorgs).toEqual([0]);
+  expect(Math.min(...sink.blocks.map((b) => b.height))).toBeGreaterThanOrEqual(96);
+});

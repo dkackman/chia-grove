@@ -177,3 +177,42 @@ test("a stale price is left out of a new client's snapshot", () => {
   hub.add(socket);
   expect(socket.parsed()[1]).toEqual({ type: "snapshot", events: [] });
 });
+
+test("onHistory gets the published history, never ambient or price", () => {
+  const seen: GroveEvent[][] = [];
+  const hub = new Hub(new RingBuffer<GroveEvent>(10), "1.0.0", { onHistory: (e) => seen.push(e) });
+  hub.publish([blockEvent(1), ambientEvent]);
+  hub.publish([ambientEvent]);
+  hub.publish([{ type: "price", usd: 1, change24h: null, at: 1 }]);
+  expect(seen).toEqual([[blockEvent(1)]]);
+});
+
+test("restore fills the snapshot without sending or recording", () => {
+  const seen: GroveEvent[][] = [];
+  const hub = new Hub(new RingBuffer<GroveEvent>(10), "1.0.0", { onHistory: (e) => seen.push(e) });
+  const early = new FakeSocket();
+  hub.add(early);
+  hub.restore([blockEvent(1), blockEvent(2)]);
+  expect(seen).toEqual([]);
+  expect(early.sent).toHaveLength(2); // hello + its (empty) snapshot, nothing more
+  const late = new FakeSocket();
+  hub.add(late);
+  const snapshot = late.parsed()[1] as { events: GroveEvent[] };
+  expect(snapshot.events).toEqual([blockEvent(1), blockEvent(2)]);
+});
+
+test("forget empties the history and tells connected clients to drop theirs", () => {
+  const hub = makeHub();
+  const early = new FakeSocket();
+  hub.add(early);
+  hub.restore([blockEvent(1), blockEvent(2)]);
+  hub.forget();
+  expect(early.parsed().at(-1)).toEqual({
+    type: "batch",
+    events: [{ type: "reorg", forkHeight: 0 }],
+  });
+  const late = new FakeSocket();
+  hub.add(late);
+  const snapshot = late.parsed()[1] as { events: GroveEvent[] };
+  expect(snapshot.events).toEqual([{ type: "reorg", forkHeight: 0 }]);
+});
