@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import {
   drawFrame,
   noteLoadEnd,
+  noteBeat,
   noteFocus,
   noteLoadStart,
   pendingLoads,
@@ -48,7 +49,17 @@ test("publishStats increments frames and copies render counts", () => {
     textures: 4,
     pendingLoads: base,
     focusedHeight: null,
+    beat: null,
   });
+});
+
+test("noteBeat is published with the next frame's stats", () => {
+  noteBeat("whale");
+  publishStats(fakeRenderer(1, 1));
+  expect(readStats()!.beat).toBe("whale");
+  noteBeat(null);
+  publishStats(fakeRenderer(1, 1));
+  expect(readStats()!.beat).toBeNull();
 });
 
 test("noteFocus is published with the next frame's stats", () => {

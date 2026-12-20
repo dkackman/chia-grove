@@ -1,4 +1,6 @@
 import { GroveFeed } from "./net/feed.js";
+import { MomentDirector } from "./moments/director.js";
+import { MomentCaption } from "./moments/caption.js";
 import { withReplayParam } from "./net/replay.js";
 import { Soundscape, type SoundState } from "./sound/soundscape.js";
 import {
@@ -190,6 +192,18 @@ function wireDeepLink(handle: VisualizationHandle): void {
   });
 }
 
+/** Live moments: a caption for every one the director plays, and the theme's camera beat. */
+function wireMoments(handle: VisualizationHandle): void {
+  const director = new MomentDirector();
+  const caption = new MomentCaption(document.getElementById("moment"));
+  feed.onEvent((event) => {
+    const moment = director.accept(event, Date.now() / 1000, feed.catchingUp);
+    if (!moment) return;
+    caption.show(moment);
+    handle.playMoment?.(moment);
+  });
+}
+
 // A chunk that fails to load is almost always a stale tab after a deploy (its
 // hashed scene chunk is gone) — reload once for the fresh HTML; if that also
 // fails, say so instead of looping.
@@ -205,6 +219,7 @@ entry.load().then(
     const handle = theme.start(canvas, feed);
     if (!handle.selfManagedInput) attachPicker(canvas, handle);
     wireDeepLink(handle);
+    wireMoments(handle);
     feed.onEvent((event) => blockConsole.handle(event));
     feed.start();
   },

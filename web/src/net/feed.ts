@@ -117,6 +117,11 @@ export class GroveFeed {
     else this.drainWaiters.push(fn);
   }
 
+  /** True while a snapshot (first, reconnect or demo backlog) is still being dispatched. */
+  get catchingUp(): boolean {
+    return this.awaitingCaughtUp;
+  }
+
   onEvent(listener: (event: GroveEvent) => void): void {
     this.listeners.push(listener);
   }

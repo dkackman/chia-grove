@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import type { SproutEvent } from "@grove/shared";
+import type { MomentEvent, SproutEvent } from "@grove/shared";
 import type { GroveFeed } from "../net/feed.js";
 
 /**
@@ -30,6 +30,12 @@ export interface VisualizationHandle {
    * longer holds that block.
    */
   focusHeight?(height: number): boolean;
+  /**
+   * A live moment (whale, fee spike, mint wave) was seen: play a camera beat
+   * on its block. Returns false when the theme declines: reduced motion, a
+   * deep-link focus, recent input, or the theme's own busy state.
+   */
+  playMoment?(moment: MomentEvent): boolean;
   /** The theme reads `?height=` / `?block=` itself at start, so main.ts must not act on it too. */
   readsHeightLink?: boolean;
   setHovered?(object: THREE.Object3D | null, instanceId: number | undefined): void;
