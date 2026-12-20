@@ -23,8 +23,11 @@ import {
   narrowRowText,
   sameViewRow,
   toViewRows,
+  tradeShown,
+  tradeSpan,
   viewRowAt,
 } from "./rows.js";
+import { TRADE_INK } from "../shared/trades.js";
 import type { DisplayRow, ViewRow } from "./rows.js";
 import { fitDistance } from "./fit.js";
 import { BlockDetail, type DetailStatus } from "./detail.js";
@@ -187,6 +190,12 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
     );
   const WIDE_MARK_COL = HEIGHT_COLS - 1;
 
+  // a traded spend's TRADED word, inked coral (plain on every other line)
+  const TRADE_TINT = inkTint(TRADE_INK);
+  const [TRADE_FROM, TRADE_TO] = tradeSpan(narrow);
+  const inkTrade = (r: number, row: DisplayRow | null) =>
+    ledger.tintCells(r, TRADE_FROM, TRADE_TO, row && tradeShown(row, narrow) ? TRADE_TINT : null);
+
   /** The line drawn at ledger row `r` (the narrow board's top row is sticky). */
   const lineAt = (r: number) => viewRowAt(viewRows, scrollOffset, r, narrow);
 
@@ -195,6 +204,7 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
       if (detailMessage !== null) {
         ledger.setRow(r, r === 0 ? detailMessage : "", instant);
         ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
+        inkTrade(r, null);
         if (!narrow) inkMark(r, WIDE_MARK_COL, null);
         continue;
       }
@@ -202,10 +212,12 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
       if (view?.type === "block") {
         ledger.setRow(r, blockRowText(view.height, view.spends), instant);
         ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
+        inkTrade(r, null);
         // the narrow block line's ▸ follows its height (blockRowText)
         inkMark(r, String(view.height).length, view.height);
       } else if (view) {
         const row = view.row;
+        inkTrade(r, row);
         if (narrow) {
           ledger.setRow(r, narrowRowText(row), instant);
           ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, KIND_TINT[row.kind]);
@@ -221,6 +233,7 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
       } else {
         ledger.clearRow(r);
         ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
+        inkTrade(r, null);
         if (!narrow) inkMark(r, WIDE_MARK_COL, null);
       }
     }
