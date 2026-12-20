@@ -1,12 +1,26 @@
 import * as THREE from "three";
-import type { BlockEvent, GroveEvent, SproutEvent } from "@grove/shared";
+import type { BlockEvent, GroveEvent, MomentEvent, SproutEvent } from "@grove/shared";
 import type { GroveFeed } from "../../net/feed.js";
 import type { XZ } from "../shared/util.js";
 import { createRenderLoop } from "../shared/render-loop.js";
 import { createOrbitControl } from "../shared/orbit.js";
 import { createPortraitFraming } from "../shared/portrait.js";
 import { createPostFx } from "../shared/postfx.js";
-import { chunkPosition, spiralRadius, BlockCursor, MAX_BLOCK_SLOTS } from "./layout.js";
+import {
+  chunkElevation,
+  chunkPosition,
+  spiralRadius,
+  BlockCursor,
+  MAX_BLOCK_SLOTS,
+} from "./layout.js";
+import {
+  applyBeatPose,
+  beatInputs,
+  CameraBeat,
+  orbitBeatPose,
+  type Pose,
+} from "../shared/camera-beat.js";
+import { noteBeat } from "../shared/test-hook.js";
 import { createMineSky } from "./sky.js";
 import { createWater } from "./water.js";
 import { createClouds } from "./clouds.js";
@@ -126,7 +140,16 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
   let camDist = MIN_CAM_DIST;
   // upright phones: wider lens and a longer stand-off, so the whole disc still fits
   const framing = createPortraitFraming(camera);
+  // a live moment's camera beat: a close look at its block's cell
+  const beat = new CameraBeat();
+  beatInputs(canvas, beat);
+  const beatTarget = new THREE.Vector3();
+  const beatPose: Pose = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  const baseLook = new THREE.Vector3(0, 3, 0);
+  let sceneT = 0;
+
   function update(dt: number, t: number): void {
+    sceneT = t;
     const far = framing();
     // Reduced-motion: frame the full island statically (no per-block dolly, in
     // keeping with the fixed angle below). Otherwise ease toward the current
@@ -145,7 +168,22 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
       (camDist * 0.7 + (reducedMotion ? 0 : Math.sin(t * 0.04) * 1.2)) * far.height,
       Math.sin(angle) * radius
     );
-    camera.lookAt(0, 3, 0);
+    camera.lookAt(baseLook);
+    const beatIndex = beat.height === null ? undefined : cursor.indexOfHeight(beat.height);
+    if (beatIndex !== undefined) {
+      const chunk = chunkPosition(beatIndex);
+      beatTarget.set(chunk.x, chunkElevation(chunk) + 1, chunk.z);
+    }
+    const beatW = beat.update(t, beatIndex !== undefined);
+    noteBeat(beat.kind);
+    if (beatW > 0) {
+      applyBeatPose(
+        camera,
+        baseLook,
+        orbitBeatPose(beatTarget, camera.position, 14, 9, beatPose),
+        beatW
+      );
+    }
 
     weather.update(dt);
     sky.setWeather(weather.level);
@@ -175,6 +213,11 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
       /** how far the spiral has populated (≤ MAX_BLOCK_SLOTS) */
       filledBlocks: () => cursor.filled,
       /** where the block at `height` stands, if the island still holds it */
+      /** Start a moment's beat unless reduced motion or `busy` (a deep-link focus showing). */
+      playMoment: (moment: MomentEvent, busy: boolean): boolean => {
+        if (reducedMotion || busy) return false;
+        return beat.request(moment.kind, moment.height, sceneT);
+      },
       chunkOfHeight: (height: number) => {
         const index = cursor.indexOfHeight(height);
         return index === undefined ? undefined : chunkPosition(index);

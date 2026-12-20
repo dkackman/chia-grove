@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { MomentEvent } from "@grove/shared";
 import type { Visualization } from "../types.js";
 import { glowTexture } from "../shared/textures.js";
 import { createRenderLoop } from "../shared/render-loop.js";
@@ -26,7 +27,8 @@ import { blockAgeSeconds, contiguousBand, isReplayBlock, RowPlanner } from "./ro
 import { WinPennants } from "./win-pennants.js";
 import { FocusFlag } from "./focus-flag.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
-import { noteFocus } from "../shared/test-hook.js";
+import { noteBeat, noteFocus } from "../shared/test-hook.js";
+import { applyBeatPose, beatInputs, CameraBeat, type Pose } from "../shared/camera-beat.js";
 import {
   localHour,
   rainAmount,
@@ -168,6 +170,16 @@ export const farm: Visualization = {
       return true;
     }
 
+    // a live moment's camera beat: low over the block's row, looking along it
+    const beat = new CameraBeat();
+    beatInputs(canvas, beat);
+    const beatPose: Pose = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+    const baseLook = new THREE.Vector3(0, 2.4, -6);
+    function playMoment(moment: MomentEvent): boolean {
+      if (reducedMotion || focus.height !== null) return false;
+      return beat.request(moment.kind, moment.height, clockT);
+    }
+
     feed.onEvent((event) => {
       switch (event.type) {
         case "block": {
@@ -252,7 +264,16 @@ export const farm: Visualization = {
         (11 + Math.sin(t * 0.05) * 0.6) * far.height,
         ltZ + dx * sinA + dz * cosA
       );
-      camera.lookAt(0, 2.4, -6);
+      camera.lookAt(baseLook);
+      const beatRow = beat.height === null ? undefined : rows.rowOfHeight(beat.height);
+      if (beatRow !== undefined) {
+        const z = rowZ(beatRow);
+        beatPose.look.set(0, 0.5, z);
+        beatPose.pos.set(3, 6, z + 9);
+      }
+      const beatW = beat.update(t, beatRow !== undefined);
+      noteBeat(beat.kind);
+      applyBeatPose(camera, baseLook, beatPose, beatW);
 
       weather.update(dt);
       sky.setWeather(weather.level);
@@ -281,6 +302,7 @@ export const farm: Visualization = {
       metaFor: (object, instanceId) => crops.metaFor(object, instanceId),
       setHovered: (object, instanceId) => crops.setHovered(object, instanceId),
       focusHeight,
+      playMoment,
     };
   },
 };

@@ -89,6 +89,7 @@ export const grove: Visualization = {
       metaFor: (object, instanceId) => flora.metaFor(object, instanceId),
       setHovered: (object, instanceId) => flora.setHovered(object, instanceId),
       focusHeight: (height) => runtime.focusHeight(height),
+      playMoment: (moment) => runtime.playMoment(moment),
     };
   },
 };

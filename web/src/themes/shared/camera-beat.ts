@@ -127,6 +127,27 @@ export function blendPose(base: Pose, beat: Pose, w: number, out: Pose): Pose {
   return out;
 }
 
+const scratchBase: Pose = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+const scratchOut: Pose = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+
+/**
+ * Move a camera already placed for the frame (looking at `baseLook`) `w` of
+ * the way to `beat`. Nothing happens at weight 0.
+ */
+export function applyBeatPose(
+  camera: THREE.Camera,
+  baseLook: THREE.Vector3,
+  beat: Pose,
+  w: number
+): void {
+  if (w <= 0) return;
+  scratchBase.pos.copy(camera.position);
+  scratchBase.look.copy(baseLook);
+  blendPose(scratchBase, beat, w, scratchOut);
+  camera.position.copy(scratchOut.pos);
+  camera.lookAt(scratchOut.look);
+}
+
 /**
  * A close look at `target` from the camera's side: `dist` from it on the
  * ground plane, along the bearing to `camPos`, and `up` above it.

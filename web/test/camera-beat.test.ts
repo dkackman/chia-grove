@@ -5,6 +5,7 @@ import {
   CameraBeat,
   INPUT_QUIET_S,
   PARK_S,
+  applyBeatPose,
   blendPose,
   orbitBeatPose,
 } from "../src/themes/shared/camera-beat.js";
@@ -108,4 +109,17 @@ test("orbitBeatPose stands dist away on the camera's side, up above, looking at 
   expect(out.pos.z).toBeCloseTo(5);
   expect(out.pos.y).toBeCloseTo(7);
   expect(out.look.toArray()).toEqual([5, 1, 5]);
+});
+
+test("applyBeatPose leaves the camera alone at weight 0 and takes the beat pose at 1", () => {
+  const cam = new THREE.PerspectiveCamera();
+  cam.position.set(30, 10, 0);
+  const beatPose = { pos: new THREE.Vector3(5, 4, 0), look: new THREE.Vector3(0, 1, 0) };
+  applyBeatPose(cam, new THREE.Vector3(0, 2, 0), beatPose, 0);
+  expect(cam.position.toArray()).toEqual([30, 10, 0]);
+  applyBeatPose(cam, new THREE.Vector3(0, 2, 0), beatPose, 1);
+  expect(cam.position.toArray()).toEqual([5, 4, 0]);
+  const dir = new THREE.Vector3();
+  cam.getWorldDirection(dir);
+  expect(dir.x).toBeLessThan(0); // looking back toward the origin
 });
