@@ -16,6 +16,13 @@ export class RingBuffer<T> {
     if (this.size < this.capacity) this.size++;
   }
 
+  /** Forget everything held. */
+  clear(): void {
+    this.items = [];
+    this.head = 0;
+    this.size = 0;
+  }
+
   /** Visit every held item, oldest first, without copying. */
   *[Symbol.iterator](): IterableIterator<T> {
     const start = this.size < this.capacity ? 0 : this.head;

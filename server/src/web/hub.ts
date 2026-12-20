@@ -24,8 +24,16 @@ export class Hub {
 
   constructor(
     private readonly buffer: RingBuffer<GroveEvent>,
-    private readonly appVersion: string
+    private readonly appVersion: string,
+    /** `onHistory` sees every published history event (not ambient or price) —
+     *  the persistent history's feed. */
+    private readonly opts: { onHistory?: (events: GroveEvent[]) => void } = {}
   ) {}
+
+  /** Put history restored from disk back in the buffer: no send, no record. */
+  restore(events: GroveEvent[]): void {
+    for (const event of events) this.buffer.push(event);
+  }
 
   add(socket: WireSocket): void {
     if (socket.readyState !== OPEN) return;
@@ -54,13 +62,18 @@ export class Hub {
 
   publish(events: GroveEvent[]): void {
     if (events.length === 0) return;
+    const history: GroveEvent[] = [];
     for (const event of events) {
       // ambient and price are sticky state, not history: only the latest rides
       // along in a new client's snapshot, so they never crowd the ring buffer
       if (event.type === "ambient") this.lastAmbient = event;
       else if (event.type === "price") this.lastPrice = event;
-      else this.buffer.push(event);
+      else {
+        this.buffer.push(event);
+        history.push(event);
+      }
     }
+    if (history.length > 0) this.opts.onHistory?.(history);
     // One framed message per publish call (one stringify, one send per client).
     // Ambient/price are published on their own and stay droppable under
     // backpressure; block/reorg batches are only dropped by terminating a dead socket.

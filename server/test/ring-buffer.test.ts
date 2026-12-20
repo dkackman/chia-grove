@@ -51,3 +51,12 @@ test("iterating yields items oldest-first, matching snapshot, before and after w
   expect([...buf]).toEqual([2, 3, 4]);
   expect([...buf]).toEqual(buf.snapshot());
 });
+
+test("clear empties it, and it fills again from the start", () => {
+  const b = new RingBuffer<number>(3);
+  for (const n of [1, 2, 3, 4]) b.push(n);
+  b.clear();
+  expect(b.snapshot()).toEqual([]);
+  b.push(9);
+  expect(b.snapshot()).toEqual([9]);
+});
