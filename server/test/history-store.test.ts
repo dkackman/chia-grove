@@ -124,3 +124,16 @@ test("damage inside the event pages is found at open, moved aside, and the next 
   reopened.append([block(1)], mediaOf);
   expect(reopened.load().events).toEqual([block(1)]);
 });
+
+test("a v7 file loads under v8 (v8 only adds optional fields); v6 and v9 load empty", () => {
+  const rows = (from: number, to: number) => {
+    const path = tempPath();
+    const old = HistoryStore.open(path, 10, { protocol: from })!;
+    old.append([block(1)], mediaOf);
+    old.close();
+    return HistoryStore.open(path, 10, { protocol: to })!.load().events;
+  };
+  expect(rows(7, 8)).toEqual([block(1)]);
+  expect(rows(6, 8)).toEqual([]);
+  expect(rows(9, 8)).toEqual([]);
+});
