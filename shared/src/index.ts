@@ -36,8 +36,8 @@ export interface BlockEvent {
   mempoolIncluded?: number;
   mempoolRemaining?: number;
   // The blocks won since the previous transaction block, oldest first, ending
-  // with this one. Absent when unknown (a fallback block, the first block
-  // after a backfill anchor).
+  // with this one. Absent when unknown (a /block lookup whose walk back
+  // failed, history from before v8).
   rewards?: BlockWin[];
 }
 

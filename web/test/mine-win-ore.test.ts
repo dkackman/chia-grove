@@ -39,3 +39,11 @@ test("a reorg clears the invalidated blocks' ore; a lapped slot clears its old o
   ore.clearIds(new Set(["win:10:10"]));
   expect(ore.count).toBe(1);
 });
+
+test("the gem ring holds a full spiral of mainnet blocks (about 3 wins each) without dropping any", () => {
+  const ore = new WinOre(new THREE.Scene());
+  for (let h = 0; h < 200; h++)
+    for (const spec of oreFor(h, [win(h * 3), win(h * 3 + 1), win(h * 3 + 2)]))
+      ore.place(spec, h, chunk, seat);
+  expect(ore.count).toBe(600);
+});

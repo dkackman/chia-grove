@@ -2,11 +2,11 @@ import * as THREE from "three";
 import type { BlockWin } from "@grove/shared";
 import type { XZ } from "../shared/util.js";
 import { isSolo, winColor } from "../shared/winners.js";
-import { cellLocal, chunkElevation, type Seat } from "./layout.js";
+import { MAX_BLOCK_SLOTS, cellLocal, chunkElevation, type Seat } from "./layout.js";
 
 /** Ore blocks a block shows at most (a long run of non-transaction blocks). */
 export const ORE_PER_BLOCK = 4;
-const CAP = 400; // two full laps of the 200-slot spiral's usual one-win blocks
+const CAP = MAX_BLOCK_SLOTS * ORE_PER_BLOCK; // a full spiral, every block at its most wins
 
 export interface OreSpec {
   /** seat key, so a lapped slot's stale ore is cleared with its other specials */

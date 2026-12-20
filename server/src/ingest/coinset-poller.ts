@@ -1,6 +1,7 @@
 import type { BlockInfo, ChainHandlers, ChainSource, RpcView } from "./types.js";
 import type { BlockWin } from "@grove/shared";
 import { log } from "../logger.js";
+import { winnersBefore } from "./winners.js";
 
 export interface PollerOptions {
   pollIntervalMs?: number;
@@ -23,6 +24,9 @@ export class CoinsetPoller implements ChainSource {
   private running = false;
   /** winners of the non-transaction blocks since the last transaction block */
   private wins: BlockWin[] = [];
+  /** each recently processed height's win, and whether it was a transaction
+   *  block — so a reorg can rebuild `wins` as of its fork */
+  private recent = new Map<number, { win: BlockWin; tx: boolean }>();
   private reorgsThisTick = 0;
   /** Resumed, and the first tick hasn't yet checked how far the chain moved. */
   private checkGap = false;
@@ -133,10 +137,20 @@ export class CoinsetPoller implements ChainSource {
     }
     if (this.lastHeight < 0) {
       this.wins = [];
+      this.recent.clear();
       this.lastHeight = Math.max(-1, state.peakHeight - this.backfill);
       if (this.lastHeight >= 0) {
         const anchor = await this.rpc.getBlockInfo(this.lastHeight);
         this.known.set(anchor.height, anchor.headerHash);
+        if (anchor.timestamp === null) {
+          // the anchor and the non-transaction blocks before it belong to the
+          // next transaction block's list, as /block/:height would give it
+          const own = { height: anchor.height, farmer: anchor.farmer, pool: anchor.pool };
+          this.wins = await winnersBefore(this.rpc, anchor.height).then(
+            (earlier) => [...earlier, own],
+            () => [own]
+          );
+        }
       }
     }
     await this.walkTo(state.peakHeight);
@@ -168,10 +182,11 @@ export class CoinsetPoller implements ChainSource {
         // reorg deeper than our memory: reset and re-backfill next tick
         this.known.clear();
         this.wins = [];
+        this.recent.clear();
         this.lastHeight = -1;
         return;
       }
-      this.wins = this.wins.filter((w) => w.height <= fork);
+      this.rewindWins(fork);
       for (const h of [...this.known.keys()]) {
         if (h > fork) this.known.delete(h);
       }
@@ -203,9 +218,30 @@ export class CoinsetPoller implements ChainSource {
     } else {
       this.wins.push(win);
     }
+    this.recent.set(height, { win, tx: info.timestamp !== null });
+    while (this.recent.size > KNOWN_HASHES) this.recent.delete(Math.min(...this.recent.keys()));
     this.known.set(height, info.headerHash);
     this.trimKnown();
     this.lastHeight = height;
+  }
+
+  /**
+   * After a reorg to `fork`: the wins waiting for the next transaction block
+   * are the non-transaction blocks after the last transaction block at or
+   * below the fork. (Those before an orphaned transaction block were spent on
+   * it, so they are rebuilt from `recent`, not from `wins`.)
+   */
+  private rewindWins(fork: number): void {
+    for (const h of [...this.recent.keys()]) if (h > fork) this.recent.delete(h);
+    const kept = [...this.recent].filter(([h]) => h <= fork).sort((a, b) => a[0] - b[0]);
+    let start = 0;
+    for (let i = kept.length - 1; i >= 0; i--) {
+      if (kept[i]![1].tx) {
+        start = i + 1;
+        break;
+      }
+    }
+    this.wins = kept.slice(start).map(([, e]) => e.win);
   }
 
   /**

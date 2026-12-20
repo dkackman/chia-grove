@@ -25,6 +25,6 @@ Entry point: `shared/src/index.ts`
 
 Protocol v8 is additive over v7:
 
-- `BlockEvent.rewards?: BlockWin[]`: who won this block and the non-transaction blocks since the previous transaction block, oldest first, this block last. Each `BlockWin` is `{ height, farmer, pool }`, the reward puzzle hashes from that block's record. Solo is `farmer === pool`; the pool hash names a farm (usually a plot NFT's singleton), never a pool operator. It is absent when unknown (a fallback block, the first block after a backfill anchor).
+- `BlockEvent.rewards?: BlockWin[]`: who won this block and the non-transaction blocks since the previous transaction block, oldest first, this block last. Each `BlockWin` is `{ height, farmer, pool }`, the reward puzzle hashes from that block's record. Solo is `farmer === pool`; the pool hash names a farm (usually a plot NFT's singleton), never a pool operator. It is absent when unknown (a `/block` lookup whose walk back failed, history from before v8).
 - `SproutEvent.trade?: true`: the spend settles an offer (its coin, or its CAT/NFT inner puzzle, is settlement payments).
 - `MomentEvent { type: "moment"; kind: string; height; coinId?; amount?; count? }`: `kind` is open, and clients ignore kinds they don't know. `SeenBlocks` orphans a moment by height like a sprout.

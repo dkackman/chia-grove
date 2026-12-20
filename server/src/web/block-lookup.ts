@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
-import type { BlockEvent, BlockWin, GroveEvent } from "@grove/shared";
+import type { BlockEvent, GroveEvent } from "@grove/shared";
 import type { RpcView } from "../ingest/types.js";
 import type { CatRegistry } from "../classify/cats.js";
 import type { MediaIndex } from "./media-index.js";
 import { classifyBlock } from "../classify/classify.js";
 import { RateLimiter } from "./rate-limiter.js";
+import { winnersBefore } from "../ingest/winners.js";
 
 // Lower than /img's per-IP ceiling: a block lookup is heavier — one RPC round
 // trip plus a possible paid Vision SafeSearch call per never-before-seen NFT,
@@ -93,21 +94,4 @@ export function registerBlockLookup(
       return { events: [emptyBlockEvent(height)] };
     }
   });
-}
-
-/** At most this many non-transaction blocks are walked back (mainnet: ~2 between transaction blocks). */
-const MAX_WALK_BACK = 32;
-
-/**
- * The winners of the non-transaction blocks just before `height`, oldest
- * first: the same list the poller collects for a transaction block.
- */
-async function winnersBefore(rpc: RpcView, height: number): Promise<BlockWin[]> {
-  const wins: BlockWin[] = [];
-  for (let h = height - 1; h >= 0 && h >= height - MAX_WALK_BACK; h--) {
-    const info = await rpc.getBlockInfo(h);
-    if (info.timestamp !== null) break;
-    wins.unshift({ height: h, farmer: info.farmer, pool: info.pool });
-  }
-  return wins;
 }

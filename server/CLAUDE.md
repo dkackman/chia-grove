@@ -7,7 +7,8 @@ Node/Fastify process that polls the Chia blockchain, classifies coin spends, fil
 - **`CoinsetPoller`** (`src/ingest/`) polls `coinset.org` on `POLL_INTERVAL_MS` (default 10 s) via `coinsetView`, which wraps `chia-wallet-sdk`'s `RpcClient`. Each tick first tries a direct `getBlockRecordByHeight` lookup for the next height (`tryGetBlockInfo`, the poller's "fast forward" path) and only falls back to `getBlockchainState` when that height isn't mined yet — this elides most `getBlockchainState` calls, since blocks land roughly every 18.75s. Set `LOG_LEVEL=debug` to see per-call method/args/latency logging from `coinsetView`.
   - **Block winners.** Every block record (transaction block or not) names its winner: `farmerPuzzleHash` and `poolPuzzleHash`, which `BlockInfo` carries as hex.
     - The poller collects the winners of non-transaction blocks and hands the next transaction block `rewards: [...those, its own]` in `BlockData`. The list is committed only after `onBlock` succeeds, so a retry never lists a win twice.
-    - A reorg drops wins above the fork; a reset (gap, deep reorg, fresh anchor) drops them all.
+    - A reorg rebuilds the waiting wins from `recent` (each processed height's win and whether it was a transaction block): the non-transaction blocks after the last transaction block at or below the fork. A tip transaction block that is replaced therefore keeps the non-transaction blocks before it.
+    - A fresh anchor that is not a transaction block seeds the list with itself and the blocks before it (`winnersBefore`, `src/ingest/winners.ts`, which `/block/:height` shares). A reset (gap, deep reorg) drops everything.
     - `/block/:height` (`block-lookup.ts`) walks back over the non-transaction blocks (at most 32) to build the same list, and leaves it off if that walk fails.
     - Don't use `rewardClaimsIncorporated`: it lags, because a transaction block claims the _previous_ transaction block's rewards.
 

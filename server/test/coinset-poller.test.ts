@@ -442,3 +442,29 @@ test("a failed onBlock, retried, doesn't list any win twice", async () => {
   await poller.tick();
   expect(winHeights(sink.blocks.at(-1)!)).toEqual([11, 12, 13]);
 });
+
+test("a reorg of the tip transaction block keeps the winners of the non-transaction blocks before it", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 14 }, (_, h) => ({ h, hash: `h${h}`, tx: h <= 10 || h === 13 })));
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, { backfillBlocks: 4 }); // anchor 9
+  await poller.tick(); // 10 [10], 13 [11, 12, 13]
+  rpc.chain([
+    { h: 13, hash: "h13b", farmer: "f13b" },
+    { h: 14, hash: "h14" },
+  ]);
+  await poller.tick();
+  await poller.tick();
+  expect(sink.reorgs).toEqual([13]);
+  const replaced = sink.blocks.find((b) => b.headerHash === "h13b")!;
+  expect(replaced.rewards!.map((w) => w.farmer)).toEqual(["f11", "f12", "f13b"]);
+});
+
+test("the first block after a non-transaction anchor lists the anchor and the blocks before it, as /block does", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 11 }, (_, h) => ({ h, hash: `h${h}`, tx: h <= 7 || h === 10 })));
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, { backfillBlocks: 1 }); // anchor 9 (non-tx)
+  await poller.tick();
+  expect(sink.blocks.map((b) => [b.height, winHeights(b)])).toEqual([[10, [8, 9, 10]]]);
+});
