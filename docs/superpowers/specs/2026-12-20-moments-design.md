@@ -15,19 +15,19 @@ All 4,608 mainnet blocks from 9,734,981 to 9,739,588 (1,652 transaction
 blocks, 23.5 h, ending 2026-12-20) went through the server's own
 `classifyBlock`:
 
-| Measure (per transaction block) | p50 | p99 | p99.8 | max |
-|---|---|---|---|---|
-| Largest XCH coin spent | 0.875 | 6,553 | 45,470 | 100,000 |
-| Block fees (XCH) | 0.00009 | 0.011 | 0.023 | 0.102 |
-| Mints (NFT and DID) | 0 | 1 | 20 | 21 |
+| Measure (per transaction block) | p50     | p99   | p99.8  | max     |
+| ------------------------------- | ------- | ----- | ------ | ------- |
+| Largest XCH coin spent          | 0.875   | 6,553 | 45,470 | 100,000 |
+| Block fees (XCH)                | 0.00009 | 0.011 | 0.023  | 0.102   |
+| Mints (NFT and DID)             | 0       | 1     | 20     | 21      |
 
 The thresholds:
 
-| Kind | Rule | Count that day |
-|---|---|---|
-| `whale` | one XCH spend sends at least 10,000 XCH to addresses outside the block's spent coins | 9 |
-| `fees` | the block's fees are at least 0.02 XCH | 6 |
-| `mint-wave` | at least 10 NFT mints in one block | 5 |
+| Kind        | Rule                                                                                 | Count that day |
+| ----------- | ------------------------------------------------------------------------------------ | -------------- |
+| `whale`     | one XCH spend sends at least 10,000 XCH to addresses outside the block's spent coins | 9              |
+| `fees`      | the block's fees are at least 0.02 XCH                                               | 6              |
+| `mint-wave` | at least 10 NFT mints in one block                                                   | 5              |
 
 That is about 20 a day, a little under one an hour.
 
@@ -139,14 +139,14 @@ Input during a beat cancels it with a quick ease-out.
 
 ## Per theme
 
-| Theme | Beat |
-|---|---|
-| Grove | eases to 12 units from the block's cluster, on the camera's side, 6 up, looking at the cluster |
-| Farm | eases over the block's row, 9 out from it and 6 up, looking along the row |
-| Mine | eases to 14 units from the block's cell, on the camera's side, 9 up |
-| Timelord | dollies in to 55% of its distance and aims at the block's crystal |
-| Gallery | steps back and up for a wide view of the wall, and the lamps flare |
-| Board | pushes in on the ledger's top rows, the newest |
+| Theme    | Beat                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| Grove    | eases to 12 units from the block's cluster, on the camera's side, 6 up, looking at the cluster |
+| Farm     | eases over the block's row, 9 out from it and 6 up, looking along the row                      |
+| Mine     | eases to 14 units from the block's cell, on the camera's side, 9 up                            |
+| Timelord | dollies in to 55% of its distance and aims at the block's crystal                              |
+| Gallery  | steps back and up for a wide view of the wall, and the lamps flare                             |
+| Board    | pushes in 8% toward the ledger's top rows, the newest (15% cropped the block column)           |
 
 The board and gallery have no block position worth flying to, so their beats
 are about the whole display.
@@ -159,13 +159,15 @@ are about the whole display.
   - The first live block is at 8 s and screenshots settle at 1 s, so no moment
     reaches the screenshot window.
   - `?moment=whale|fees|mint-wave` makes the first live demo block carry that
-    kind, for checking by hand and for e2e.
+    kind, and lands it at 1 s instead of 8 s, for checking by hand and for e2e.
+    Simulated frames are costly in CI's software renderer.
 - **e2e:** `moments.spec.ts`, for every theme with `?moment=whale`:
   - after the first live block, `#moment` shows the whale line
   - `__groveStats.beat` is `"whale"`
   - there are no console errors
 
   One more case: a key press during grove's beat sets `beat` back to null.
+
 - **Sound:** none for now (deferred).
 
 ## Non-goals

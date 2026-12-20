@@ -198,12 +198,15 @@ export function demoBacklog(tip: number, nowS: number, sink?: DemoSink): GroveEv
 const DEMO_MOMENTS = ["whale", "fees", "mint-wave"] as const;
 /** One live block in this many carries a moment. */
 const MOMENT_EVERY = 5;
+/** With `?moment=`, the first live block (carrying it) lands this soon instead of at 8 s. */
+const FORCED_MOMENT_MS = 1000;
 
 /**
  * The moment the `liveBlock`-th live block carries, if any: every 5th rotates
- * through the kinds, and `?moment=<kind>` puts that kind on the first. Fixed
- * values, no PRNG draw, so the seeded demo data is unchanged. (The first live
- * block lands at 8 s, after the scene tests' screenshots.)
+ * through the kinds, and `?moment=<kind>` puts that kind on the first (which
+ * then lands at 1 s). Fixed values, no PRNG draw, so the seeded demo data is
+ * unchanged. (Without `?moment=` the first live block lands at 8 s, after the
+ * scene tests' screenshots.)
  */
 export function demoMoment(
   liveBlock: number,
@@ -237,7 +240,7 @@ export function startDemo(sink: DemoSink): void {
 
   sink.snapshot(demoBacklog(height, Math.floor(Date.now() / 1000), sink));
 
-  setInterval(() => {
+  const liveBlock = (): void => {
     // a live block takes a random share of the mempool (the backlog above doesn't)
     const included = Math.floor(mempool * (0.2 + random() * 0.6));
     mempool -= included;
@@ -250,7 +253,10 @@ export function startDemo(sink: DemoSink): void {
     }
     const moment = demoMoment(liveBlocks, height, forcedMoment);
     sink.batch([...blockWithSprouts(height++, sink, inclusion), ...(moment ? [moment] : [])]);
-  }, LIVE_BLOCK_MS);
+  };
+  setInterval(liveBlock, LIVE_BLOCK_MS);
+  // `?moment=`: the moment's block comes at once (1 s), so a check needs little simulated time
+  if (forcedMoment !== null) setTimeout(liveBlock, FORCED_MOMENT_MS);
 
   // a synthetic quote random-walking around a plausible spot, so every
   // scene's price readout has something to show (and to tick) offline

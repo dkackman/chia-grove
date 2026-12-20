@@ -166,6 +166,32 @@ A spend that settled an offer carries `SproutEvent.trade` (set by the server). `
 
 The demo flags trades from a hash of the coin id (`demoTrade`: 1 in 50 XCH, 1 in 25 CAT, 1 in 4 non-mint NFT), so it draws no PRNG value and the seeded demo data is unchanged.
 
+## Moments
+
+The server sends a `MomentEvent` after a block's sprouts when the block does something rare: `whale` (one spend sends at least 10,000 XCH away), `fees` (at least 0.02 XCH of fees) or `mint-wave` (at least 10 NFT mints). That is about 20 a day. A live one gets a caption and a short camera beat.
+
+- **`moments/director.ts`** `MomentDirector` (pure, tested) decides what plays:
+  - a known kind, straight after its own block, and that block is live (under 120 s; not `replay.ts`'s 5 s `LIVE_AGE_S`)
+  - nothing dispatched while a snapshot is still draining (`GroveFeed.catchingUp`), so a connect, a reconnect or a replay's backdrop never beats; a replay's window does
+  - one per block, 60 s between any two beats, 600 s between two of the same kind
+- **`moments/caption.ts`**: `momentLine` (`whale · 100,000 XCH moved`, `fee spike · 0.102 XCH in one block`, `mint wave · 21 NFTs minted`) and `MomentCaption`, the `#moment` pill above `#replay`, shown for `BEAT_SECONDS` even when the theme declines the beat.
+- **`themes/shared/camera-beat.ts`** `CameraBeat` (pure, tested): ease in 1.5 s, hold, ease out 2 s, 9 s in all.
+  - `request` is declined within 10 s of input (`INPUT_QUIET_S`); input during a beat eases it out in 0.6 s (`beatInputs`).
+  - A beat parks until the theme can place its block (`update(t, placed)`), because timelord holds a live block ~1.8 s; it is dropped after 5 s unplaced, and eases out if its block goes away (a reorg).
+  - `orbitBeatPose`, `blendPose` and `applyBeatPose` mix the theme's usual pose toward the beat pose by the weight.
+- **`VisualizationHandle.playMoment`**: each theme returns false under reduced motion, while a deep-link focus shows, or in its own busy state. The beat's kind is in `window.__groveStats.beat` (`noteBeat`).
+
+| Theme    | Beat                                                    | Declines when                |
+| -------- | ------------------------------------------------------- | ---------------------------- |
+| Grove    | 12 from the block's cluster, 6 up, on the camera's side | focus marker                 |
+| Farm     | low over the block's row, looking along it              | focus pennant                |
+| Mine     | 14 from the block's cell, 9 up                          | focus beacon                 |
+| Timelord | dollies to 55% of the distance, aimed at the crystal    | pinned in history            |
+| Gallery  | steps back 3 and up 0.6 for the wall; lamps flare       | a piece zoomed or link focus |
+| Board    | pushes in 8% toward the newest rows                     | history or block detail      |
+
+The demo puts a moment on every 5th live block (rotating kinds, fixed values, no PRNG). `?moment=whale|fees|mint-wave` puts that kind on the first live block and lands it at 1 s instead of 8 s. Without it no moment reaches the screenshot window.
+
 ## XCH price
 
 `ui/price.ts` holds the latest `PriceEvent` (main.ts feeds it before any theme sees the event) plus the formatters (`formatUsd`, `formatChange`, `trendOf`); the detail card uses it for an XCH spend's "≈ $" line. Each theme shows the quote in its own idiom: board — a riffling field at the right end of header row 2 (`priceFieldText`, `PRICE_COLS`; ▲▼ are flap glyphs); timelord — a HUD pill; farm — a chalkboard market sign past the far headland (`market-sign.ts`); mine — a Minecraft-style nametag with a hand-drawn 5×7 pixel font (`nametag.ts`); grove — glowing bioluminescent glyphs (`price-glyphs.ts`). Those two are pinned to the top-right corner by `themes/shared/screen-anchor.ts` (`anchorTopRight`: held just in front of the camera at a fixed pixel size, so they still get the scene's bloom); gallery — a museum "valuation" plaque hung from the picture rail that follows the camera (`price-plaque.ts`). The canvas-backed ones share `themes/shared/price-sign.ts`, which repaints on each quote.
@@ -270,7 +296,7 @@ Demo mode has its own seeded PRNG (`net/demo.ts`). Its fee rate rises with its m
 
 - `harness.ts` makes a demo-mode run deterministic from outside the app: a seeded `Math.random` (mulberry32) and Playwright's paused fake clock, advanced with `clock.runFor`. `openScene` gives each scene its own browser context and loads it twice: Playwright's clock replay adds the real 0–1 ms between `install` and `pauseAt` to the ticks, which moves demo timers against the 16 ms frame grid, so the first load measures that gap and the reload cancels it. Waits poll from Node (`expect.poll`), because in-page rAF polling never fires on a paused clock.
 - `shared/test-hook.ts` publishes `window.__groveStats` each frame: whole-frame `renderer.info` counts (`autoReset` is off and `drawFrame` resets once per frame, so every postfx pass counts) and `pendingLoads` from `LoadPool`.
-- `scenes.spec.ts`: each theme × desktop 1280×800 / phone 390×844 checks render counts against `render-budgets.json` everywhere and compares a screenshot on Linux only. `interaction.spec.ts`: a phone tap opens `#card` (gallery skipped, it has its own input), and every theme renders with reduced motion and no console errors. `replay.spec.ts`: grove `?replay=1` shows the pill, and "skip to live" hides it and drops `?replay`; the legend button reloads into a replay. `sound.spec.ts`: the palettes' measured levels, and the sound button and `M` key.
+- `scenes.spec.ts`: each theme × desktop 1280×800 / phone 390×844 checks render counts against `render-budgets.json` everywhere and compares a screenshot on Linux only. `interaction.spec.ts`: a phone tap opens `#card` (gallery skipped, it has its own input), and every theme renders with reduced motion and no console errors. `replay.spec.ts`: grove `?replay=1` shows the pill, and "skip to live" hides it and drops `?replay`; the legend button reloads into a replay. `sound.spec.ts`: the palettes' measured levels, and the sound button and `M` key. `moments.spec.ts`: every theme with `?moment=whale` captions the moment and reports `beat: "whale"`; a key press in grove hands the camera back.
 - The harness pins `timezoneId: "UTC"`; `CLOCK_EPOCH` is noon UTC, so farm renders its midday look. `scenes.spec.ts` also covers `farm-storm`, `farm-night`, `mine-storm` and `grove-storm` (desktop) through the URL overrides.
 - Demo mode draws from its own PRNG, seeded once from `Math.random` when `net/demo.ts` loads, before any scene is built. three.js's `generateUUID` also draws on `Math.random`, so this keeps a scene's object count from shifting the demo data. Older theme code (crows, chickens, fireflies, flora, textures…) still draws `Math.random`, which is safe now that the demo has its own stream; new randomness should use a seeded `mulberry32`.
 - **Baselines** (screenshots and budgets) are made only in CI's `mcr.microsoft.com/playwright:v1.66.1-noble` container, because software WebGL differs between arm64 Macs and amd64 CI. After an intended visual change, add the `update-baselines` label to the PR (or `gh workflow run update-baselines.yml --ref <branch>` once it is on main). That commits the new baselines to the branch; the CI run for that bot commit is held for approval (approve it in the Actions tab, or push a commit of your own). To run it again on the same PR, remove the label and add it again. In CI a missing baseline fails (`updateSnapshots: "none"`). Keep `@playwright/test` pinned to the image's version.
