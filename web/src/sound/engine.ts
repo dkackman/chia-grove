@@ -1,5 +1,6 @@
 import type { Palette } from "./palettes.js";
 import type { Note, Voice } from "./score.js";
+import type { Trigger } from "./nature.js";
 
 /**
  * Plays score notes and the bed on any BaseAudioContext — the page's live
@@ -20,6 +21,12 @@ const MASTER = 0.7;
 const VOICE_GAIN = 0.32;
 /** The bed's gain at level 1. */
 const BED_GAIN = 0.5;
+/** A recorded clip's gain at trigger gain 1 (clips are normalized to -20 LUFS). */
+const CLIP_GAIN = 1.1;
+/** A looping bed's gain at bed gain 1. */
+const LOOP_GAIN = 1.1;
+/** Time constant of a looping bed's gain changes (day↔night, rain), seconds. */
+const LOOP_EASE_S = 3;
 
 interface ActiveVoice {
   sources: AudioScheduledSourceNode[];
@@ -42,6 +49,7 @@ export class SoundEngine {
   private readonly noiseGain: GainNode;
   private readonly noiseBuffer: AudioBuffer;
   private active: ActiveVoice[] = [];
+  private readonly loops = new Map<string, GainNode>();
 
   constructor(
     private readonly ctx: BaseAudioContext,
@@ -128,6 +136,58 @@ export class SoundEngine {
       s.onended = () => {
         if (++ended === voice.sources.length) this.release(voice);
       };
+    }
+  }
+
+  /** A recorded clip at `trigger.at` (context time), through the room like a note. */
+  playClip(buffer: AudioBuffer, trigger: Trigger): void {
+    while (this.active.length >= MAX_VOICES) this.cut(this.active[0]);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = trigger.rate;
+    const env = this.ctx.createGain();
+    env.gain.value = trigger.gain * CLIP_GAIN;
+    const nodes: AudioNode[] = [];
+    const pan = this.ctx.createStereoPanner?.();
+    if (pan) {
+      pan.pan.value = trigger.pan;
+      src.connect(pan);
+      pan.connect(env);
+      nodes.push(pan);
+    } else {
+      src.connect(env);
+    }
+    nodes.push(env); // the envelope, last
+    env.connect(this.bus);
+    const voice: ActiveVoice = { sources: [src], nodes };
+    this.active.push(voice);
+    src.onended = () => this.release(voice);
+    src.start(Math.max(this.ctx.currentTime, trigger.at));
+  }
+
+  /**
+   * Looping beds eased to these gains (a clip not named eases to 0). A bed
+   * starts looping the first time it is named and is never cut by the voice cap.
+   */
+  setLoops(gains: Map<string, number>, buffers: Map<string, AudioBuffer>): void {
+    const now = this.ctx.currentTime;
+    for (const [clip, gain] of gains) {
+      if (this.loops.has(clip) || gain <= 0) continue;
+      const buffer = buffers.get(clip);
+      if (!buffer) continue;
+      const src = this.keep(this.ctx.createBufferSource());
+      src.buffer = buffer;
+      src.loop = true;
+      const g = this.keep(this.ctx.createGain());
+      g.gain.setValueAtTime(0, now);
+      src.connect(g);
+      g.connect(this.bus);
+      src.start(now);
+      this.bedSources.push(src);
+      this.loops.set(clip, g);
+    }
+    for (const [clip, g] of this.loops) {
+      g.gain.setTargetAtTime((gains.get(clip) ?? 0) * LOOP_GAIN, now, LOOP_EASE_S);
     }
   }
 

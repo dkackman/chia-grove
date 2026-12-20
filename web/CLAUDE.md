@@ -228,7 +228,7 @@ The demo puts a moment on every 5th live block (rotating kinds, fixed values, no
 
 ## Sound
 
-An opt-in soundscape, synthesized with the Web Audio API (no audio files). It is off by default. The legend's `#legend-sound` button or the `M` key toggles it, and the choice persists in `localStorage["grove.sound"]`. A remembered "on" reads "sound: tap to start" until the visitor's first press anywhere, because browsers only start audio from a gesture. Themes have no sound code: `main.ts` hands every feed event to a `Soundscape` (`sound/soundscape.ts`), which picks the theme's palette.
+An opt-in soundscape on the Web Audio API: farm and grove play recorded nature clips (see Nature sound below); the other themes are synthesized. It is off by default. The legend's `#legend-sound` button or the `M` key toggles it, and the choice persists in `localStorage["grove.sound"]`. A remembered "on" reads "sound: tap to start" until the visitor's first press anywhere, because browsers only start audio from a gesture. Themes have no sound code: `main.ts` hands every feed event to a `Soundscape` (`sound/soundscape.ts`), which picks the theme's palette.
 
 - **`sound/score.ts`** (pure, tested):
   - `LiveGate`: a block under 120 s old is heard, the same rule as the themes' own live gate, so the snapshot drain is silent and replay is heard. Sprouts and reorgs follow their block.
@@ -243,6 +243,14 @@ An opt-in soundscape, synthesized with the Web Audio API (no audio files). It is
 - **`sound/palettes.ts`**: one palette per theme (voice, scale, reverb, pad, noise).
 - **Failures are silent:** no `AudioContext`, or one that throws, leaves the state "off" with nothing thrown or logged.
 - **A hidden tab keeps playing:** hearing the chain while looking elsewhere is the point.
+
+### Nature sound (farm, grove)
+
+- **Clips** live in `web/public/sounds/` (mono 80 kbps MP3, ~1.1 MB in all): public-domain recordings from the National Park Service Sound Gallery, credited in `CREDITS.md` and in the legend (`#legend-sound-credit`, shown for nature themes). `web/scripts/build-sounds.sh` downloads and rebuilds them with ffmpeg: one-shots trimmed and gained to −20 LUFS, loops (`*-loop.mp3`) gained to −24 LUFS with a 1.5 s crossfaded seam.
+- **`sound/nature.ts`** (pure, tested) holds `NATURE[themeId]`: per phase (day / night) a set of looping beds, ambient calls, a block call and per-kind sprout calls, plus rain and thunder for weather. `dayAmount(hour)` crossfades the phases (dawn 4.5–6.5, dusk 18.5–20.5) from the visitor's hour (`?hour=` overrides). Farm: birds by day, crickets and poorwill by night. Grove: always night (crickets, treefrogs, owl). `NatureScore` turns events into `Trigger`s (clip, time, gain, rate, pan): at most `PER_BLOCK` (4) sprout calls per block, `MIN_GAP_S` apart within `BLOCK_WINDOW_S`, so a big block is a few calls, not a chorus.
+- **`sound/clips.ts`** `loadClips` fetches and decodes a theme's clips once, on first start; a clip that fails is skipped silently. `SoundEngine.playClip` plays a trigger as a voice (within the 32 cap); `setLoops` starts and eases the beds.
+- `Soundscape` ticks once a second while on for beds, ambient calls and thunder, and keeps the synth pad and noise at zero on a nature theme. A trigger counts as a note even if its clip has not loaded, so `__groveSound.notes` still measures activity.
+- The level check renders nature themes with their clips (day, full storm).
 
 Tests: unit tests use a fake `BaseAudioContext` (`web/test/fake-audio.ts`). `e2e/sound.spec.ts` counts notes (`window.__groveSound.notes`), not voices, because CI has no audio device. It also renders a busy minute of every palette through `?soundcheck=1` (`sound/level-check.ts`, its own chunk), measured before the compressor: each peak must be under −1 dBFS and the RMS spread across palettes at most 6 dB.
 

@@ -1,4 +1,5 @@
 import { switchTheme, THEMES } from "../themes/index.js";
+import { NATURE } from "../sound/nature.js";
 import type { Visualization } from "../themes/types.js";
 import { SMALL_SCREEN } from "./small-screen.js";
 
@@ -53,6 +54,7 @@ export function initLegend(
     list.appendChild(item);
   }
   body.append(picker, list, buildPriceCredit());
+  if (NATURE[active.id]) body.append(buildSoundCredit());
   if (opts.onShare) {
     const share = document.createElement("button");
     share.type = "button";
@@ -166,6 +168,20 @@ function buildPriceCredit(): HTMLDivElement {
   link.rel = "noopener noreferrer";
   link.textContent = "CoinGecko";
   credit.append("XCH price data by ", link);
+  return credit;
+}
+
+// The recorded nature sounds (farm, grove) are public domain; the National Park
+// Service asks for credit.
+function buildSoundCredit(): HTMLDivElement {
+  const credit = document.createElement("div");
+  credit.id = "legend-sound-credit";
+  const link = document.createElement("a");
+  link.href = "https://www.nps.gov/subjects/sound/gallery.htm";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = "National Park Service";
+  credit.append("nature sounds: ", link);
   return credit;
 }
 
