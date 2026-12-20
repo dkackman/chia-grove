@@ -113,7 +113,18 @@ function sprout(height: number, sink?: DemoSink): SproutEvent {
       );
     }
   }
+  // a hash of the coin id, not a PRNG draw, so the seeded demo data is unchanged
+  if (demoTrade(event)) event.trade = true;
   return event;
+}
+
+const TRADE_ODDS: Record<SproutEvent["kind"], number> = { xch: 50, cat: 25, nft: 4, did: 0 };
+
+/** Whether the demo makes this spend an offer settlement (about 1 in 50 XCH, 1 in 25 CAT, 1 in 4 non-mint NFT). */
+export function demoTrade(e: SproutEvent): boolean {
+  const odds = TRADE_ODDS[e.kind];
+  if (odds === 0 || e.mint) return false;
+  return parseInt(e.coinId.slice(0, 6), 16) % odds === 0;
 }
 
 /**

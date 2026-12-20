@@ -161,6 +161,10 @@ body {
   object-fit: contain;
 }
 
+#card .trade {
+  color: #ff6f4f; /* TRADE_INK */
+}
+
 #card .dim {
   color: rgba(185, 255, 217, 0.55);
   word-break: break-all;
