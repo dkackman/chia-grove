@@ -12,6 +12,10 @@ import { log } from "../logger.js";
  * moved aside), loading never throws, and a failed write is logged and
  * dropped — the live chain is served either way.
  */
+/** The oldest wire protocol whose events are still valid today: v8 only added
+ *  optional fields and a new event type to v7. */
+const READABLE_SINCE = 7;
+
 export class HistoryStore {
   private readonly db: DatabaseSync;
   private closed = false;
@@ -39,12 +43,10 @@ export class HistoryStore {
       }
       const row = this.db.prepare("SELECT value FROM meta WHERE key = 'protocol'").get() as
         { value: string } | undefined;
-      if (row && Number(row.value) !== protocol) {
+      const stored = row ? Number(row.value) : protocol;
+      if (stored < READABLE_SINCE || stored > protocol) {
         // events written by another wire protocol may not match today's types
-        log.warn(
-          { stored: row.value, protocol },
-          "history: other protocol on disk, starting empty"
-        );
+        log.warn({ stored, protocol }, "history: unreadable protocol on disk, starting empty");
         this.db.exec("DELETE FROM events; DELETE FROM media;");
       }
       this.db

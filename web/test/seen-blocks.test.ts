@@ -95,3 +95,19 @@ test("recording a reorg forgets the invalidated heights", () => {
   const seen = seenWith([block(1), block(2), block(3), reorg(2)]);
   expect(seen.filterSnapshot([block(1), block(2), block(3)])).toEqual([block(2), block(3)]);
 });
+
+test("a moment at or above an applied reorg's fork is dropped, like a sprout", () => {
+  const moment = (height: number): GroveEvent => ({ type: "moment", kind: "whale", height });
+  const seen = seenWith([block(1), block(2), block(3), reorg(3), block(3, "h3b"), block(4)]);
+  const snapshot = [
+    block(1),
+    moment(2),
+    block(3),
+    moment(3),
+    reorg(3),
+    block(3, "h3b"),
+    block(5),
+    moment(5),
+  ];
+  expect(seen.filterSnapshot(snapshot)).toEqual([block(5), moment(5)]);
+});

@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import { blockMarkInk, inkTint } from "../src/themes/board/palette.js";
+import { SOLO_GOLD } from "../src/themes/shared/winners.js";
 import {
   PRICE_COLS,
   agoText,
@@ -8,6 +10,8 @@ import {
   mempoolGauge,
   priceFieldText,
   statusRowText,
+  boardWinText,
+  narrowBlockLines,
 } from "../src/themes/board/header.js";
 import { BOARD_COLS } from "../src/themes/board/rows.js";
 import { charToGlyph } from "../src/themes/board/glyphs.js";
@@ -105,4 +109,36 @@ test("the compact status leaves room for the price field", () => {
   for (const mode of ["live", "history", "detail"] as const) {
     expect(statusRowText(mode, "00:00:00", 3725, true).length).toBeLessThanOrEqual(room);
   }
+});
+
+// ---- block winners ----
+
+const W = (farmer: string, pool = "b".repeat(64), height = 1) => ({ height, farmer, pool });
+const SOLO = W("9fbde1" + "0".repeat(58), "9fbde1" + "0".repeat(58));
+const POOLED = W("e25e6b" + "0".repeat(58));
+
+test("boardWinText: the winner's farm id, SOLO for a solo win, a count for several", () => {
+  expect(boardWinText(undefined)).toBe("");
+  expect(boardWinText([POOLED])).toBe("BY E25E6B");
+  expect(boardWinText([SOLO])).toBe("SOLO 9FBDE1");
+  expect(boardWinText([POOLED, SOLO, POOLED])).toBe("3 WON 1 SOLO");
+  expect(boardWinText([POOLED, POOLED])).toBe("2 WON");
+});
+
+test("the narrow header's spends line names the winner when it fits, and is unchanged without one", () => {
+  expect(narrowBlockLines(9737351, "loaded", 37, "631151815", [SOLO])[1]).toBe(
+    "37 SPENDS  SOLO 9FBDE1"
+  );
+  expect(narrowBlockLines(9737351, "loaded", 37, "631151815")[1]).toBe("37 SPENDS");
+  // too long to fit NARROW_COLS: dropped, not truncated
+  expect(narrowBlockLines(9737351, "loaded", 123456, "0", [SOLO, POOLED, SOLO])[1]).toBe(
+    "123456 SPENDS"
+  );
+});
+
+test("blockMarkInk: the block's own win inks its ▸ marker (gold for solo); none leaves it plain", () => {
+  expect(blockMarkInk(undefined)).toBeNull();
+  expect(blockMarkInk([])).toBeNull();
+  expect(blockMarkInk([POOLED, SOLO])).toEqual(inkTint(SOLO_GOLD));
+  expect(blockMarkInk([SOLO, POOLED])).not.toEqual(inkTint(SOLO_GOLD));
 });

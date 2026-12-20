@@ -1,16 +1,17 @@
 import { expect, test } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   Cat,
   CatInfo,
   CatSpend,
   Clvm,
   Coin,
+  CoinSpend,
   Constants,
   NftMetadata,
   NftMint,
   Simulator,
   standardPuzzleHash,
-  type CoinSpend,
   type PublicKey,
 } from "chia-wallet-sdk";
 import { blockEvent, classifyBlock, type BlockInput } from "../src/classify/classify.js";
@@ -407,4 +408,51 @@ test("nft with http art url writes to MediaIndex and emits mediaKind", () => {
   // resolvable by launcherId (stable across spends), not the per-spend coinId
   expect(media.get(nftWithArt!.launcherId!)).toEqual({ url: artUrl, kind: "image" });
   expect(nftWithArt!.launcherId).toBe(hex(nft.info.launcherId));
+});
+
+test("blockEvent carries the winners when given, and leaves the field off when there are none", () => {
+  const rewards = [{ height: 100, farmer: "aa", pool: "aa" }];
+  expect(blockEvent({ ...block([]), rewards }).rewards).toEqual(rewards);
+  expect("rewards" in blockEvent({ ...block([]), rewards: [] })).toBe(false);
+  expect("rewards" in blockEvent(block([]))).toBe(false);
+});
+
+// ---- offer settlements (real mainnet spends, server/test/fixtures/v8-mainnet.json) ----
+
+interface FixtureSpend {
+  coin: { parentCoinInfo: string; puzzleHash: string; amount: string };
+  puzzleReveal: string;
+  solution: string;
+}
+const fixture = JSON.parse(
+  readFileSync(new URL("./fixtures/v8-mainnet.json", import.meta.url), "utf8")
+) as { spends: Record<"xch" | "cat" | "nft", FixtureSpend> };
+const unhex = (h: string) => Buffer.from(h, "hex");
+const toSpend = (f: FixtureSpend): CoinSpend =>
+  new CoinSpend(
+    new Coin(unhex(f.coin.parentCoinInfo), unhex(f.coin.puzzleHash), BigInt(f.coin.amount)),
+    unhex(f.puzzleReveal),
+    unhex(f.solution)
+  );
+
+test("the mainnet XCH, CAT and NFT offer settlements are flagged as trades", () => {
+  for (const kind of ["xch", "cat", "nft"] as const) {
+    const [s] = sprouts([toSpend(fixture.spends[kind])]);
+    expect(s?.kind).toBe(kind);
+    expect(s?.trade).toBe(true);
+  }
+});
+
+test("an ordinary spend carries no trade field", () => {
+  const sim = new Simulator();
+  const clvm = new Clvm();
+  const alice = sim.bls(1000n);
+  clvm.spendStandardCoin(
+    alice.coin,
+    alice.pk,
+    clvm.delegatedSpend([clvm.createCoin(alice.puzzleHash, 1000n)])
+  );
+  const [s] = sprouts(clvm.coinSpends());
+  expect(s?.kind).toBe("xch");
+  expect("trade" in (s ?? {})).toBe(false);
 });

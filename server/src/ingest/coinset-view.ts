@@ -37,6 +37,8 @@ function toBlockInfo(record: {
   prevHash: Uint8Array;
   timestamp?: bigint | null;
   fees?: bigint | null;
+  farmerPuzzleHash: Uint8Array;
+  poolPuzzleHash: Uint8Array;
 }): BlockInfo {
   return {
     height: record.height,
@@ -44,6 +46,8 @@ function toBlockInfo(record: {
     prevHash: hex(record.prevHash),
     timestamp: record.timestamp ?? null,
     fees: record.fees ?? null,
+    farmer: hex(record.farmerPuzzleHash),
+    pool: hex(record.poolPuzzleHash),
   };
 }
 

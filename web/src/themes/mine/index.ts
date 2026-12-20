@@ -9,6 +9,7 @@ import { PriceNametag } from "./nametag.js";
 import { SpecialSeats, SEAT_HEIGHT, torchRadius } from "./layout.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
 import { noteFocus } from "../shared/test-hook.js";
+import { WinOre, oreFor } from "./win-ore.js";
 
 export const mine: Visualization = {
   id: "mine",
@@ -19,6 +20,7 @@ export const mine: Visualization = {
     ["sw-painting", "painting — NFT (clickable)"],
     ["sw-villager", "villager — DID"],
     ["sw-beacon", "beacon — mint"],
+    ["sw-win", "gem — who won the block (gold = solo)"],
     ["sw-torch", "torches — mempool"],
     ["sw-rain", "grey sky & rain — fee pressure"],
     ["sw-suncycle", "sun / moon — netspace + time"],
@@ -32,6 +34,7 @@ export const mine: Visualization = {
     const paintings = new Paintings(runtime.scene);
     const vfx = new Vfx(runtime.scene, runtime.sky);
     const nametag = new PriceNametag(runtime.scene);
+    const winOre = new WinOre(runtime.scene);
     // one seat allocator for every special kind, so cubes, villagers and
     // paintings stack by height instead of overlapping
     const seats = new SpecialSeats();
@@ -44,7 +47,7 @@ export const mine: Visualization = {
     const focus = new FocusTimer();
     cancelOnInput(canvas, focus);
 
-    runtime.setBlockHandler((chunk, index, height, live) => {
+    runtime.setBlockHandler((chunk, index, height, live, event) => {
       currentChunkRef.value = chunk;
       liveBlock = live;
       island.startBlock(index, height, clock.t);
@@ -57,6 +60,12 @@ export const mine: Visualization = {
         cats.clearWhere(wasHere);
         villagers.clearWhere(wasHere);
         paintings.clearWhere(wasHere);
+        winOre.clearIds(stale);
+      }
+      // who won the block: ore on its cell, taking the centre seat first
+      for (const spec of oreFor(height, event.rewards)) {
+        const seat = seats.next(1, spec.id);
+        if (seat) winOre.place(spec, height, chunk, seat);
       }
       vfx.setCursor(index);
       vfx.setIslandRadius(torchRadius(runtime.filledBlocks()));
@@ -89,6 +98,7 @@ export const mine: Visualization = {
       cats.clearAbove(forkHeight);
       villagers.clearAbove(forkHeight);
       paintings.clearAbove(forkHeight);
+      winOre.clearAbove(forkHeight);
       vfx.setIslandRadius(torchRadius(runtime.filledBlocks()));
       // detonate where the chain forked (the cursor rewound there), falling
       // back to the current chunk when the fork predates everything recorded

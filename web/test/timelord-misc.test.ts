@@ -80,3 +80,12 @@ test("block summary", () => {
   expect(blockSummaryText({ ...base, skipped: 92 }, 1000)).toContain("+92 not drawn");
   expect(blockSummaryText({ ...base, spendCount: 1 }, 1000)).toContain("1 spend ·");
 });
+
+test("the hovered-block summary names who won it, and reads as before when that isn't known", () => {
+  const base = { height: 9, spendCount: 2, fees: "0", timestamp: 1000, skipped: 0 };
+  const solo = { height: 9, farmer: "9fbde1" + "0".repeat(58), pool: "9fbde1" + "0".repeat(58) };
+  expect(blockSummaryText({ ...base, rewards: [solo] }, 1000)).toBe(
+    "block 9 · 2 spends · 0 XCH fees · just now · won by 9fbde1 · solo"
+  );
+  expect(blockSummaryText(base, 1000)).toBe("block 9 · 2 spends · 0 XCH fees · just now");
+});

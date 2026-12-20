@@ -1,3 +1,5 @@
+import type { BlockWin } from "@grove/shared";
+import { winnersLine } from "../shared/winners.js";
 import { mojosToXch } from "../../ui/format.js";
 import { formatChange, formatUsd, onPrice, trendOf } from "../../ui/price.js";
 
@@ -11,6 +13,8 @@ export interface BlockSummary {
   timestamp: number;
   /** spends past the per-block draw budgets */
   skipped: number;
+  /** who won the block (and the blocks before it), when known */
+  rewards?: readonly BlockWin[];
 }
 
 function ago(seconds: number): string {
@@ -29,6 +33,8 @@ export function blockSummaryText(b: BlockSummary, nowSeconds: number): string {
     ago(Math.max(0, nowSeconds - b.timestamp)),
   ];
   if (b.skipped > 0) parts.push(`+${b.skipped.toLocaleString()} not drawn`);
+  const won = winnersLine(b.rewards);
+  if (won) parts.push(won);
   return parts.join(" · ");
 }
 

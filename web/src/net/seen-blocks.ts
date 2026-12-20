@@ -81,6 +81,7 @@ export class SeenBlocks {
           out.push(event);
           break;
         case "sprout":
+        case "moment":
           if (event.height >= orphanFloor[i]) continue;
           // A sprout follows its block. Its block may have been evicted from
           // the ring buffer, so fall back to "is this height known at all".

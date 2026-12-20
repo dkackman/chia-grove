@@ -1,5 +1,5 @@
 import { Address, Clvm, Constants, type CoinSpend } from "chia-wallet-sdk";
-import type { BlockEvent, GroveEvent, SproutEvent } from "@grove/shared";
+import type { BlockEvent, BlockWin, GroveEvent, SproutEvent } from "@grove/shared";
 import { mediaKind, type MediaKind } from "@grove/shared";
 import type { CatRegistry } from "./cats.js";
 import type { MediaIndex } from "../web/media-index.js";
@@ -7,6 +7,10 @@ import { log } from "../logger.js";
 
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 const LAUNCHER_HASH = hex(Constants.singletonLauncherHash());
+/** Offer settlement payments: a coin held by it is being paid out by an offer. */
+const SETTLEMENT_HASH = hex(Constants.settlementPaymentHash());
+const tradeFlag = (p2Hash: Uint8Array): { trade?: true } =>
+  hex(p2Hash) === SETTLEMENT_HASH ? { trade: true } : {};
 
 export interface BlockInput {
   height: number;
@@ -14,6 +18,7 @@ export interface BlockInput {
   timestamp: number;
   fees: bigint;
   spends: CoinSpend[];
+  rewards?: BlockWin[];
 }
 
 /** The block-level summary event, with no per-spend classification. Used both
@@ -27,6 +32,7 @@ export function blockEvent(block: BlockInput): BlockEvent {
     timestamp: block.timestamp,
     spendCount: block.spends.length,
     fees: block.fees.toString(),
+    ...(block.rewards?.length ? { rewards: block.rewards } : {}),
   };
 }
 
@@ -70,6 +76,7 @@ function classifySpend(
     height,
     coinId: hex(spend.coin.coinId()),
     amount: spend.coin.amount.toString(),
+    ...tradeFlag(spend.coin.puzzleHash),
   };
   const mint = launcherCoinIds.has(hex(spend.coin.parentCoinInfo)) ? true : undefined;
 
@@ -95,6 +102,7 @@ function classifySpend(
         ...base,
         kind: "nft",
         mint,
+        ...tradeFlag(nft.p2Puzzle.puzzleHash),
         launcherId,
         nftId: new Address(nft.nft.info.launcherId, "nft").encode(),
         ...(kind ? { mediaKind: kind } : {}),
@@ -109,6 +117,7 @@ function classifySpend(
         ...base,
         kind: "cat",
         assetId,
+        ...tradeFlag(cat.p2Puzzle.puzzleHash),
         ...(info ? { catName: info.name, catTicker: info.ticker, catIconUrl: info.iconUrl } : {}),
       };
     }

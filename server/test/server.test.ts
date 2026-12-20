@@ -20,7 +20,7 @@ test("healthz responds ok", async () => {
     ok: true,
     appVersion: "dev",
     gitSha: "",
-    protocolVersion: 7,
+    protocolVersion: 8,
   });
   await app.close();
 });

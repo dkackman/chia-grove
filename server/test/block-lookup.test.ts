@@ -37,13 +37,29 @@ class FakeRpc implements RpcView {
   async getBlockInfo(height: number): Promise<BlockInfo> {
     const b = this.blocks.get(height);
     if (!b) throw new Error(`no block at ${height}`);
-    return { height, headerHash: b.headerHash, prevHash: "", timestamp: b.timestamp, fees: 25n };
+    return {
+      height,
+      headerHash: b.headerHash,
+      prevHash: "",
+      timestamp: b.timestamp,
+      fees: 25n,
+      farmer: `f${height}`,
+      pool: `p${height}`,
+    };
   }
 
   async tryGetBlockInfo(height: number): Promise<BlockInfo | null> {
     const b = this.blocks.get(height);
     return b
-      ? { height, headerHash: b.headerHash, prevHash: "", timestamp: b.timestamp, fees: 25n }
+      ? {
+          height,
+          headerHash: b.headerHash,
+          prevHash: "",
+          timestamp: b.timestamp,
+          fees: 25n,
+          farmer: `f${height}`,
+          pool: `p${height}`,
+        }
       : null;
   }
 
@@ -152,5 +168,35 @@ test("a per-IP rate limit rejects requests past the ceiling with 429", async () 
   expect(first.statusCode).toBe(200);
   expect(second.statusCode).toBe(200);
   expect(third.statusCode).toBe(429); // same simulated IP (app.inject defaults to 127.0.0.1)
+  await app.close();
+});
+
+test("a looked-up block carries the same winners the poller would give it", async () => {
+  const rpc = new FakeRpc();
+  rpc.set(10, { timestamp: 1_700_000_010n });
+  rpc.set(11, { timestamp: null });
+  rpc.set(12, { timestamp: null });
+  rpc.set(13, { timestamp: 1_700_000_013n });
+  const app = fastify();
+  registerBlockLookup(app, deps(rpc), new MediaIndex(10));
+  const res = await app.inject({ method: "GET", url: "/block/13" });
+  const head = (res.json() as { events: GroveEvent[] }).events[0];
+  expect(head?.type === "block" && head.rewards).toEqual([
+    { height: 11, farmer: "f11", pool: "p11" },
+    { height: 12, farmer: "f12", pool: "p12" },
+    { height: 13, farmer: "f13", pool: "p13" },
+  ]);
+  await app.close();
+});
+
+test("a walk back that fails leaves the winners off, not the block", async () => {
+  const rpc = new FakeRpc();
+  rpc.set(13, { timestamp: 1_700_000_013n }); // 12 unknown: getBlockInfo throws
+  const app = fastify();
+  registerBlockLookup(app, deps(rpc), new MediaIndex(10));
+  const res = await app.inject({ method: "GET", url: "/block/13" });
+  const head = (res.json() as { events: GroveEvent[] }).events[0];
+  expect(head?.type === "block" && head.headerHash).toBe("h13");
+  expect(head?.type === "block" && head.rewards).toBeUndefined();
   await app.close();
 });

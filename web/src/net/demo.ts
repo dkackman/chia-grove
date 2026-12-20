@@ -1,14 +1,34 @@
-import type { GroveEvent, SproutEvent, SproutKind } from "@grove/shared";
+import type { BlockWin, GroveEvent, SproutEvent, SproutKind } from "@grove/shared";
 import { demoNftImage } from "./demo-art.js";
 import { mulberry32 } from "../themes/shared/util.js";
 
 // The demo's own PRNG, seeded once when this module loads (before any scene is
 // built). three.js draws Math.random for every object's uuid, so sharing it
 // would make a scene's object count change the demo's data.
-const random = mulberry32(Math.floor(Math.random() * 2 ** 32));
+const seed = Math.floor(Math.random() * 2 ** 32);
+const random = mulberry32(seed);
+// Block winners draw from a stream of their own, so adding them didn't shift
+// any of the demo's other data (or every scene's baseline screenshot).
+const winRandom = mulberry32(seed ^ 0x9e3779b9);
 
-const randomHex = (bytes: number): string =>
-  Array.from({ length: bytes * 2 }, () => "0123456789abcdef"[Math.floor(random() * 16)]).join("");
+const hexFrom = (rand: () => number, bytes: number): string =>
+  Array.from({ length: bytes * 2 }, () => "0123456789abcdef"[Math.floor(rand() * 16)]).join("");
+const randomHex = (bytes: number): string => hexFrom(random, bytes);
+
+// a handful of farms, weighted like a few big farms and a long tail; the last
+// one farms solo (it keeps the pool reward: farmer === pool)
+const DEMO_FARMS = Array.from({ length: 8 }, (_, i) => {
+  const farmer = hexFrom(winRandom, 32);
+  return { farmer, pool: i === 7 ? farmer : hexFrom(winRandom, 32), weight: 8 - i };
+});
+const FARM_WEIGHT = DEMO_FARMS.reduce((sum, f) => sum + f.weight, 0);
+
+/** Who won a demo block. Demo heights are contiguous, so each block wins only itself. */
+function demoWinner(height: number): BlockWin {
+  let pick = winRandom() * FARM_WEIGHT;
+  const farm = DEMO_FARMS.find((f) => (pick -= f.weight) < 0) ?? DEMO_FARMS[0]!;
+  return { height, farmer: farm.farmer, pool: farm.pool };
+}
 
 // a few stable fake CAT asset ids so colonies form by color
 const DEMO_ASSET_IDS = Array.from({ length: 6 }, () => randomHex(32));
@@ -148,6 +168,7 @@ export function blockWithSprouts(
       fees: String(Math.floor(random() * 1e9)),
       mempoolIncluded: mempool?.included,
       mempoolRemaining: mempool?.remaining,
+      rewards: [demoWinner(height)],
     },
     ...Array.from({ length: count }, () => sprout(height, sink)),
   ];

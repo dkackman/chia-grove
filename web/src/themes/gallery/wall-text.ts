@@ -26,18 +26,22 @@ export function wallTextTexture(lines: string[], style: WallTextStyle): THREE.Ca
   if (!ctx) return null;
   ctx.fillStyle = style.background;
   ctx.fillRect(0, 0, style.width, style.height);
+  let margin = 8;
   if (style.border) {
     ctx.strokeStyle = style.border;
     ctx.lineWidth = Math.max(2, style.height * 0.04);
     const inset = ctx.lineWidth * 1.5;
     ctx.strokeRect(inset, inset, style.width - inset * 2, style.height - inset * 2);
+    margin += inset + ctx.lineWidth;
   }
+  // a line too long for the card is squeezed to fit inside the border, never clipped
+  const maxWidth = style.width - margin * 2;
   ctx.fillStyle = style.color;
   ctx.font = style.font;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const step = style.height / (lines.length + 1);
-  lines.forEach((line, i) => ctx.fillText(line, style.width / 2, step * (i + 1)));
+  lines.forEach((line, i) => ctx.fillText(line, style.width / 2, step * (i + 1), maxWidth));
   const texture = srgb(new THREE.CanvasTexture(canvas));
   texture.anisotropy = 4;
   return texture;

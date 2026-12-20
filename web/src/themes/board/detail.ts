@@ -1,4 +1,4 @@
-import type { BlockEvent, GroveEvent, SproutEvent } from "@grove/shared";
+import type { BlockEvent, BlockWin, GroveEvent, SproutEvent } from "@grove/shared";
 
 export type DetailStatus = "loading" | "loaded" | "empty" | "error";
 
@@ -8,6 +8,7 @@ export interface DetailState {
   rows: SproutEvent[];
   spendCount: number;
   fees: string;
+  rewards?: BlockWin[];
 }
 
 export type BlockFetcher = (height: number) => Promise<{ events: GroveEvent[] }>;
@@ -58,6 +59,7 @@ export class BlockDetail {
       rows,
       spendCount: block?.spendCount ?? 0,
       fees: block?.fees ?? "0",
+      rewards: block?.rewards,
     });
   }
 }

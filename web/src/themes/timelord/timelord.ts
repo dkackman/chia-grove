@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { BlockEvent, GroveEvent, SproutEvent } from "@grove/shared";
+import type { BlockEvent, BlockWin, GroveEvent, SproutEvent } from "@grove/shared";
 import type { GroveFeed } from "../../net/feed.js";
 import type { VisualizationHandle } from "../types.js";
 import { createRenderLoop } from "../shared/render-loop.js";
@@ -56,6 +56,7 @@ interface BlockRec {
   spendCount: number;
   fees: string;
   timestamp: number;
+  rewards?: BlockWin[];
 }
 
 /** NFT cards planted per block at most. */
@@ -234,6 +235,7 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
       spendCount: event.spendCount,
       fees: event.fees,
       timestamp: event.timestamp,
+      rewards: event.rewards,
     });
     seqByHeight.set(event.height, seq);
 

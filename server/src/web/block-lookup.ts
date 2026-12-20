@@ -5,6 +5,7 @@ import type { CatRegistry } from "../classify/cats.js";
 import type { MediaIndex } from "./media-index.js";
 import { classifyBlock } from "../classify/classify.js";
 import { RateLimiter } from "./rate-limiter.js";
+import { winnersBefore } from "../ingest/winners.js";
 
 // Lower than /img's per-IP ceiling: a block lookup is heavier — one RPC round
 // trip plus a possible paid Vision SafeSearch call per never-before-seen NFT,
@@ -70,6 +71,10 @@ export function registerBlockLookup(
       }
 
       const spends = await deps.rpc.getSpends(info.headerHash);
+      const rewards = await winnersBefore(deps.rpc, height).then(
+        (earlier) => [...earlier, { height, farmer: info.farmer, pool: info.pool }],
+        () => undefined // the block still loads without its winners
+      );
       const events = classifyBlock(
         {
           height,
@@ -77,6 +82,7 @@ export function registerBlockLookup(
           timestamp: Number(info.timestamp),
           fees: info.fees ?? 0n,
           spends,
+          rewards,
         },
         deps.cats,
         media

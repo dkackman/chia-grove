@@ -1,10 +1,10 @@
 // web/src/themes/board/board.ts
 import * as THREE from "three";
 import type { GroveFeed } from "../../net/feed.js";
-import type { BlockEvent, GroveEvent, SproutEvent } from "@grove/shared";
+import type { BlockEvent, BlockWin, GroveEvent, SproutEvent } from "@grove/shared";
 import type { VisualizationHandle } from "../types.js";
 import { createRenderLoop } from "../shared/render-loop.js";
-import { BOARD, KIND_INK, inkTint } from "./palette.js";
+import { BOARD, KIND_INK, blockMarkInk, inkTint } from "./palette.js";
 import { buildGlyphAtlas } from "./glyphs.js";
 import { FlapGrid } from "./flapgrid.js";
 import { Header, HEADER_ROWS, NARROW_HEADER_ROWS } from "./header.js";
@@ -169,6 +169,24 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
     did: inkTint(KIND_INK.did),
   };
 
+  // who won each block, for its ▸ marker's ink: from live blocks and detail
+  // fetches, kept for about as many blocks as the ledger holds
+  const winsByHeight = new Map<number, BlockWin[]>();
+  const noteWins = (height: number, rewards: BlockWin[] | undefined) => {
+    if (!rewards?.length) return;
+    winsByHeight.set(height, rewards);
+    if (winsByHeight.size > 400) winsByHeight.delete(winsByHeight.keys().next().value!);
+  };
+  /** Ink (or plain) the `▸` at column `col` of ledger row `r` for block `height`. */
+  const inkMark = (r: number, col: number, height: number | null) =>
+    ledger.tintCells(
+      r,
+      col,
+      col + 1,
+      height === null ? null : blockMarkInk(winsByHeight.get(height))
+    );
+  const WIDE_MARK_COL = HEIGHT_COLS - 1;
+
   /** The line drawn at ledger row `r` (the narrow board's top row is sticky). */
   const lineAt = (r: number) => viewRowAt(viewRows, scrollOffset, r, narrow);
 
@@ -177,26 +195,33 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
       if (detailMessage !== null) {
         ledger.setRow(r, r === 0 ? detailMessage : "", instant);
         ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
+        if (!narrow) inkMark(r, WIDE_MARK_COL, null);
         continue;
       }
       const view = lineAt(r);
       if (view?.type === "block") {
         ledger.setRow(r, blockRowText(view.height, view.spends), instant);
         ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
+        // the narrow block line's ▸ follows its height (blockRowText)
+        inkMark(r, String(view.height).length, view.height);
       } else if (view) {
         const row = view.row;
         if (narrow) {
           ledger.setRow(r, narrowRowText(row), instant);
+          ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, KIND_TINT[row.kind]);
+          inkMark(r, String(row.height).length, null);
         } else {
           const prev = displayRows[view.index - 1];
           const showHeight = shouldShowHeight(prev, row, r === 0);
           const blockStart = isBlockStart(prev, row);
           ledger.setRow(r, rowTextFor(row, { showHeight, blockStart }), instant);
+          ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, KIND_TINT[row.kind]);
+          inkMark(r, WIDE_MARK_COL, blockStart ? row.height : null);
         }
-        ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, KIND_TINT[row.kind]);
       } else {
         ledger.clearRow(r);
         ledger.tintCells(r, TYPE_COL, TYPE_COL + 3, null);
+        if (!narrow) inkMark(r, WIDE_MARK_COL, null);
       }
     }
   }
@@ -215,7 +240,8 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
       }
       scrollOffset = 0;
       lastRenderedOffset = -1;
-      header.setDetail(state.height, state.status, state.spendCount, state.fees);
+      noteWins(state.height, state.rewards);
+      header.setDetail(state.height, state.status, state.spendCount, state.fees, state.rewards);
       nav.setMode("detail");
       nav.setAtTip(lastLiveBlock !== null && state.height >= lastLiveBlock.height);
       cabinet.setLamp("detail");
@@ -246,7 +272,8 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
         lastLiveBlock.height,
         lastLiveBlock.spendCount,
         lastLiveBlock.fees,
-        lastLiveBlock.timestamp
+        lastLiveBlock.timestamp,
+        lastLiveBlock.rewards
       );
     }
     header.setLive(true);
@@ -264,8 +291,15 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
         break;
       case "block":
         lastLiveBlock = event;
+        noteWins(event.height, event.rewards);
         if (mode === "live")
-          header.setBlock(event.height, event.spendCount, event.fees, event.timestamp);
+          header.setBlock(
+            event.height,
+            event.spendCount,
+            event.fees,
+            event.timestamp,
+            event.rewards
+          );
         else nav.setAtTip(detail.currentHeight >= event.height);
         break;
       case "ambient":

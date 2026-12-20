@@ -4,6 +4,7 @@ import { startGrove } from "./grove.js";
 import { FloraSystem } from "./flora.js";
 import { Fireflies } from "./fireflies.js";
 import { PriceGlyphs } from "./price-glyphs.js";
+import { WinMotes } from "./win-motes.js";
 
 export const grove: Visualization = {
   id: "grove",
@@ -17,6 +18,7 @@ export const grove: Visualization = {
     ["sw-moon", "moonlight — netspace (phase — tonight's real moon)"],
     ["sw-mist", "mist — fee pressure"],
     ["sw-ripple", "ripple — new block"],
+    ["sw-win", "rising light — who won the block (gold = solo)"],
     ["sw-moon", "lantern — newest block (dims while waiting)"],
     ["sw-reorg", "ember ripple — reorg (removed blocks wither)"],
   ],
@@ -26,6 +28,7 @@ export const grove: Visualization = {
     const clockRef = { t: 0 };
     runtime.setSproutHandler((event, blockPos) => flora.plant(event, blockPos, clockRef.t));
     const priceGlyphs = new PriceGlyphs(runtime.scene, runtime.reducedMotion);
+    const winMotes = new WinMotes(runtime.scene);
     const fireflies = new Fireflies(runtime.scene, runtime.reducedMotion ? 150 : 400);
     fireflies.setReducedMotion(runtime.reducedMotion);
     runtime.onReducedMotionChange((reduced) => {
@@ -56,10 +59,14 @@ export const grove: Visualization = {
       // replayed history: no dives or gusts (the swarm size still follows)
       if (!live) return;
       fireflies.onBlock(pos, clockRef.t, event.mempoolIncluded, event.mempoolRemaining);
-      if (!runtime.reducedMotion) flora.gust(clockRef.t);
+      if (!runtime.reducedMotion) {
+        flora.gust(clockRef.t);
+        winMotes.release(pos, event.rewards, clockRef.t);
+      }
     });
     runtime.setReorgHandler((forkHeight) => {
       flora.clearAbove(forkHeight);
+      winMotes.clear();
       if (!runtime.reducedMotion) flora.gust(clockRef.t);
       fireflies.scatter(clockRef.t);
     });
@@ -69,6 +76,7 @@ export const grove: Visualization = {
       flora.update(t, dt);
       fireflies.update(t, dt);
       motes.update(t, dt);
+      winMotes.update(t);
       priceGlyphs.update(t, runtime.camera);
       for (const fn of frameCallbacks) fn();
     });

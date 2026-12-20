@@ -7,6 +7,8 @@ interface FakeBlock {
   headerHash: string;
   prevHash: string;
   timestamp: bigint | null;
+  farmer: string;
+  pool: string;
 }
 
 class FakeRpc implements RpcView {
@@ -15,14 +17,16 @@ class FakeRpc implements RpcView {
   failState = false;
   getStateCalls = 0;
 
-  chain(hashes: Array<{ h: number; hash: string; tx?: boolean }>): void {
-    for (const { h, hash, tx = true } of hashes) {
+  chain(hashes: Array<{ h: number; hash: string; tx?: boolean; farmer?: string }>): void {
+    for (const { h, hash, tx = true, farmer = `f${h}` } of hashes) {
       const prev = this.blocks.get(h - 1);
       this.blocks.set(h, {
         height: h,
         headerHash: hash,
         prevHash: prev?.headerHash ?? "genesis",
         timestamp: tx ? BigInt(1_700_000_000 + h) : null,
+        farmer,
+        pool: `p${h}`,
       });
       this.peak = Math.max(this.peak, h);
     }
@@ -122,12 +126,16 @@ test("detects a reorg, emits fork height, and re-walks the new chain", async () 
     headerHash: "h1b",
     prevHash: "h0",
     timestamp: BigInt(1_700_000_101),
+    farmer: "f",
+    pool: "p",
   });
   rpc.blocks.set(2, {
     height: 2,
     headerHash: "h2b",
     prevHash: "h1b",
     timestamp: BigInt(1_700_000_102),
+    farmer: "f",
+    pool: "p",
   });
   rpc.chain([{ h: 3, hash: "h3b" }]);
   await poller.tick();
@@ -149,6 +157,8 @@ test("reorg deeper than hash memory resets and re-backfills", async () => {
       headerHash: `h${h}b`,
       prevHash: h === 6 ? "h5" : `h${h - 1}b`,
       timestamp: BigInt(1_700_000_200 + h),
+      farmer: "f",
+      pool: "p",
     });
   }
   rpc.chain([{ h: 10, hash: "h10b" }]);
@@ -376,4 +386,85 @@ test("a reorg deeper than memory re-anchors near the peak instead of walking fro
   await poller.tick();
   expect(sink.reorgs).toEqual([0]);
   expect(Math.min(...sink.blocks.map((b) => b.height))).toBeGreaterThanOrEqual(96);
+});
+
+// ---- block winners ----
+
+const winHeights = (b: BlockData) => b.rewards?.map((w) => w.height);
+
+test("a transaction block carries the winners since the previous one, its own last", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(
+    Array.from({ length: 14 }, (_, h) => ({ h, hash: `h${h}`, tx: h === 10 || h === 13 || h < 10 }))
+  );
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, { backfillBlocks: 4 }); // anchor 9
+  await poller.tick();
+  expect(sink.blocks.map((b) => [b.height, winHeights(b)])).toEqual([
+    [10, [10]],
+    [13, [11, 12, 13]],
+  ]);
+  expect(sink.blocks[1]!.rewards![0]).toEqual({ height: 11, farmer: "f11", pool: "p11" });
+});
+
+test("a reorg drops the winners above the fork", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 13 }, (_, h) => ({ h, hash: `h${h}`, tx: h <= 10 })));
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, { backfillBlocks: 3 }); // anchor 9
+  await poller.tick(); // 10 (tx), then 11 and 12 waiting
+  rpc.chain([
+    { h: 12, hash: "h12b", tx: false, farmer: "f12b" },
+    { h: 13, hash: "h13" },
+  ]);
+  await poller.tick();
+  await poller.tick();
+  expect(sink.reorgs).toEqual([12]);
+  const last = sink.blocks.at(-1)!;
+  expect(last.height).toBe(13);
+  expect(last.rewards!.map((w) => w.farmer)).toEqual(["f11", "f12b", "f13"]);
+});
+
+test("a failed onBlock, retried, doesn't list any win twice", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 14 }, (_, h) => ({ h, hash: `h${h}`, tx: h <= 10 || h === 13 })));
+  const sink = collect();
+  let fail = true;
+  const onBlock = (b: BlockData) => {
+    if (b.height === 13 && fail) {
+      fail = false;
+      throw new Error("enrich blew up");
+    }
+    sink.handlers.onBlock(b);
+  };
+  const poller = new CoinsetPoller(rpc, { ...sink.handlers, onBlock }, { backfillBlocks: 4 });
+  await expect(poller.tick()).rejects.toThrow("enrich blew up");
+  await poller.tick();
+  expect(winHeights(sink.blocks.at(-1)!)).toEqual([11, 12, 13]);
+});
+
+test("a reorg of the tip transaction block keeps the winners of the non-transaction blocks before it", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 14 }, (_, h) => ({ h, hash: `h${h}`, tx: h <= 10 || h === 13 })));
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, { backfillBlocks: 4 }); // anchor 9
+  await poller.tick(); // 10 [10], 13 [11, 12, 13]
+  rpc.chain([
+    { h: 13, hash: "h13b", farmer: "f13b" },
+    { h: 14, hash: "h14" },
+  ]);
+  await poller.tick();
+  await poller.tick();
+  expect(sink.reorgs).toEqual([13]);
+  const replaced = sink.blocks.find((b) => b.headerHash === "h13b")!;
+  expect(replaced.rewards!.map((w) => w.farmer)).toEqual(["f11", "f12", "f13b"]);
+});
+
+test("the first block after a non-transaction anchor lists the anchor and the blocks before it, as /block does", async () => {
+  const rpc = new FakeRpc();
+  rpc.chain(Array.from({ length: 11 }, (_, h) => ({ h, hash: `h${h}`, tx: h <= 7 || h === 10 })));
+  const sink = collect();
+  const poller = new CoinsetPoller(rpc, sink.handlers, { backfillBlocks: 1 }); // anchor 9 (non-tx)
+  await poller.tick();
+  expect(sink.blocks.map((b) => [b.height, winHeights(b)])).toEqual([[10, [8, 9, 10]]]);
 });

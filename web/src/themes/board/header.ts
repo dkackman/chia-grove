@@ -1,3 +1,5 @@
+import type { BlockWin } from "@grove/shared";
+import { farmId, isSolo } from "../shared/winners.js";
 import * as THREE from "three";
 import { FlapGrid } from "./flapgrid.js";
 import { BOARD_COLS, NARROW_COLS, clampFrac } from "./rows.js";
@@ -144,6 +146,21 @@ export function narrowStatusText(
 }
 
 /**
+ * The board's winners field, ASCII for the flaps: `BY E25E6B` (the winning
+ * farm), `SOLO 9FBDE1`, or a count for several blocks (`3 WON 1 SOLO`). Empty
+ * when the winners aren't known. Pure.
+ */
+export function boardWinText(rewards: readonly BlockWin[] | undefined): string {
+  if (!rewards?.length) return "";
+  if (rewards.length === 1) {
+    const w = rewards[0]!;
+    return `${isSolo(w) ? "SOLO" : "BY"} ${farmId(w).toUpperCase()}`;
+  }
+  const solos = rewards.filter(isSolo).length;
+  return `${rewards.length} WON${solos > 0 ? ` ${solos} SOLO` : ""}`;
+}
+
+/**
  * The narrow board's three block lines (height / spends or status / fees) —
  * the wide board's row 0, stacked. Pure.
  */
@@ -151,7 +168,8 @@ export function narrowBlockLines(
   height: number,
   status: DetailStatus,
   spendCount: number,
-  fees: string
+  fees: string,
+  rewards?: readonly BlockWin[]
 ): [string, string, string] {
   const head = `BLOCK ${height}`;
   switch (status) {
@@ -159,7 +177,11 @@ export function narrowBlockLines(
       let feeLine = feesText(fees);
       for (let frac = 5; frac >= 0 && feeLine.length > NARROW_COLS; frac--)
         feeLine = feesText(fees, frac);
-      return [head, `${spendCount} ${spendCount === 1 ? "SPEND" : "SPENDS"}`, feeLine];
+      const spends = `${spendCount} ${spendCount === 1 ? "SPEND" : "SPENDS"}`;
+      const won = boardWinText(rewards);
+      // the winner rides the spends line when it fits; it never truncates
+      const withWon = `${spends}  ${won}`;
+      return [head, won && withWon.length <= NARROW_COLS ? withWon : spends, feeLine];
     }
     case "empty":
       return [head, "NO SPENDS THIS BLOCK", ""];
@@ -212,8 +234,15 @@ export class Header {
   }
 
   /** Shows a live block; `timestamp` (unix seconds) drives LAST BLOCK … AGO. */
-  setBlock(height: number, spendCount: number, fees: string, timestamp?: number): void {
-    if (this.narrow) this.setNarrowBlock(narrowBlockLines(height, "loaded", spendCount, fees));
+  setBlock(
+    height: number,
+    spendCount: number,
+    fees: string,
+    timestamp?: number,
+    rewards?: readonly BlockWin[]
+  ): void {
+    if (this.narrow)
+      this.setNarrowBlock(narrowBlockLines(height, "loaded", spendCount, fees, rewards));
     else this.grid.setRow(0, padR(blockLabel(height, spendCount, fees), BOARD_COLS));
     if (timestamp !== undefined && timestamp !== this.blockTime) {
       this.blockTime = timestamp;
@@ -237,8 +266,15 @@ export class Header {
   }
 
   /** Switches the header into block-detail mode and shows that block's own stats. */
-  setDetail(height: number, status: DetailStatus, spendCount: number, fees: string): void {
-    if (this.narrow) this.setNarrowBlock(narrowBlockLines(height, status, spendCount, fees));
+  setDetail(
+    height: number,
+    status: DetailStatus,
+    spendCount: number,
+    fees: string,
+    rewards?: readonly BlockWin[]
+  ): void {
+    if (this.narrow)
+      this.setNarrowBlock(narrowBlockLines(height, status, spendCount, fees, rewards));
     else this.grid.setRow(0, padR(detailBlockLabel(height, status, spendCount, fees), BOARD_COLS));
     this.mode = "detail";
     this.renderStatusRow();
