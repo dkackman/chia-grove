@@ -9,6 +9,7 @@ export const timelord: Visualization = {
     ["sw-crystal", "crystal — block (size = spends, teal→amber = fees)"],
     ["sw-coin", "coin — XCH spend (silver→green→gold = amount)"],
     ["sw-gem", "gem — CAT transfer (color = asset)"],
+    ["sw-trade", "coral coin or gem — a spend that settled an offer"],
     ["sw-holo", "holo card — NFT (gold foil = mint)"],
     ["sw-halo", "halo — DID activity"],
     ["sw-vortex", "vortex — mempool"],

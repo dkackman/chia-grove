@@ -28,8 +28,11 @@ test("skips non-NFT kinds", () => {
   expect(shouldHang(sprout({ kind: "cat" }))).toBe(false);
 });
 
-test("mints wear the acquisition tag; transfers the sold dot", () => {
+test("mints wear the acquisition tag; only a trade earns the sold dot", () => {
   expect(hangTag(sprout({ mint: true }))).toBe("acquisition");
-  expect(hangTag(sprout({ mint: false }))).toBe("sold");
-  expect(hangTag(sprout({ mint: undefined }))).toBe("sold");
+  expect(hangTag(sprout({ mint: true, trade: true }))).toBe("acquisition");
+  expect(hangTag(sprout({ trade: true }))).toBe("sold");
+  expect(hangTag(sprout({ mint: false }))).toBe("none");
+  expect(hangTag(sprout({ mint: undefined }))).toBe("none");
+  expect(hangTag(sprout({ trade: true }), true)).toBe("collection");
 });

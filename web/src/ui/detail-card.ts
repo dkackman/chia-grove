@@ -26,6 +26,11 @@ export function setBlockLinkHandler(fn: (height: number) => void): void {
   onBlockLink = fn;
 }
 
+/** The card's trade line: only a single spend that settled an offer, never a block-wide aggregate. */
+export function tradeLine(event: CardMeta): string | null {
+  return event.trade && !event.aggregate ? "settled an offer" : null;
+}
+
 export function showCard(event: CardMeta): void {
   const card = document.getElementById("card") as HTMLDivElement;
   card.replaceChildren();
@@ -48,6 +53,8 @@ export function showCard(event: CardMeta): void {
     h3.textContent = KIND_LABELS[event.kind];
   }
   card.appendChild(h3);
+  const trade = tradeLine(event);
+  if (trade) card.appendChild(el("div", "trade", trade));
 
   if (event.catIconUrl) {
     const img = document.createElement("img");

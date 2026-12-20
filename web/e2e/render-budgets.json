@@ -51,8 +51,8 @@
   },
   "gallery": {
     "desktop": {
-      "calls": 221,
-      "triangles": 20565,
+      "calls": 219,
+      "triangles": 20517,
       "geometries": 75,
       "textures": 57
     },
@@ -87,23 +87,23 @@
   },
   "mine": {
     "desktop": {
-      "calls": 120,
-      "triangles": 104068,
-      "geometries": 27,
+      "calls": 122,
+      "triangles": 142526,
+      "geometries": 28,
       "textures": 52
     },
     "phone": {
-      "calls": 119,
-      "triangles": 104066,
-      "geometries": 27,
+      "calls": 120,
+      "triangles": 142523,
+      "geometries": 28,
       "textures": 51
     }
   },
   "mine-storm": {
     "desktop": {
-      "calls": 122,
-      "triangles": 116068,
-      "geometries": 28,
+      "calls": 123,
+      "triangles": 154526,
+      "geometries": 29,
       "textures": 52
     }
   },

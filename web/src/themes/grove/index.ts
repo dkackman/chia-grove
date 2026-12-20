@@ -19,6 +19,7 @@ export const grove: Visualization = {
     ["sw-mist", "mist — fee pressure"],
     ["sw-ripple", "ripple — new block"],
     ["sw-win", "rising light — who won the block (gold = solo)"],
+    ["sw-trade", "coral grass or mushroom — a spend that settled an offer"],
     ["sw-moon", "lantern — newest block (dims while waiting)"],
     ["sw-reorg", "ember ripple — reorg (removed blocks wither)"],
   ],

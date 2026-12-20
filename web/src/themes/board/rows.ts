@@ -52,7 +52,26 @@ function amount(e: SproutEvent): string {
 }
 
 function status(e: SproutEvent): string {
-  return e.mint ? "★ NEW" : "CONFIRMED";
+  return e.mint ? "★ NEW" : e.trade ? TRADED : "CONFIRMED";
+}
+
+/** The word a spend that settled an offer shows (`SproutEvent.trade`). */
+export const TRADED = "TRADED";
+
+/**
+ * Whether `row` shows TRADED: a single traded spend, not a mint (whose ★ NEW
+ * wins). The narrow board shows it in the asset field, which a CAT needs for
+ * its ticker, so a narrow CAT trade has no word. Pure.
+ */
+export function tradeShown(row: DisplayRow, narrow: boolean): boolean {
+  if (row.type !== "sprout" || !row.trade || row.mint) return false;
+  return !(narrow && row.kind === "cat");
+}
+
+/** The columns [from, to) of the TRADED word: the wide status field, or the narrow asset field. */
+export function tradeSpan(narrow: boolean): [number, number] {
+  const from = narrow ? 4 : HEIGHT_COLS + 1 + 3 + 1 + 12 + 1 + 11 + 1;
+  return [from, from + TRADED.length];
 }
 
 /** Display toggles for a ledger line. The block height leads each row but is
@@ -178,8 +197,8 @@ export function toDisplayRows(events: SproutEvent[]): DisplayRow[] {
   for (const height of blockOrder) {
     const blockEvents = byHeight.get(height)!;
 
-    // XCH — one aggregate row
-    const xchEvents = blockEvents.filter((e) => e.kind === "xch");
+    // XCH — one aggregate row (a traded spend gets a line of its own, below)
+    const xchEvents = blockEvents.filter((e) => e.kind === "xch" && !e.trade);
     if (xchEvents.length > 0) {
       rows.push({
         type: "aggregated",
@@ -194,7 +213,7 @@ export function toDisplayRows(events: SproutEvent[]): DisplayRow[] {
     // CAT — one aggregate row per distinct assetId, in order of first appearance
     const catByAsset = new Map<string, SproutEvent[]>();
     for (const e of blockEvents) {
-      if (e.kind !== "cat") continue;
+      if (e.kind !== "cat" || e.trade) continue;
       const key = e.assetId ?? "";
       if (!catByAsset.has(key)) catByAsset.set(key, []);
       catByAsset.get(key)!.push(e);
@@ -214,7 +233,9 @@ export function toDisplayRows(events: SproutEvent[]): DisplayRow[] {
       });
     }
 
-    // NFT rows first, then DID rows — each in arrival order
+    // traded XCH/CAT spends, then NFT rows, then DID rows — each in arrival order
+    for (const e of blockEvents)
+      if ((e.kind === "xch" || e.kind === "cat") && e.trade) rows.push(e);
     for (const e of blockEvents) if (e.kind === "nft") rows.push(e);
     for (const e of blockEvents) if (e.kind === "did") rows.push(e);
   }
@@ -342,7 +363,7 @@ export function narrowRowText(row: DisplayRow): string {
     amountStr =
       row.kind === "xch" ? clampFrac(mojosToXch(total), 4) : clampFrac(mojosToCAT(total), 3);
   } else {
-    assetStr = asset(row);
+    assetStr = tradeShown(row, true) ? TRADED : asset(row);
     amountStr = row.mint ? "★ NEW" : amount(row);
   }
   return padR(row.kind.toUpperCase(), 3) + " " + padR(assetStr, 8) + " " + padL(amountStr, 11);

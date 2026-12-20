@@ -161,6 +161,10 @@ body {
   object-fit: contain;
 }
 
+#card .trade {
+  color: #ff6f4f; /* TRADE_INK */
+}
+
 #card .dim {
   color: rgba(185, 255, 217, 0.55);
   word-break: break-all;
@@ -326,6 +330,11 @@ body {
   background: transparent;
   border: 2px solid rgba(61, 220, 132, 0.8);
   box-shadow: 0 0 5px rgba(61, 220, 132, 0.5);
+}
+
+.sw-trade {
+  background: #ff6f4f; /* TRADE_INK */
+  border-radius: 50%;
 }
 
 .sw-win {

@@ -51,6 +51,7 @@ describe("hangTag", () => {
 
   it("keeps acquisition / sold for live pieces", () => {
     expect(hangTag(nft(true))).toBe("acquisition");
-    expect(hangTag(nft())).toBe("sold");
+    expect(hangTag(nft())).toBe("none");
+    expect(hangTag({ ...nft(), trade: true })).toBe("sold");
   });
 });

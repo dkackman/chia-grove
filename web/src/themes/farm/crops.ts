@@ -4,6 +4,7 @@ import type { SproutEvent } from "@grove/shared";
 import { InstancedKind, type Pose } from "../shared/instanced.js";
 import { mulberry32 } from "../shared/util.js";
 import { catColor } from "../shared/cat-color.js";
+import { TRADE_HUE, tradeHue } from "../shared/trades.js";
 import { catWidth, xchHeight } from "../shared/scales.js";
 import { plantPosition } from "./layout.js";
 import { FARM } from "./palette.js";
@@ -324,17 +325,25 @@ export class CropSystem {
     let glowOpacity: number | undefined;
     switch (event.kind) {
       case "xch":
-        pose.color = new THREE.Color().setHSL(
-          0.12 + rand() * 0.03,
-          0.55 + rand() * 0.2,
-          0.45 + rand() * 0.12
-        );
+        {
+          const h = 0.12 + rand() * 0.03;
+          const s = 0.55 + rand() * 0.2;
+          const l = 0.45 + rand() * 0.12;
+          // a traded stalk is a saturated coral, so it reads against the gold field
+          pose.color = event.trade
+            ? new THREE.Color().setHSL(TRADE_HUE, 0.9, 0.55)
+            : new THREE.Color().setHSL(h, s, l);
+        }
         pose.height = xchHeight(event.amount) * (0.85 + rand() * 0.3);
         kinds = this.wheat;
         break;
       case "cat": {
         const { h } = catColor(event.assetId ?? "0".repeat(64));
-        pose.color = new THREE.Color().setHSL(h, 0.6 + rand() * 0.2, 0.48 + rand() * 0.12);
+        pose.color = new THREE.Color().setHSL(
+          tradeHue(event, h),
+          0.6 + rand() * 0.2,
+          0.48 + rand() * 0.12
+        );
         pose.height = 0.9 + rand() * 0.3;
         pose.width = catWidth(event.amount);
         kinds = this.gourd;

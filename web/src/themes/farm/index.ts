@@ -51,6 +51,7 @@ export const farm: Visualization = {
     ["sw-tractor", "tractor pass — new block"],
     ["sw-bale", "bale — a harvested block (bigger = more spends)"],
     ["sw-win", "pennant — who won the block (gold = solo)"],
+    ["sw-trade", "coral wheat or gourd — a spend that settled an offer"],
     ["sw-crow", "crows — reorg"],
   ],
   start(canvas, feed) {

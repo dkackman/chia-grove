@@ -59,8 +59,17 @@ export class BlockLedger {
   }
 }
 
+/** Aggregates (XCH, then CAT), traded XCH/CAT spends, NFTs, DIDs. */
 const sectionOf = (r: DisplayRow): number =>
-  r.type === "aggregated" ? (r.kind === "xch" ? 0 : 1) : r.kind === "nft" ? 2 : 3;
+  r.type === "aggregated"
+    ? r.kind === "xch"
+      ? 0
+      : 1
+    : r.kind === "nft"
+      ? 3
+      : r.kind === "did"
+        ? 4
+        : 2;
 
 /** Index of the first row in `rows` whose section is ≥ `section`. */
 function sectionStart(rows: DisplayRow[], section: number): number {
@@ -77,6 +86,11 @@ function sectionStart(rows: DisplayRow[], section: number): number {
  */
 function addToBlock(block: Block, e: SproutEvent): void {
   const rows = block.rows;
+  if ((e.kind === "xch" || e.kind === "cat") && e.trade) {
+    // a traded spend isn't folded: it gets a line of its own
+    rows.splice(sectionStart(rows, 2), 0, e);
+    return;
+  }
   if (e.kind === "xch") {
     const agg = rows[0]?.type === "aggregated" && rows[0].kind === "xch" ? rows[0] : null;
     if (agg) {
@@ -121,6 +135,6 @@ function addToBlock(block: Block, e: SproutEvent): void {
     rows.splice(sectionStart(rows, 1), 0, agg);
     return;
   }
-  if (e.kind === "nft") rows.splice(sectionStart(rows, 2), 0, e);
-  else if (e.kind === "did") rows.splice(sectionStart(rows, 3), 0, e);
+  if (e.kind === "nft") rows.splice(sectionStart(rows, 3), 0, e);
+  else if (e.kind === "did") rows.splice(sectionStart(rows, 4), 0, e);
 }
