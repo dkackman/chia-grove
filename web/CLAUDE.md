@@ -149,6 +149,23 @@ Per theme:
 
 The demo names each block's winner from 8 fake farms, one of them solo. It draws from `winRandom`, a second stream seeded from the demo's seed, so the demo's other data is unchanged.
 
+## Trades
+
+A spend that settled an offer carries `SproutEvent.trade` (set by the server). `themes/shared/trades.ts` holds its colour, `TRADE_INK` (coral, `0xff6f4f`), and `TRADE_HUE`. A trade is drawn as a property of its own spend. The two legs of an offer are never linked, because the wire carries no offer id. XCH carries the design: nearly all mainnet trades are XCH.
+
+- **Grove:** a traded XCH blade or CAT mushroom takes `TRADE_HUE`. The grass shader glows a blade in its own colour when red outweighs green, which plain grass (hue 0.33–0.42) never does.
+- **Farm:** traded wheat is a saturated coral; a traded gourd takes `TRADE_HUE`.
+- **Timelord:** a traded coin or gem is `TRADE_INK` (`spend-color.ts`).
+- **Mine:** a tint would turn the grass texture muddy, so `trade-coins.ts` stands a coral coin on edge on the block's cell, seated through `SpecialSeats` as `trade:<coinId>`. It is seated before the painting dedupe, so an offered NFT whose painting already hangs still gets one. Coins and winner gems share `SeatMarkers` (`seat-markers.ts`), cleared on a reorg and on a lap.
+- **Board:** traded XCH and CAT spends are not folded into the block's aggregates. Each gets its own line, between the aggregates and the NFT rows, in both `toDisplayRows` and `BlockLedger`.
+  - **Wide board:** the status column reads `TRADED`.
+  - **Narrow board:** the asset field reads `TRADED` for XCH and NFT; a CAT keeps its ticker.
+  - The word is inked coral (`tradeShown`, `tradeSpan`); a mint's `★ NEW` wins.
+- **Gallery:** the red "sold" dot means sold through an offer. `hangTag` gives it only to a trade, at hang time or through `ping` when the flagged spend follows the piece's first. A plain transfer hangs with no tag.
+- **Detail card:** a single traded spend shows "settled an offer" (`tradeLine`); a board aggregate never does.
+
+The demo flags trades from a hash of the coin id (`demoTrade`: 1 in 50 XCH, 1 in 25 CAT, 1 in 4 non-mint NFT), so it draws no PRNG value and the seeded demo data is unchanged.
+
 ## XCH price
 
 `ui/price.ts` holds the latest `PriceEvent` (main.ts feeds it before any theme sees the event) plus the formatters (`formatUsd`, `formatChange`, `trendOf`); the detail card uses it for an XCH spend's "≈ $" line. Each theme shows the quote in its own idiom: board — a riffling field at the right end of header row 2 (`priceFieldText`, `PRICE_COLS`; ▲▼ are flap glyphs); timelord — a HUD pill; farm — a chalkboard market sign past the far headland (`market-sign.ts`); mine — a Minecraft-style nametag with a hand-drawn 5×7 pixel font (`nametag.ts`); grove — glowing bioluminescent glyphs (`price-glyphs.ts`). Those two are pinned to the top-right corner by `themes/shared/screen-anchor.ts` (`anchorTopRight`: held just in front of the camera at a fixed pixel size, so they still get the scene's bloom); gallery — a museum "valuation" plaque hung from the picture rail that follows the camera (`price-plaque.ts`). The canvas-backed ones share `themes/shared/price-sign.ts`, which repaints on each quote.
