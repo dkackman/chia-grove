@@ -18,7 +18,7 @@ The user said "start phase 3". Every choice below is my call, recorded so it can
 ## The v8 wire shape (added in step 2)
 
 - **`SproutEvent.trade?: true`**: the spend settles an offer. It is a flag, like `mint`, and not a new `kind`. A traded coin is still an XCH, CAT or NFT spend, and every client switch on `kind` (themes, sound's `DEGREE`) stays exhaustive.
-- **`BlockEvent.rewards?: Array<{ height: number; farmer: string; pool: string }>`**: the blocks won since the previous transaction block, paired by the height that each reward coin's parent id encodes. `farmer` and `pool` are puzzle hashes (hex). Solo is `farmer === pool`.
+- **`BlockEvent.rewards?: Array<{ height: number; farmer: string; pool: string }>`**: the blocks won since the previous transaction block, this one included. `farmer` and `pool` are puzzle hashes (hex). Solo is `farmer === pool`. (Correction from step 2: `rewardClaimsIncorporated` lags one transaction block, so the winners come from each block record's own `farmerPuzzleHash`/`poolPuzzleHash`; see `2026-12-19-v8-wire-winners-design.md`.)
 - **`MomentEvent { type: "moment"; kind; height; ... }`**: a server-detected rare event, kept in the buffer so replay and history hold it. Its thresholds are set in step 4 from a day of measured blocks, not guessed. `SeenBlocks` and `ReplayGate` get explicit handling so a moment in a snapshot never fires its camera beat again.
 
 ## Constraints that run through the phase
