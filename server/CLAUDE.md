@@ -5,8 +5,13 @@ Node/Fastify process that polls the Chia blockchain, classifies coin spends, fil
 ## Internals
 
 - **`CoinsetPoller`** (`src/ingest/`) polls `coinset.org` on `POLL_INTERVAL_MS` (default 10 s) via `coinsetView`, which wraps `chia-wallet-sdk`'s `RpcClient`. Each tick first tries a direct `getBlockRecordByHeight` lookup for the next height (`tryGetBlockInfo`, the poller's "fast forward" path) and only falls back to `getBlockchainState` when that height isn't mined yet — this elides most `getBlockchainState` calls, since blocks land roughly every 18.75s. Set `LOG_LEVEL=debug` to see per-call method/args/latency logging from `coinsetView`.
+  - **Block winners.** Every block record (transaction block or not) names its winner: `farmerPuzzleHash` and `poolPuzzleHash`, which `BlockInfo` carries as hex.
+    - The poller collects the winners of non-transaction blocks and hands the next transaction block `rewards: [...those, its own]` in `BlockData`. The list is committed only after `onBlock` succeeds, so a retry never lists a win twice.
+    - A reorg drops wins above the fork; a reset (gap, deep reorg, fresh anchor) drops them all.
+    - `/block/:height` (`block-lookup.ts`) walks back over the non-transaction blocks (at most 32) to build the same list, and leaves it off if that walk fails.
+    - Don't use `rewardClaimsIncorporated`: it lags, because a transaction block claims the _previous_ transaction block's rewards.
 
-- **`classifyBlock`** (`src/classify/classify.ts`) uses `chia-wallet-sdk`'s `Clvm` + `puzzle.parseNft/parseCat/parseDid` to classify every `CoinSpend` into a `SproutEvent`. Launcher-hash spends are skipped (they become the `mint` flag on child spends).
+- **`classifyBlock`** (`src/classify/classify.ts`) uses `chia-wallet-sdk`'s `Clvm` + `puzzle.parseNft/parseCat/parseDid` to classify every `CoinSpend` into a `SproutEvent`. Launcher-hash spends are skipped (they become the `mint` flag on child spends). A spend that settles an offer gets `trade: true`. For XCH the test is the coin's puzzle hash; for a CAT or NFT it is the parsed `p2Puzzle.puzzleHash`; in both cases the hash must equal `Constants.settlementPaymentHash()`. Real mainnet spends of each kind are pinned in `test/fixtures/v8-mainnet.json`.
 
 - **`CatRegistry`** fetches the full CAT list from `api.dexie.space` on start and refreshes hourly. It enriches CAT sprout events with `catName`, `catTicker`, and `catIconUrl`.
 
@@ -31,7 +36,7 @@ Node/Fastify process that polls the Chia blockchain, classifies coin spends, fil
   - **Writing:** `Hub`'s `onHistory` hands every published history event (not ambient or price) to `HistoryStore.append`. That is one SQLite transaction at `HISTORY_DB_PATH`, trimmed to capacity, which also saves the `MediaEntry` of each NFT sprout so `/img` can resolve restored art.
   - **Restoring:** on start, `restoreHistory` puts the art back with _today's_ verdicts. Blocked art stays unreachable and goes out blocked; sensitive art goes out blurred. `hub.restore` fills the buffer without re-recording, and `resumePoint` (reorgs applied) gives the poller its `resume` (last height plus known hashes).
   - **Resuming:** the poller picks up at the next height. A reorg that happened while the server was down shows up through the normal `findFork` path. If the restored tip is more than `BACKFILL_BLOCKS` behind the chain, `onGap` clears the store and `hub.forget()` empties the buffer and sends connected clients a `reorg` from height 0, so they drop the stale history too. The poller then backfills afresh. Restored hashes cover only transaction blocks, so `findFork` skips heights it holds no hash for.
-  - **Never fatal:** a file that isn't a database, or fails `PRAGMA quick_check` at open, is renamed `*.corrupt-<ms>`. A restore that throws starts empty and clears the store. A blocked sprout deletes its launcher's saved art, and art once saved as blocked is never restored. A file written under another `PROTOCOL_VERSION` loads empty. A failed write is logged once and dropped.
+  - **Never fatal:** a file that isn't a database, or fails `PRAGMA quick_check` at open, is renamed `*.corrupt-<ms>`. A restore that throws starts empty and clears the store. A blocked sprout deletes its launcher's saved art, and art once saved as blocked is never restored. A file written under a protocol outside `READABLE_SINCE` (7) .. `PROTOCOL_VERSION` loads empty; v8 only added to v7, so v7 history survives the bump. A failed write is logged once and dropped.
 
 - **`/healthz`** GET endpoint returns `{ ok, appVersion, gitSha, protocolVersion }` — used by deploy health checks.
 

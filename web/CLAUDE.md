@@ -127,6 +127,28 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 - `held.ts` — `HoldQueue`: a live block that pulls mempool motes is held ~1.8 s while they migrate, with everything behind it; release is head-indexed and budgeted (240 events/frame). No hold starts in a hidden tab (the frame clock is frozen), and a hidden tab drains immediately.
 - Blocks are addressed by a local, monotonically increasing `seq` (not height). The feed's snapshot dedupe means no block arrives twice; a block not above the head is still dropped as a guard on the seq ↔ height ordering, and spends attach only to a block they find by height. A reorg rewinds `seq` to the first removed block so the replacement chain grows from the fork; crystal and glow rings carry `REORG_SLACK` spare slots so the orphans can implode without the newcomers overwriting the oldest live block.
 
+## Block winners
+
+`themes/shared/winners.ts` (pure, tested) turns a `BlockEvent`'s `rewards` into what the themes show:
+
+- `isSolo` (farmer === pool)
+- `farmId`: the farmer hash's first 6 hex
+- `winColor`: a hue stable per farm by its pool hash; gold `SOLO_GOLD` for solo
+- `winnersLine`: `won by 9fbde1 · solo` / `3 blocks won · 2 farms · 1 solo`
+
+A block without `rewards` renders as before.
+
+Per theme:
+
+- **Board:** each block's `▸` marker is inked in the farm's colour (`blockMarkInk`), from live blocks and detail fetches. The narrow header's spends line adds `BY E25E6B` / `SOLO 9FBDE1` / `3 WON 1 SOLO` (`boardWinText`) when it fits. The wide header row has no room for it.
+- **Timelord:** the hovered-block HUD summary ends with the winners line.
+- **Gallery:** the block plaque gains the winners line (`plaqueLines`), so it is a little taller.
+- **Grove:** `win-motes.ts` releases a rising, fading mote per win (at most 4) from a live block's cluster. It is off under reduced motion and cleared on reorg.
+- **Farm:** `win-pennants.ts` puts a pennant per win at the left end of the block's row. A re-plowed row replaces them, and a reorg clears them.
+- **Mine:** `win-ore.ts` seats a glowing gem per win on the block's cell through `SpecialSeats` (centre seat first). A lapped slot or a reorg clears them. `onBlockExtra` now receives the event.
+
+The demo names each block's winner from 8 fake farms, one of them solo. It draws from `winRandom`, a second stream seeded from the demo's seed, so the demo's other data is unchanged.
+
 ## XCH price
 
 `ui/price.ts` holds the latest `PriceEvent` (main.ts feeds it before any theme sees the event) plus the formatters (`formatUsd`, `formatChange`, `trendOf`); the detail card uses it for an XCH spend's "≈ $" line. Each theme shows the quote in its own idiom: board — a riffling field at the right end of header row 2 (`priceFieldText`, `PRICE_COLS`; ▲▼ are flap glyphs); timelord — a HUD pill; farm — a chalkboard market sign past the far headland (`market-sign.ts`); mine — a Minecraft-style nametag with a hand-drawn 5×7 pixel font (`nametag.ts`); grove — glowing bioluminescent glyphs (`price-glyphs.ts`). Those two are pinned to the top-right corner by `themes/shared/screen-anchor.ts` (`anchorTopRight`: held just in front of the camera at a fixed pixel size, so they still get the scene's bloom); gallery — a museum "valuation" plaque hung from the picture rail that follows the camera (`price-plaque.ts`). The canvas-backed ones share `themes/shared/price-sign.ts`, which repaints on each quote.
