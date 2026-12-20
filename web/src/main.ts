@@ -1,5 +1,6 @@
 import { GroveFeed } from "./net/feed.js";
 import { withReplayParam } from "./net/replay.js";
+import { Soundscape, type SoundState } from "./sound/soundscape.js";
 import {
   BlockLinkTracker,
   readLinkHeight,
@@ -30,12 +31,44 @@ const entry = resolveTheme(location.search, localStorage.getItem(THEME_STORAGE_K
 history.replaceState(history.state, "", withThemeParam(location.href, entry.id));
 let legend: LegendHandle | null = null;
 
-// 1–6 switch scene, L toggles the legend (ignored while typing or with modifiers)
+// Opt-in sound: the legend button or M. A remembered "on" waits for the first
+// gesture (browsers start audio only from one): any press but the sound
+// controls themselves, which toggle it on directly.
+const sound = new Soundscape(entry.id);
+const SOUND_LABEL: Record<SoundState, string> = {
+  off: "sound: off",
+  on: "sound: on",
+  waiting: "sound: tap to start",
+};
+sound.onChange((s) => legend?.setSoundLabel(SOUND_LABEL[s]));
+const unlockSound = (e: Event): void => {
+  const target = e.target as Element | null;
+  if (target?.id === "legend-sound") return;
+  if (e instanceof KeyboardEvent && (e.key === "m" || e.key === "M")) return;
+  sound.unlock();
+};
+if (sound.state === "waiting") {
+  addEventListener("pointerdown", unlockSound, { capture: true });
+  addEventListener("keydown", unlockSound, { capture: true });
+  sound.onChange(() => {
+    removeEventListener("pointerdown", unlockSound, { capture: true });
+    removeEventListener("keydown", unlockSound, { capture: true });
+  });
+}
+if (new URLSearchParams(location.search).get("soundcheck") === "1") {
+  // the e2e's measured stand-in for listening; its own chunk, never loaded otherwise
+  void import("./sound/level-check.js").then((m) => {
+    window.__groveSoundCheck = m.renderLevels;
+  });
+}
+
+// 1–6 switch scene, L toggles the legend, M sound (ignored while typing or with modifiers)
 addEventListener("keydown", (e) => {
   if (e.defaultPrevented || e.repeat) return;
   const shortcut = shortcutFor(e, THEMES.length);
   if (!shortcut) return;
   if (shortcut.type === "legend") legend?.toggle();
+  else if (shortcut.type === "sound") sound.toggle();
   else if (THEMES[shortcut.index].id !== entry.id) switchTheme(THEMES[shortcut.index].id);
   e.preventDefault();
 });
@@ -112,6 +145,7 @@ feed.onReplay(({ playing, blockTime }) => {
 
 // first listener, so the shared price store is current before any scene sees the event
 feed.onEvent(notePrice);
+feed.onEvent((event) => sound.handle(event));
 const SHARE_MESSAGES: Record<ShareResult, string | null> = {
   shared: null,
   cancelled: null,
@@ -169,6 +203,7 @@ entry.load().then(
     legend = initLegend(theme, {
       onShare: () => void share(theme.id, theme.label),
       onReplay: () => location.assign(withReplayParam(location.href, true)),
+      sound: { label: SOUND_LABEL[sound.state], onToggle: () => sound.toggle() },
     });
     const handle = theme.start(canvas, feed);
     if (!handle.selfManagedInput) attachPicker(canvas, handle);

@@ -82,12 +82,6 @@ export function reorgNote(p: PaletteNotes): Note {
   return { voice: p.block, freq: p.low, level: 0.5, length: 2.5 };
 }
 
-let scored = 0;
-/** Notes placed so far (the e2e reads it: CI has no audio device). */
-export function notesScored(): number {
-  return scored;
-}
-
 /** Spaces notes out in time and caps each block's flurry. */
 export class Spreader {
   private nextFree = -Infinity;
@@ -108,7 +102,6 @@ export class Spreader {
       this.nextFree = at + NOTE_SPACING_S;
       out.push({ offset: at - nowS, note });
     });
-    scored += out.length;
     return out;
   }
 }

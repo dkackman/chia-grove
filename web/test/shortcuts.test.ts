@@ -39,3 +39,12 @@ test("typing in a form field is never a shortcut", () => {
   expect(isFormFieldTarget(null)).toBe(false);
   expect(shortcutFor(key("ArrowLeft"), 6)).toBeNull();
 });
+
+test("M toggles sound in either case, not with a modifier or in a form field", () => {
+  expect(shortcutFor(key("m"), 6)).toEqual({ type: "sound" });
+  expect(shortcutFor(key("M"), 6)).toEqual({ type: "sound" });
+  expect(shortcutFor(key("m", { ctrlKey: true }), 6)).toBeNull();
+  expect(
+    shortcutFor(key("m", { target: { tagName: "INPUT" } as unknown as EventTarget }), 6)
+  ).toBeNull();
+});
