@@ -21,6 +21,8 @@ interface Piece {
   outerHalfW: number; // outer half-extents of the moulding (framing, labels)
   outerHalfH: number;
   soldDot: THREE.Mesh | null;
+  /** hung with the "new acquisition" card (a later sold dot goes left of it) */
+  acquired: boolean;
   plaque: THREE.Mesh | null; // per-piece block-height plaque (own texture)
   permanent: boolean; // hung from the permanent collection, not the live feed
   event: SproutEvent; // latest event seen for this NFT
@@ -416,7 +418,7 @@ export class Pieces {
       const tag = acquisitionTag();
       tag.position.set(ox - 0.23, labelY, -0.02);
       group.add(tag);
-    } else {
+    } else if (tagKind === "sold") {
       dot = soldDot();
       dot.position.set(ox - 0.05, labelY, -0.02);
       group.add(dot);
@@ -436,6 +438,7 @@ export class Pieces {
       outerHalfW: ox,
       outerHalfH: oy,
       soldDot: dot,
+      acquired: tagKind === "acquisition",
       permanent,
       plaque,
       event,
@@ -469,7 +472,7 @@ export class Pieces {
 
   /**
    * Record a repeat event for an already-hung NFT: refresh its latest event,
-   * bump its count, and add activity heat. A transfer of a piece hung at mint
+   * bump its count, and add activity heat. A later spend that settled an offer
    * earns it the red "sold" dot. Returns false if it isn't on the wall.
    */
   ping(event: SproutEvent): boolean {
@@ -484,8 +487,10 @@ export class Pieces {
     piece.heat = Math.min(HEAT_MAX, piece.heat + HEAT_PER_EVENT);
     if (!piece.soldDot && hangTag(event) === "sold") {
       const dot = soldDot();
-      // a sold dot goes just left of the acquisition card
-      dot.position.set(piece.outerHalfW - 0.7, -piece.outerHalfH - LABEL_Y, -0.02);
+      // a sold dot goes just left of the acquisition card, or where a dot hung
+      // with the piece would sit
+      const x = piece.acquired ? piece.outerHalfW - 0.7 : piece.outerHalfW - 0.05;
+      dot.position.set(x, -piece.outerHalfH - LABEL_Y, -0.02);
       piece.group.add(dot);
       piece.soldDot = dot;
     }

@@ -11,13 +11,15 @@ export function shouldHang(event: SproutEvent): boolean {
 
 /**
  * The wall label a hung piece wears: a piece from the permanent collection says
- * so; otherwise a fresh mint is a "new acquisition" and any other spend of an
- * NFT (a transfer or sale) gets the gallery's red "sold" dot.
+ * so; otherwise a fresh mint is a "new acquisition", a spend that settled an
+ * offer (`trade`) gets the gallery's red "sold" dot, and a plain transfer
+ * hangs with no tag.
  */
 export function hangTag(
   event: SproutEvent,
   permanent = false
-): "collection" | "acquisition" | "sold" {
+): "collection" | "acquisition" | "sold" | "none" {
   if (permanent) return "collection";
-  return event.mint ? "acquisition" : "sold";
+  if (event.mint) return "acquisition";
+  return event.trade ? "sold" : "none";
 }

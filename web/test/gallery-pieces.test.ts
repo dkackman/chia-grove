@@ -263,17 +263,26 @@ test("reorg removal keys on the hanging block, not a later ping", () => {
   expect(pieces.hasLauncher(lid(1))).toBe(true);
 });
 
-test("a mint hangs without a sold dot; a transfer (or a later sale) gets one", () => {
+test("only a trade earns the sold dot, at hang time or on a later spend", () => {
   const pieces = new Pieces(new THREE.Scene(), 28);
   pieces.add({ ...nft(id(1), lid(1)), mint: true }, new THREE.Texture());
   const minted = imageOf(pieces)!;
   expect(pieces.isSold(minted)).toBe(false);
-  pieces.ping(nft(id(2), lid(1))); // sold on
+  pieces.ping(nft(id(2), lid(1))); // a plain transfer
+  expect(pieces.isSold(minted)).toBe(false);
+  pieces.ping({ ...nft(id(4), lid(1)), trade: true }); // sold through an offer
   expect(pieces.isSold(minted)).toBe(true);
 
-  const other = new Pieces(new THREE.Scene(), 28);
-  other.add(nft(id(3), lid(3)), new THREE.Texture());
-  expect(other.isSold(imageOf(other)!)).toBe(true);
+  const plain = new Pieces(new THREE.Scene(), 28);
+  plain.add(nft(id(3), lid(3)), new THREE.Texture());
+  expect(plain.isSold(imageOf(plain)!)).toBe(false);
+  // the offer's flagged spend arrives after the piece hung from its unflagged one
+  plain.ping({ ...nft(id(5), lid(3)), trade: true });
+  expect(plain.isSold(imageOf(plain)!)).toBe(true);
+
+  const traded = new Pieces(new THREE.Scene(), 28);
+  traded.add({ ...nft(id(6), lid(6)), trade: true }, new THREE.Texture());
+  expect(traded.isSold(imageOf(traded)!)).toBe(true);
 });
 
 test("a block plaque marks where each new block's pieces start", () => {
