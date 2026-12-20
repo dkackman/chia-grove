@@ -24,9 +24,15 @@ test("sound levels: no palette clips, and none is far louder than another", asyn
   for (const id of THEME_IDS) expect(levels[id].rmsDb, `${id} is audible`).toBeGreaterThan(-40);
 });
 
-test("grove · the sound button turns sound on, and live blocks are scored", async ({ browser }) => {
+test("grove · the sound button turns sound on, and replayed blocks are scored", async ({
+  browser,
+}) => {
   const errors: string[] = [];
+  // ?replay=1: replayed blocks are heard and land every ~1.3 s, where the
+  // demo's own live blocks come every 8 s, too many software-rendered frames
+  // for CI's time budget
   const page = await openScene(browser, "grove", {
+    query: "replay=1",
     beforeLoad: (p) => {
       p.on("pageerror", (e) => errors.push(e.message));
       p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -38,9 +44,8 @@ test("grove · the sound button turns sound on, and live blocks are scored", asy
     await expect(button).toHaveText("sound: off");
     await button.click();
     await expect(button).toHaveText("sound: on");
-    // the demo lands a live block every few seconds
     const notes = () => page.evaluate(() => window.__groveSound?.notes ?? 0);
-    for (let i = 0; i < 20 && (await notes()) === 0; i++) await page.clock.runFor(1000);
+    await page.clock.runFor(3000);
     expect(await notes()).toBeGreaterThan(0);
     await page.keyboard.press("m");
     await expect(button).toHaveText("sound: off");
