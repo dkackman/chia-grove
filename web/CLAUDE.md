@@ -139,16 +139,41 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 - Detail cards carry "link to block N" (`ui/links.ts` `blockLink`, `setBlockLinkHandler`): it writes `?height=N` with `replaceState` and marks the block.
 - "share this scene" in the legend (`ui/share.ts`): the system share sheet with the URL and a PNG where `navigator.canShare({ files })`, otherwise copy the link and download the PNG. The canvas is captured in `afterNextDraw` (`themes/shared/after-draw.ts`), flushed by the render loop right after a drawn frame, so no `preserveDrawingBuffer` is needed.
 
+## Replay
+
+"replay the last hour" in the legend (or `?replay=1`) plays the snapshot's last hour back at about 40×, so each block lands as a live one would, then hands back to the live chain. Starting a replay reloads the page, so the snapshot rebuilds the scene. Themes have no replay code.
+
+`net/replay.ts` (pure, tested):
+
+- **`planReplay(events)`** splits the first snapshot (after `SeenBlocks`) into:
+  - a **backdrop**, drained as usual (`onCaughtUp` fires once it has): blocks older than the newest block − `REPLAY_WINDOW_S` (3600), plus the sticky ambient and price
+  - one **step** per block in the window. Each step's offset is the previous one plus the block gap / `REPLAY_SPEED` (40), clamped to 0.4–3 s, so a reorg's older replacement block still moves forward.
+  - A content flag in the window stamps `mediaFilter` onto every held sprout of its NFT and still dispatches with the backdrop (another sprout of that NFT may already be on screen).
+- **`ReplayGate`** releases due steps (`asReplayed`):
+  - a released block's `timestamp` becomes `max(own, now − 5 s)`, so every theme's 120 s live gate plays its arrival; the final block keeps its real time if that is under `REAL_TIME_MAX_AGE_S` (90 s) old
+  - `mempoolIncluded` and `mempoolRemaining` are removed, so stale mempool numbers drive no hens, dives or timelord hold
+- **Live events during a replay:**
+  - ambient, price and content flags pass at once; a flag also stamps any matching sprout still held
+  - other events queue behind the replay as further steps, released through the same rewrite (a held live block is as stale as a replayed one)
+
+`GroveFeed`:
+
+- **Clock.** It ticks the gate from an injectable `FrameLoop` (rAF by default; dt capped at 0.25 s) and reports through `onReplay({ playing, blockTime, remaining })`.
+- **Ending it early.** `skipReplay()` releases the rest unrewritten, as quiet history. A tab that becomes visible again also skips, once the replay has had a frame; a link opened in a background tab plays when first shown, unless it waited over a minute. A lost socket cancels the replay; unreleased blocks were never recorded as seen, so the reconnect snapshot delivers them.
+- **UI (main.ts).** The `#replay` pill ("replay · HH:MM" in the block's own local time, plus `#replay-skip`) sits bottom centre, raised on phones above timelord's HUD, because the top corners and centre hold price signs and theme HUDs. When the replay ends, `?replay` leaves the URL and the status flashes "back to live".
+
 ## Conditions (weather and day/night)
 
 `themes/shared/conditions.ts` (pure, tested):
-- **Weather** comes from mempool *fee pressure*, `weatherLevel(fees, cost)`. The fee rate (mojo per unit of CLVM cost) maps on a log scale to 0 (clear) .. 1 (storm), where a rate of 5 is a full storm.
+
+- **Weather** comes from mempool _fee pressure_, `weatherLevel(fees, cost)`. The fee rate (mojo per unit of CLVM cost) maps on a log scale to 0 (clear) .. 1 (storm), where a rate of 5 is a full storm.
 - **Why fees, not fill.** Mainnet's mempool routinely sits near its cost cap with zero-fee spends, so "full" is not "contested". On 2026-12-19 it held 102B of 110B cost with a minimum fee of 0, which reads as clear.
 - **Easing.** `SceneWeather` applies the first reading at once (a page opened mid-storm shows the storm), then eases with τ = 20 s.
 - **Overrides.** `?weather=0..1` and `?hour=0..24` pin the weather and farm's hour, for testing, demos and device checks.
 - **Clock and moon.** `localHour` gives the visitor's hour; `moonPhase` gives the mean lunar phase.
 
 Per scene:
+
 - **Farm:**
   - cloud cover is `max(signal lost, 0.85·w)`, so signal loss still means a full overcast
   - the sun dims by up to 40%, and a storm (`stormAmount`) adds a slate sky, a veiled disc, and greyer, denser fog
@@ -163,6 +188,7 @@ Per scene:
 - Gallery, board and timelord have no conditions.
 
 `themes/shared/rain.ts` `Rain`:
+
 - one instanced streak per drop in a box that follows the camera sideways but stands on the ground (`floor`), falling in the vertex shader; time wraps every fall period so a day-long session keeps float precision
 - built whole at construction and hidden while dry
 - halved by the quality governor's simple-geometry step (`setSimple`)
@@ -185,7 +211,7 @@ Demo mode has its own seeded PRNG (`net/demo.ts`). Its fee rate rises with its m
 
 - `harness.ts` makes a demo-mode run deterministic from outside the app: a seeded `Math.random` (mulberry32) and Playwright's paused fake clock, advanced with `clock.runFor`. `openScene` gives each scene its own browser context and loads it twice: Playwright's clock replay adds the real 0–1 ms between `install` and `pauseAt` to the ticks, which moves demo timers against the 16 ms frame grid, so the first load measures that gap and the reload cancels it. Waits poll from Node (`expect.poll`), because in-page rAF polling never fires on a paused clock.
 - `shared/test-hook.ts` publishes `window.__groveStats` each frame: whole-frame `renderer.info` counts (`autoReset` is off and `drawFrame` resets once per frame, so every postfx pass counts) and `pendingLoads` from `LoadPool`.
-- `scenes.spec.ts`: each theme × desktop 1280×800 / phone 390×844 checks render counts against `render-budgets.json` everywhere and compares a screenshot on Linux only. `interaction.spec.ts`: a phone tap opens `#card` (gallery skipped, it has its own input), and every theme renders with reduced motion and no console errors.
+- `scenes.spec.ts`: each theme × desktop 1280×800 / phone 390×844 checks render counts against `render-budgets.json` everywhere and compares a screenshot on Linux only. `interaction.spec.ts`: a phone tap opens `#card` (gallery skipped, it has its own input), and every theme renders with reduced motion and no console errors. `replay.spec.ts`: grove `?replay=1` shows the pill, and "skip to live" hides it and drops `?replay`; the legend button reloads into a replay.
 - The harness pins `timezoneId: "UTC"`; `CLOCK_EPOCH` is noon UTC, so farm renders its midday look. `scenes.spec.ts` also covers `farm-storm`, `farm-night`, `mine-storm` and `grove-storm` (desktop) through the URL overrides.
 - Demo mode draws from its own PRNG, seeded once from `Math.random` when `net/demo.ts` loads, before any scene is built. three.js's `generateUUID` also draws on `Math.random`, so this keeps a scene's object count from shifting the demo data. Older theme code (crows, chickens, fireflies, flora, textures…) still draws `Math.random`, which is safe now that the demo has its own stream; new randomness should use a seeded `mulberry32`.
 - **Baselines** (screenshots and budgets) are made only in CI's `mcr.microsoft.com/playwright:v1.66.1-noble` container, because software WebGL differs between arm64 Macs and amd64 CI. After an intended visual change, add the `update-baselines` label to the PR (or `gh workflow run update-baselines.yml --ref <branch>` once it is on main). That commits the new baselines to the branch; the CI run for that bot commit is held for approval (approve it in the Actions tab, or push a commit of your own). To run it again on the same PR, remove the label and add it again. In CI a missing baseline fails (`updateSnapshots: "none"`). Keep `@playwright/test` pinned to the image's version.

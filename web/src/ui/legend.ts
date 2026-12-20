@@ -11,7 +11,7 @@ export interface LegendHandle {
 
 export function initLegend(
   active: Visualization,
-  opts: { onShare?: () => void } = {}
+  opts: { onShare?: () => void; onReplay?: () => void } = {}
 ): LegendHandle {
   const legend = document.getElementById("legend") as HTMLDivElement;
 
@@ -54,6 +54,14 @@ export function initLegend(
     share.textContent = "share this scene";
     share.addEventListener("click", opts.onShare);
     body.append(share);
+  }
+  if (opts.onReplay) {
+    const replay = document.createElement("button");
+    replay.type = "button";
+    replay.id = "legend-replay";
+    replay.textContent = "replay the last hour";
+    replay.addEventListener("click", opts.onReplay);
+    body.append(replay);
   }
   body.append(buildTipJar());
 

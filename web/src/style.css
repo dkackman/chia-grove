@@ -33,6 +33,42 @@ body {
   pointer-events: none;
 }
 
+/* bottom centre: the top corners and centre hold price signs and theme HUDs */
+#replay {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 4px 4px 12px;
+  border: 1px solid rgba(61, 220, 132, 0.35);
+  border-radius: 6px;
+  background: rgba(4, 18, 11, 0.82);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+  color: #eafff2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* phones: clear of timelord's HUD, which drops to the bottom centre there */
+@media (max-width: 640px) {
+  #replay {
+    bottom: 96px;
+  }
+}
+#replay[hidden] {
+  display: none;
+}
+#replay-skip {
+  padding: 2px 8px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 #card {
   position: fixed;
   bottom: 24px;
@@ -178,9 +214,13 @@ body {
 #legend-credit a {
   color: #5ef0a0;
 }
-#legend-share {
+#legend-share,
+#legend-replay {
   margin-top: 10px;
   width: 100%;
+}
+#legend-replay {
+  margin-top: 6px;
 }
 #legend-tip {
   margin-top: 10px;
@@ -189,6 +229,8 @@ body {
 }
 
 #legend-share,
+#legend-replay,
+#replay-skip,
 #legend-tip-open {
   background: rgba(61, 220, 132, 0.12);
   border: 1px solid rgba(61, 220, 132, 0.35);
@@ -200,6 +242,8 @@ body {
 }
 
 #legend-share:hover,
+#legend-replay:hover,
+#replay-skip:hover,
 #legend-tip-open:hover:not(:disabled) {
   background: rgba(61, 220, 132, 0.22);
 }

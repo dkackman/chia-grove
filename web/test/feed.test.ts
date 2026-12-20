@@ -429,3 +429,208 @@ test("afterDrain runs once the live batch carrying a block has fully dispatched"
   fireFrame();
   expect(order).toEqual(["block", "sprout", "sprout", "drained"]);
 });
+
+// ---- replay mode (?replay=1) ----
+
+/** A FrameLoop the test drives by hand: `frame(dt)` runs the tick, if any. */
+function manualFrames() {
+  let tick: ((dt: number) => boolean) | undefined;
+  return {
+    start: (fn: (dt: number) => boolean) => void (tick = fn),
+    frame(dt: number): void {
+      if (tick && !tick(dt)) tick = undefined;
+    },
+    get running(): boolean {
+      return tick !== undefined;
+    },
+  };
+}
+
+const T0 = 1_800_000_000; // unix seconds "now" for the replay tests
+const rBlock = (height: number, timestamp: number): GroveEvent => ({
+  type: "block",
+  height,
+  headerHash: `h${height}`,
+  timestamp,
+  spendCount: 0,
+  fees: "0",
+});
+const rAmbient: GroveEvent = {
+  type: "ambient",
+  peakHeight: 9,
+  mempoolSize: 1,
+  mempoolCost: "0",
+  mempoolFees: "0",
+  netspace: "1",
+};
+const heights = (events: GroveEvent[]) =>
+  events.filter((e) => e.type === "block").map((e) => (e.type === "block" ? e.height : -1));
+
+/** Old block 1 (backdrop), then blocks 2..4 in the window, 52 s apart. */
+const replaySnapshot = (): GroveEvent[] => [
+  rBlock(1, T0 - 7200),
+  rBlock(2, T0 - 104),
+  rBlock(3, T0 - 52),
+  rBlock(4, T0),
+  rAmbient,
+];
+
+function replayFeed() {
+  vi.setSystemTime(T0 * 1000);
+  stubLocation({ search: "?replay=1" });
+  const frames = manualFrames();
+  const feed = new GroveFeed(frames);
+  const received: GroveEvent[] = [];
+  const states: Array<{ playing: boolean; blockTime: number | null; remaining: number }> = [];
+  feed.onEvent((e) => received.push(e));
+  feed.onReplay((s) => states.push(s));
+  return { feed, frames, received, states };
+}
+
+test("replay: the snapshot dispatches the backdrop only, then onCaughtUp fires", () => {
+  const { feed, received } = replayFeed();
+  const caughtUp = vi.fn();
+  feed.onCaughtUp(caughtUp);
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  expect(heights(received)).toEqual([1]);
+  expect(received).toContainEqual(rAmbient);
+  expect(caughtUp).toHaveBeenCalledTimes(1);
+  expect(feed.replaying).toBe(true);
+});
+
+test("replay: frames release the steps in order, rewritten as live", () => {
+  const { feed, frames, received, states } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  frames.frame(0.016); // step 0 is due at once
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2]);
+  const released = received.find((e) => e.type === "block" && e.height === 2);
+  expect(released?.type === "block" && released.timestamp).toBe(T0 - 5);
+  expect(states.at(-1)).toMatchObject({ playing: true, blockTime: T0 - 104 });
+  for (let i = 0; i < 20; i++) frames.frame(0.25); // 52/40 = 1.3 s per gap
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2, 3, 4]);
+  expect(states.at(-1)).toMatchObject({ playing: false });
+  expect(feed.replaying).toBe(false);
+  expect(frames.running).toBe(false);
+});
+
+test("replay: one long frame advances at most MAX_TICK_S", () => {
+  const { feed, frames, received } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  frames.frame(0);
+  frames.frame(10); // a stalled frame: capped to 0.25 s
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2]);
+});
+
+test("replay: a live ambient dispatches at once, a live block waits its turn", () => {
+  const { feed, frames, received } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  const live = { ...rAmbient, peakHeight: 5 };
+  latestSocket().message({ type: "batch", events: [rBlock(5, T0 + 1), live] });
+  fireFrame();
+  expect(received.at(-1)).toEqual(live);
+  expect(heights(received)).toEqual([1]);
+  for (let i = 0; i < 30; i++) frames.frame(0.25);
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2, 3, 4, 5]);
+});
+
+test("replay: skipReplay dispatches the rest unrewritten and reports not playing", () => {
+  const { feed, frames, received, states } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  frames.frame(0);
+  feed.skipReplay();
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2, 3, 4]);
+  const b3 = received.find((e) => e.type === "block" && e.height === 3);
+  expect(b3?.type === "block" && b3.timestamp).toBe(T0 - 52);
+  expect(states.at(-1)).toMatchObject({ playing: false });
+  expect(feed.replaying).toBe(false);
+  frames.frame(1); // the loop has stopped: nothing more
+  expect(frames.running).toBe(false);
+});
+
+test("replay: a socket loss cancels it; the reconnect snapshot delivers unreleased blocks once", () => {
+  const { feed, frames, received, states } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  frames.frame(0);
+  fireFrame(); // block 2 released
+  latestSocket().close();
+  expect(states.at(-1)).toMatchObject({ playing: false });
+  expect(feed.replaying).toBe(false);
+  frames.frame(5);
+  vi.advanceTimersByTime(1000);
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2, 3, 4]); // 3 and 4 once, quietly
+  expect(feed.replaying).toBe(false);
+});
+
+test("replay: returning to a hidden tab skips to live", () => {
+  const { docListeners } = stubEventTargets();
+  const { feed, frames, received } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  frames.frame(0);
+  frames.frame(0.1); // playing, then hidden: the frame clock froze
+  docListeners.get("visibilitychange")?.();
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2, 3, 4]);
+  expect(feed.replaying).toBe(false);
+});
+
+test("without ?replay the snapshot dispatches whole, as before", () => {
+  vi.setSystemTime(T0 * 1000);
+  const frames = manualFrames();
+  const feed = new GroveFeed(frames);
+  const received: GroveEvent[] = [];
+  feed.onEvent((e) => received.push(e));
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2, 3, 4]);
+  expect(feed.replaying).toBe(false);
+  expect(frames.running).toBe(false);
+});
+
+test("replay: a link opened in a background tab still plays when first shown", () => {
+  const { docListeners } = stubEventTargets();
+  const { feed, frames, received } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  vi.advanceTimersByTime(20_000); // hidden: no frames ran
+  docListeners.get("visibilitychange")?.();
+  expect(feed.replaying).toBe(true);
+  frames.frame(0);
+  fireFrame();
+  expect(heights(received)).toEqual([1, 2]);
+});
+
+test("replay: one left hidden for over a minute before it started skips to live", () => {
+  const { docListeners } = stubEventTargets();
+  const { feed, received } = replayFeed();
+  feed.start();
+  latestSocket().message({ type: "snapshot", events: replaySnapshot() });
+  fireFrame();
+  vi.advanceTimersByTime(61_000);
+  latestSocket().message({ type: "batch", events: [rAmbient] }); // the socket is healthy
+  docListeners.get("visibilitychange")?.();
+  fireFrame();
+  expect(feed.replaying).toBe(false);
+  expect(heights(received)).toEqual([1, 2, 3, 4]);
+});
