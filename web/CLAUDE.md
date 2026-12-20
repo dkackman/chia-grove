@@ -144,8 +144,7 @@ Per theme:
 - **Timelord:** the hovered-block HUD summary ends with the winners line.
 - **Gallery:** the block plaque gains the winners line (`plaqueLines`), so it is a little taller.
 - **Grove:** `win-motes.ts` releases a rising, fading mote per win (at most 4) from a live block's cluster. It is off under reduced motion and cleared on reorg.
-- **Farm:** `win-pennants.ts` puts a pennant per win at the left end of the block's row. A re-plowed row replaces them, and a reorg clears them.
-- **Mine:** `win-ore.ts` seats a glowing gem per win on the block's cell through `SpecialSeats` (centre seat first). A lapped slot or a reorg clears them. `onBlockExtra` now receives the event.
+- **Farm and mine** show no winners: their per-win pennants and gems stood out too much and were removed.
 
 The demo names each block's winner from 8 fake farms, one of them solo. It draws from `winRandom`, a second stream seeded from the demo's seed, so the demo's other data is unchanged.
 
@@ -156,7 +155,7 @@ A spend that settled an offer carries `SproutEvent.trade` (set by the server). `
 - **Grove:** a traded XCH blade or CAT mushroom takes `TRADE_HUE`. The grass shader glows a blade in its own colour when red outweighs green, which plain grass (hue 0.33–0.42) never does.
 - **Farm:** traded wheat is a saturated coral; a traded gourd takes `TRADE_HUE`.
 - **Timelord:** a traded coin or gem is `TRADE_INK` (`spend-color.ts`).
-- **Mine:** a tint would turn the grass texture muddy, so `trade-coins.ts` lays a coral coin flat on the block's cell (flat, so the orbiting camera never sees it edge-on), seated through `SpecialSeats` as `trade:<coinId>`. It is seated before the painting dedupe, so an offered NFT whose painting already hangs still gets one. Coins and winner gems share `SeatMarkers` (`seat-markers.ts`), cleared on a reorg and on a lap.
+- **Mine** shows no trades: a tint would turn the grass texture muddy, and the coral coin it used to seat on the cell stood out too much.
 - **Board:** traded XCH and CAT spends are not folded into the block's aggregates. Each gets its own line, between the aggregates and the NFT rows, in both `toDisplayRows` and `BlockLedger`.
   - **Wide board:** the status column reads `TRADED`.
   - **Narrow board:** the asset field reads `TRADED` for XCH and NFT; a CAT keeps its ticker.
