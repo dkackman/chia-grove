@@ -38,6 +38,9 @@ export interface ChainHandlers {
   onAmbient(state: ChainState): void;
   /** `forkHeight` is the first invalidated height (0 for a reorg deeper than memory). */
   onReorg(forkHeight: number): void;
+  /** Resumed history is further behind the chain than a backfill covers: it is
+   *  being dropped, and the poller backfills from scratch. */
+  onGap?(): void;
 }
 
 export interface ChainSource {

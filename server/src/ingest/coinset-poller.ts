@@ -5,6 +5,9 @@ export interface PollerOptions {
   pollIntervalMs?: number;
   backfillBlocks?: number;
   maxBackoffMs?: number;
+  /** Pick up after restored history instead of backfilling: the last height
+   *  it holds and the block hashes it saw (for reorg detection). */
+  resume?: { lastHeight: number; known: Map<number, string> };
 }
 
 const KNOWN_HASHES = 64;
@@ -18,6 +21,8 @@ export class CoinsetPoller implements ChainSource {
   private stopped = false;
   private running = false;
   private reorgsThisTick = 0;
+  /** Resumed, and the first tick hasn't yet checked how far the chain moved. */
+  private checkGap = false;
 
   private readonly interval: number;
   private readonly backfill: number;
@@ -35,6 +40,12 @@ export class CoinsetPoller implements ChainSource {
     this.backfill = options.backfillBlocks ?? 150;
     this.maxBackoff = options.maxBackoffMs ?? 60_000;
     this.delayMs = this.interval;
+    if (options.resume) {
+      this.lastHeight = options.resume.lastHeight;
+      this.known = new Map(options.resume.known);
+      this.trimKnown();
+      this.checkGap = true;
+    }
   }
 
   start(): void {
@@ -69,7 +80,9 @@ export class CoinsetPoller implements ChainSource {
   /** One poll cycle. Public so tests can drive it directly. */
   async tick(): Promise<void> {
     this.reorgsThisTick = 0;
-    if (this.lastHeight >= 0 && (await this.fastForward())) {
+    // after a resume, ask how far the chain moved first: the fast path would
+    // walk any gap, however long, one block at a time
+    if (!this.checkGap && this.lastHeight >= 0 && (await this.fastForward())) {
       return; // caught up via direct lookups; no getBlockchainState needed this tick
     }
     await this.resync();
@@ -105,6 +118,16 @@ export class CoinsetPoller implements ChainSource {
   private async resync(): Promise<void> {
     const state = await this.rpc.getState();
     this.handlers.onAmbient(state);
+    if (this.checkGap) {
+      this.checkGap = false;
+      if (state.peakHeight - this.lastHeight > this.backfill) {
+        // down longer than a backfill covers: drop the restored history and
+        // start over, rather than walk the whole gap
+        this.handlers.onGap?.();
+        this.known.clear();
+        this.lastHeight = -1;
+      }
+    }
     if (this.lastHeight < 0) {
       this.lastHeight = Math.max(-1, state.peakHeight - this.backfill);
       if (this.lastHeight >= 0) {
