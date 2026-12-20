@@ -150,6 +150,7 @@ export const mine: Visualization = {
       camera: runtime.camera,
       onFrame: (fn) => frameCallbacks.push(fn),
       isDragging: () => runtime.isDragging(),
+      playMoment: (moment) => runtime.playMoment(moment, focus.height !== null),
       focusHeight: (height) => {
         const chunk = runtime.chunkOfHeight(height);
         if (!chunk) return false;

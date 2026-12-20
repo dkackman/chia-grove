@@ -14,6 +14,11 @@ Node/Fastify process that polls the Chia blockchain, classifies coin spends, fil
 
 - **`classifyBlock`** (`src/classify/classify.ts`) uses `chia-wallet-sdk`'s `Clvm` + `puzzle.parseNft/parseCat/parseDid` to classify every `CoinSpend` into a `SproutEvent`. Launcher-hash spends are skipped (they become the `mint` flag on child spends). A spend that settles an offer gets `trade: true`. For XCH the test is the coin's puzzle hash; for a CAT or NFT it is the parsed `p2Puzzle.puzzleHash`; in both cases the hash must equal `Constants.settlementPaymentHash()`. Real mainnet spends of each kind are pinned in `test/fixtures/v8-mainnet.json`.
 
+- **Moments** (`src/classify/moments.ts`): `detectMoments(block, events)` runs after `classifyBlock` (not on the bare-block fallback) and appends `MomentEvent`s in priority order. Thresholds come from a measured day of mainnet (see `docs/superpowers/specs/2026-12-20-moments-design.md`):
+  - `whale`: one XCH spend's `CREATE_COIN`s send at least `WHALE_MOJOS` (10,000 XCH) to puzzle hashes outside the block's spent coins (`sentAway`), so a wallet paying its change back to itself is not a whale. Puzzles run only in a block whose XCH spends total at least that; a puzzle that won't run is skipped.
+  - `mint-wave`: at least `MINT_WAVE` (10) NFT mints.
+  - `fees`: block fees of at least `FEE_MOJOS` (0.02 XCH).
+
 - **`CatRegistry`** fetches the full CAT list from `api.dexie.space` on start and refreshes hourly. It enriches CAT sprout events with `catName`, `catTicker`, and `catIconUrl`.
 
 - **`MediaIndex`** (`src/web/media-index.ts`) records each NFT's on-chain art URL keyed by `launcherId`. NFT art is never sent to the client as a URL — `SproutEvent` carries only a `mediaKind` hint. The `/img` proxy resolves `?nft=<launcherId>` through `MediaIndex` (404 unknown, 400 disallowed) so it can never fetch an arbitrary client-supplied URL. launcherId keys are stable across spends, so the proxy URL caches well.

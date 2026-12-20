@@ -32,7 +32,8 @@ import type { DisplayRow, ViewRow } from "./rows.js";
 import { fitDistance } from "./fit.js";
 import { BlockDetail, type DetailStatus } from "./detail.js";
 import { readBlockParam, writeBlockParam } from "./url-state.js";
-import { noteFocus } from "../shared/test-hook.js";
+import { noteBeat, noteFocus } from "../shared/test-hook.js";
+import { beatInputs, CameraBeat } from "../shared/camera-beat.js";
 import { BoardNav, stepHeight } from "./block-nav.js";
 import { Cabinet, cabinetLayout } from "./cabinet.js";
 import { BlockLedger } from "./ledger.js";
@@ -340,7 +341,13 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
 
   let lastClock = 0;
 
+  // a moment's camera beat (scene time kept for playMoment)
+  const beat = new CameraBeat();
+  beatInputs(canvas, beat);
+  let lastFrameT = 0;
+
   function update(dt: number, t: number): void {
+    lastFrameT = t;
     noteFocus(mode === "detail" ? detail.currentHeight : null);
     // fed every frame so the detector sees the quiet frames between blocks too
     const flooded = flood.observe(sproutsSinceFrame);
@@ -399,8 +406,14 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
     // settles smoothly rather than jumping)
     const sway = reducedMotion ? 0 : Math.sin(t * 0.4) * 0.25;
     camera.position.x += (sway - camera.position.x) * Math.min(dt, 1);
-    camera.position.z += (baseZ - camera.position.z) * Math.min(dt * 2, 1);
-    camera.lookAt(0, centerY, 0);
+    // a moment's beat pushes in on the newest rows, only while following live
+    if (mode !== "live" || scrollOffset !== 0) beat.cancel();
+    const beatW = beat.update(t, true);
+    noteBeat(beat.kind);
+    const lookY = centerY + (LEDGER_ORIGIN_Y - centerY) * 0.35 * beatW;
+    camera.position.y = lookY;
+    camera.position.z += (baseZ * (1 - 0.08 * beatW) - camera.position.z) * Math.min(dt * 2, 1);
+    camera.lookAt(0, lookY, 0);
     cabinet.update(t, camera.position.x, reducedMotion);
   }
   let relayout: ReturnType<typeof setTimeout> | undefined;
@@ -498,6 +511,10 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   return {
     camera,
     onFrame: loop.onFrame,
+    playMoment(moment) {
+      if (reducedMotion || mode !== "live" || scrollOffset !== 0) return false;
+      return beat.request(moment.kind, moment.height, lastFrameT);
+    },
     pickables: () => [ledger.mesh],
     metaFor: (object, instanceId) => {
       if (object !== ledger.mesh || instanceId === undefined) return null;

@@ -16,6 +16,8 @@ export interface GroveStats {
   pendingLoads: number;
   /** The block a deep link has marked (`focusHeight`), while its marker shows. */
   focusedHeight: number | null;
+  /** The kind of the moment beat the scene is playing (or parking), null when idle. */
+  beat: string | null;
 }
 
 declare global {
@@ -29,10 +31,16 @@ type InfoSource = Pick<THREE.WebGLRenderer, "info">;
 let frames = 0;
 let pending = 0;
 let focused: number | null = null;
+let beat: string | null = null;
 
 /** The scene's currently marked block (or null); published with the next frame. */
 export function noteFocus(height: number | null): void {
   focused = height;
+}
+
+/** The scene's moment beat (its kind, or null); published with the next frame. */
+export function noteBeat(kind: string | null): void {
+  beat = kind;
 }
 
 const target = (): (Window & typeof globalThis) | undefined =>
@@ -63,6 +71,7 @@ export function publishStats(renderer: InfoSource): void {
     textures: memory.textures,
     pendingLoads: pending,
     focusedHeight: focused,
+    beat,
   };
 }
 

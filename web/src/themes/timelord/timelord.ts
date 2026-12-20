@@ -33,7 +33,8 @@ import { TimeTravel, createCameraControl } from "./controls.js";
 import { Hud, blockSummaryText } from "./hud.js";
 import { HoldQueue } from "./held.js";
 import { HeightUrl, readHeightParam } from "../../ui/deep-link.js";
-import { noteFocus } from "../shared/test-hook.js";
+import { noteBeat, noteFocus } from "../shared/test-hook.js";
+import { applyBeatPose, beatInputs, CameraBeat, type Pose } from "../shared/camera-beat.js";
 import { crystalGeometry, coinGeometry, gemGeometry, haloGeometry } from "./geometry.js";
 
 interface BlockMeta {
@@ -418,6 +419,10 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
   let focusSeq = 0;
   let focusInit = false;
   const lookAt = new THREE.Vector3();
+  const beat = new CameraBeat();
+  beatInputs(canvas, beat);
+  const beatPose: Pose = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  const beatCrystal = new THREE.Vector3();
   const size = new THREE.Vector2();
 
   function update(dt: number, elapsed: number): void {
@@ -462,6 +467,18 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
     const aim = 5 + portrait * 5;
     lookAt.set(Math.cos(focusAngle) * aim, focusY - 5, Math.sin(focusAngle) * aim);
     camera.lookAt(lookAt);
+    // a moment's beat dollies toward its crystal (parked until a held block lands)
+    const beatSeq = beat.height === null ? undefined : seqByHeight.get(beat.height);
+    const beatRec = beatSeq === undefined ? undefined : blocks.get(beatSeq);
+    if (beatRec) beatCrystal.set(beatRec.pos.x, beatRec.pos.y, beatRec.pos.z);
+    const beatW = beat.update(t, beatRec !== undefined, beatCrystal);
+    noteBeat(beat.kind);
+    // a reorged crystal is gone, but the ease-out still looks where it was
+    if (beatW > 0) {
+      beatPose.look.copy(beat.target);
+      beatPose.pos.copy(camera.position).sub(beatPose.look).multiplyScalar(0.55).add(beatPose.look);
+      applyBeatPose(camera, lookAt, beatPose, beatW);
+    }
 
     shared.uFocusY.value = focusY;
     shared.uPulse.value = Math.max(0, shared.uPulse.value - dt * 0.9);
@@ -500,6 +517,10 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
   loop.start({ camera, postfx, update });
 
   return {
+    playMoment(moment) {
+      if (reducedMotion || travel.pinned !== null) return false;
+      return beat.request(moment.kind, moment.height, t);
+    },
     camera,
     onFrame: loop.onFrame,
     isDragging: () => control.isDragging(),

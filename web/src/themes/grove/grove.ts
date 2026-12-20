@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { BlockEvent, GroveEvent, SproutEvent } from "@grove/shared";
+import type { BlockEvent, GroveEvent, MomentEvent, SproutEvent } from "@grove/shared";
 import type { GroveFeed } from "../../net/feed.js";
 import { type XZ } from "../shared/util.js";
 import { createRenderLoop } from "../shared/render-loop.js";
@@ -8,7 +8,14 @@ import { blockPosition } from "./layout.js";
 import { BlockSlots, isReplayed } from "./blocks.js";
 import { FocusColumn } from "./focus-marker.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
-import { noteFocus } from "../shared/test-hook.js";
+import { noteBeat, noteFocus } from "../shared/test-hook.js";
+import {
+  applyBeatPose,
+  beatInputs,
+  CameraBeat,
+  orbitBeatPose,
+  type Pose,
+} from "../shared/camera-beat.js";
 import { Lantern } from "./lantern.js";
 import { COLORS } from "./palette.js";
 import { createSky, groveFog } from "./sky.js";
@@ -120,6 +127,17 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
     return true;
   }
 
+  // a live moment's camera beat: a close look at its block's cluster
+  const beat = new CameraBeat();
+  beatInputs(canvas, beat);
+  const beatTarget = new THREE.Vector3();
+  const beatPose: Pose = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  const baseLook = new THREE.Vector3(0, 2.5, 0);
+  function playMoment(moment: MomentEvent): boolean {
+    if (reducedMotion || focus.height !== null) return false;
+    return beat.request(moment.kind, moment.height, sceneTime);
+  }
+
   feed.onEvent((event: GroveEvent) => {
     switch (event.type) {
       case "block": {
@@ -178,7 +196,22 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
       (13.5 + Math.sin(t * 0.05) * 0.8) * far.height,
       Math.sin(angle) * radius
     );
-    camera.lookAt(0, 2.5, 0);
+    camera.lookAt(baseLook);
+    const beatSlot = beat.height === null ? undefined : slots.slotOfHeight(beat.height);
+    if (beatSlot !== undefined) {
+      const p = blockPosition(beatSlot);
+      beatTarget.set(p.x, 1, p.z);
+    }
+    const beatW = beat.update(t, beatSlot !== undefined);
+    noteBeat(beat.kind);
+    if (beatW > 0) {
+      applyBeatPose(
+        camera,
+        baseLook,
+        orbitBeatPose(beatTarget, camera.position, 12, 6, beatPose),
+        beatW
+      );
+    }
 
     weather.update(dt);
     sky.setWeather(weather.level);
@@ -205,6 +238,7 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
     setUpdateHandler: (fn: typeof extraUpdate) => (extraUpdate = fn),
     isDragging: () => orbit.isDragging(),
     focusHeight,
+    playMoment,
     /** live: follows the OS setting */
     get reducedMotion() {
       return reducedMotion;
