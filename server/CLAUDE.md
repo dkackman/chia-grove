@@ -27,6 +27,12 @@ Node/Fastify process that polls the Chia blockchain, classifies coin spends, fil
 
 - **`Hub`** handles backpressure: sockets above 1 MB buffered are terminated; ambient and price events are dropped for sockets above 64 KB. Both are sticky state rather than history: the hub keeps only the latest of each (outside the `RingBuffer`) and appends them to every new client's snapshot.
 
+- **Persistent history** (`src/web/history-store.ts`, `history-restore.ts`) keeps the hub's 10,000-event history across restarts and deploys.
+  - **Writing:** `Hub`'s `onHistory` hands every published history event (not ambient or price) to `HistoryStore.append`. That is one SQLite transaction at `HISTORY_DB_PATH`, trimmed to capacity, which also saves the `MediaEntry` of each NFT sprout so `/img` can resolve restored art.
+  - **Restoring:** on start, `restoreHistory` puts the art back with _today's_ verdicts. Blocked art stays unreachable and goes out blocked; sensitive art goes out blurred. `hub.restore` fills the buffer without re-recording, and `resumePoint` (reorgs applied) gives the poller its `resume` (last height plus known hashes).
+  - **Resuming:** the poller picks up at the next height. A reorg that happened while the server was down shows up through the normal `findFork` path. If the restored tip is more than `BACKFILL_BLOCKS` behind the chain, `onGap` clears the buffer and the store, and the poller backfills afresh.
+  - **Never fatal:** a file that isn't a database is renamed `*.corrupt-<ms>`. A file written under another `PROTOCOL_VERSION` loads empty. A failed write is logged once and dropped.
+
 - **`/healthz`** GET endpoint returns `{ ok, appVersion, gitSha, protocolVersion }` — used by deploy health checks.
 
 ## Environment variables
@@ -39,6 +45,7 @@ Node/Fastify process that polls the Chia blockchain, classifies coin spends, fil
 | `GOOGLE_VISION_API_KEY`        | (unset)                        | Enables Vision SafeSearch; unset = cheap signals only                   |
 | `CONTENT_DB_PATH`              | `./data/content-filter.sqlite` | SQLite verdict store path                                               |
 | `COLLECTION_DB_PATH`           | `./data/collection.sqlite`     | Gallery permanent-collection store (set outside the deploy dir in prod) |
+| `HISTORY_DB_PATH`              | `./data/history.sqlite`        | Persistent event history (set outside the deploy dir in prod)           |
 | `SAFESEARCH_SWEEP_INTERVAL_MS` | `600000`                       | Re-check cadence for still-unchecked NFTs in MediaIndex; `0` disables   |
 | `LOCAL_NSFW_MODEL_PATH`        | (unset)                        | Enables local NSFW pre-classification (standalone or shadow mode)       |
 | `LOCAL_NSFW_ENFORCE_CLEAN`     | (unset)                        | `true` promotes confident-clean local scores to skip Vision entirely    |

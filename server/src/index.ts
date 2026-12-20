@@ -8,6 +8,8 @@ import { MempoolTracker, coinsetMempoolTxIds } from "./ingest/mempool-tracker.js
 import { PriceTracker } from "./ingest/price-tracker.js";
 import { Hub } from "./web/hub.js";
 import { RingBuffer } from "./web/ring-buffer.js";
+import { HistoryStore } from "./web/history-store.js";
+import { restoreHistory, resumePoint } from "./web/history-restore.js";
 import { buildServer } from "./web/server.js";
 import { MediaIndex } from "./web/media-index.js";
 import { Collection } from "./web/collection.js";
@@ -64,9 +66,16 @@ const LIVE_BLOCK_SECONDS = 120;
 
 // the ring buffer is sized to absorb airdrop blocks (400+ sprouts each) while
 // still covering the full backfill window; older events fall off the back
-const buffer = new RingBuffer<GroveEvent>(10000);
-const hub = new Hub(buffer, readVersion().appVersion);
+const HISTORY_CAPACITY = 10000;
+const buffer = new RingBuffer<GroveEvent>(HISTORY_CAPACITY);
 const media = new MediaIndex(10000); // >= ring buffer so replayable art stays resolvable
+// The buffer on disk, so a restart or deploy keeps its history (best effort:
+// a bad file is moved aside, a failed write is logged and dropped).
+const HISTORY_DB_PATH = process.env.HISTORY_DB_PATH ?? "./data/history.sqlite";
+const history = HistoryStore.open(HISTORY_DB_PATH, HISTORY_CAPACITY);
+const hub = new Hub(buffer, readVersion().appVersion, {
+  onHistory: (events) => history?.append(events, (launcherId) => media.get(launcherId)),
+});
 const CONTENT_DB_PATH = process.env.CONTENT_DB_PATH ?? "./data/content-filter.sqlite";
 let contentStore: ContentStore | undefined;
 try {
@@ -109,6 +118,29 @@ try {
 } catch (err) {
   log.warn({ err }, "collection seed failed");
 }
+// Put the saved history back (today's verdicts win over the saved ones) and
+// resume the poller after it, instead of backfilling on top of it.
+let resume: ReturnType<typeof resumePoint> = null;
+if (history) {
+  try {
+    const loaded = history.load();
+    const restored = restoreHistory(loaded, {
+      media,
+      verdict: (launcherId) => contentStore?.get(launcherId)?.disposition,
+    });
+    hub.restore(restored);
+    resume = resumePoint(restored);
+    log.info(
+      { events: restored.length, media: loaded.media.length, resumeFrom: resume?.lastHeight },
+      "history restored"
+    );
+  } catch (err) {
+    log.warn({ err }, "history restore failed; starting empty");
+    buffer.clear();
+    resume = null;
+  }
+}
+
 /** Collection upkeep must never disturb ingest. */
 function withCollection(what: string, fn: (c: Collection) => void): void {
   if (!collection) return;
@@ -230,8 +262,18 @@ const poller = new CoinsetPoller(
       withCollection("reorg", (c) => c.removeFrom(forkHeight));
       hub.publish([{ type: "reorg", forkHeight }]);
     },
+    onGap() {
+      // down longer than a backfill covers: start the history over
+      log.warn({ resumeFrom: resume?.lastHeight }, "history too old to resume; backfilling afresh");
+      buffer.clear();
+      history?.clear();
+    },
   },
-  { pollIntervalMs: POLL_INTERVAL_MS, backfillBlocks: BACKFILL_BLOCKS }
+  {
+    pollIntervalMs: POLL_INTERVAL_MS,
+    backfillBlocks: BACKFILL_BLOCKS,
+    ...(resume ? { resume } : {}),
+  }
 );
 
 const app = await buildServer(hub, media, log, { rpc: rpcView, cats, contentFilter }, collection);
@@ -258,6 +300,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     await app.close();
     contentStore?.close();
     collection?.close();
+    history?.close();
     process.exit(0);
   });
 }
