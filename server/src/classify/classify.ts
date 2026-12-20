@@ -1,5 +1,5 @@
 import { Address, Clvm, Constants, type CoinSpend } from "chia-wallet-sdk";
-import type { BlockEvent, GroveEvent, SproutEvent } from "@grove/shared";
+import type { BlockEvent, BlockWin, GroveEvent, SproutEvent } from "@grove/shared";
 import { mediaKind, type MediaKind } from "@grove/shared";
 import type { CatRegistry } from "./cats.js";
 import type { MediaIndex } from "../web/media-index.js";
@@ -14,6 +14,7 @@ export interface BlockInput {
   timestamp: number;
   fees: bigint;
   spends: CoinSpend[];
+  rewards?: BlockWin[];
 }
 
 /** The block-level summary event, with no per-spend classification. Used both
@@ -27,6 +28,7 @@ export function blockEvent(block: BlockInput): BlockEvent {
     timestamp: block.timestamp,
     spendCount: block.spends.length,
     fees: block.fees.toString(),
+    ...(block.rewards?.length ? { rewards: block.rewards } : {}),
   };
 }
 

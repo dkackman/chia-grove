@@ -408,3 +408,10 @@ test("nft with http art url writes to MediaIndex and emits mediaKind", () => {
   expect(media.get(nftWithArt!.launcherId!)).toEqual({ url: artUrl, kind: "image" });
   expect(nftWithArt!.launcherId).toBe(hex(nft.info.launcherId));
 });
+
+test("blockEvent carries the winners when given, and leaves the field off when there are none", () => {
+  const rewards = [{ height: 100, farmer: "aa", pool: "aa" }];
+  expect(blockEvent({ ...block([]), rewards }).rewards).toEqual(rewards);
+  expect("rewards" in blockEvent({ ...block([]), rewards: [] })).toBe(false);
+  expect("rewards" in blockEvent(block([]))).toBe(false);
+});

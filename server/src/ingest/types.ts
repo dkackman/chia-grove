@@ -1,4 +1,5 @@
 import type { CoinSpend } from "chia-wallet-sdk";
+import type { BlockWin } from "@grove/shared";
 
 export interface ChainState {
   peakHeight: number;
@@ -15,6 +16,9 @@ export interface BlockInfo {
   prevHash: string;
   timestamp: bigint | null; // null for non-transaction blocks
   fees: bigint | null;
+  /** the winner's farmer and pool reward puzzle hashes (hex) — every block has them */
+  farmer: string;
+  pool: string;
 }
 
 export interface RpcView {
@@ -31,6 +35,8 @@ export interface BlockData {
   timestamp: number;
   fees: bigint;
   spends: CoinSpend[];
+  /** the blocks won since the previous transaction block, this one last */
+  rewards?: BlockWin[];
 }
 
 export interface ChainHandlers {

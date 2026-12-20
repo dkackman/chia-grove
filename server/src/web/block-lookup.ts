@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { BlockEvent, GroveEvent } from "@grove/shared";
+import type { BlockEvent, BlockWin, GroveEvent } from "@grove/shared";
 import type { RpcView } from "../ingest/types.js";
 import type { CatRegistry } from "../classify/cats.js";
 import type { MediaIndex } from "./media-index.js";
@@ -70,6 +70,10 @@ export function registerBlockLookup(
       }
 
       const spends = await deps.rpc.getSpends(info.headerHash);
+      const rewards = await winnersBefore(deps.rpc, height).then(
+        (earlier) => [...earlier, { height, farmer: info.farmer, pool: info.pool }],
+        () => undefined // the block still loads without its winners
+      );
       const events = classifyBlock(
         {
           height,
@@ -77,6 +81,7 @@ export function registerBlockLookup(
           timestamp: Number(info.timestamp),
           fees: info.fees ?? 0n,
           spends,
+          rewards,
         },
         deps.cats,
         media
@@ -88,4 +93,21 @@ export function registerBlockLookup(
       return { events: [emptyBlockEvent(height)] };
     }
   });
+}
+
+/** At most this many non-transaction blocks are walked back (mainnet: ~2 between transaction blocks). */
+const MAX_WALK_BACK = 32;
+
+/**
+ * The winners of the non-transaction blocks just before `height`, oldest
+ * first: the same list the poller collects for a transaction block.
+ */
+async function winnersBefore(rpc: RpcView, height: number): Promise<BlockWin[]> {
+  const wins: BlockWin[] = [];
+  for (let h = height - 1; h >= 0 && h >= height - MAX_WALK_BACK; h--) {
+    const info = await rpc.getBlockInfo(h);
+    if (info.timestamp !== null) break;
+    wins.unshift({ height: h, farmer: info.farmer, pool: info.pool });
+  }
+  return wins;
 }

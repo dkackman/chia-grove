@@ -46,10 +46,7 @@ export class HistoryStore {
       const stored = row ? Number(row.value) : protocol;
       if (stored < READABLE_SINCE || stored > protocol) {
         // events written by another wire protocol may not match today's types
-        log.warn(
-          { stored, protocol },
-          "history: unreadable protocol on disk, starting empty"
-        );
+        log.warn({ stored, protocol }, "history: unreadable protocol on disk, starting empty");
         this.db.exec("DELETE FROM events; DELETE FROM media;");
       }
       this.db

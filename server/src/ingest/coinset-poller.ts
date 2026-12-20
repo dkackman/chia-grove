@@ -1,4 +1,5 @@
 import type { BlockInfo, ChainHandlers, ChainSource, RpcView } from "./types.js";
+import type { BlockWin } from "@grove/shared";
 import { log } from "../logger.js";
 
 export interface PollerOptions {
@@ -20,6 +21,8 @@ export class CoinsetPoller implements ChainSource {
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
   private running = false;
+  /** winners of the non-transaction blocks since the last transaction block */
+  private wins: BlockWin[] = [];
   private reorgsThisTick = 0;
   /** Resumed, and the first tick hasn't yet checked how far the chain moved. */
   private checkGap = false;
@@ -129,6 +132,7 @@ export class CoinsetPoller implements ChainSource {
       }
     }
     if (this.lastHeight < 0) {
+      this.wins = [];
       this.lastHeight = Math.max(-1, state.peakHeight - this.backfill);
       if (this.lastHeight >= 0) {
         const anchor = await this.rpc.getBlockInfo(this.lastHeight);
@@ -163,9 +167,11 @@ export class CoinsetPoller implements ChainSource {
       if (fork < 0) {
         // reorg deeper than our memory: reset and re-backfill next tick
         this.known.clear();
+        this.wins = [];
         this.lastHeight = -1;
         return;
       }
+      this.wins = this.wins.filter((w) => w.height <= fork);
       for (const h of [...this.known.keys()]) {
         if (h > fork) this.known.delete(h);
       }
@@ -179,6 +185,10 @@ export class CoinsetPoller implements ChainSource {
     // permanently losing memory a later reorg might have needed — while also
     // leaving lastHeight behind known on failure, an inconsistent state that
     // serves no purpose since a retry re-fetches this height from scratch either way.
+    // A transaction block carries its own win and those of the non-transaction
+    // blocks before it; the list is only committed once onBlock succeeds, so a
+    // retry never lists a win twice.
+    const win: BlockWin = { height, farmer: info.farmer, pool: info.pool };
     if (info.timestamp !== null) {
       const spends = await this.rpc.getSpends(info.headerHash);
       await this.handlers.onBlock({
@@ -187,7 +197,11 @@ export class CoinsetPoller implements ChainSource {
         timestamp: Number(info.timestamp),
         fees: info.fees ?? 0n,
         spends,
+        rewards: [...this.wins, win],
       });
+      this.wins = [];
+    } else {
+      this.wins.push(win);
     }
     this.known.set(height, info.headerHash);
     this.trimKnown();
