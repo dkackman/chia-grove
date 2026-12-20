@@ -200,3 +200,19 @@ test("restore fills the snapshot without sending or recording", () => {
   const snapshot = late.parsed()[1] as { events: GroveEvent[] };
   expect(snapshot.events).toEqual([blockEvent(1), blockEvent(2)]);
 });
+
+test("forget empties the history and tells connected clients to drop theirs", () => {
+  const hub = makeHub();
+  const early = new FakeSocket();
+  hub.add(early);
+  hub.restore([blockEvent(1), blockEvent(2)]);
+  hub.forget();
+  expect(early.parsed().at(-1)).toEqual({
+    type: "batch",
+    events: [{ type: "reorg", forkHeight: 0 }],
+  });
+  const late = new FakeSocket();
+  hub.add(late);
+  const snapshot = late.parsed()[1] as { events: GroveEvent[] };
+  expect(snapshot.events).toEqual([{ type: "reorg", forkHeight: 0 }]);
+});

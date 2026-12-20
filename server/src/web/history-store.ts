@@ -31,6 +31,12 @@ export class HistoryStore {
         CREATE TABLE IF NOT EXISTS media (launcher_id TEXT PRIMARY KEY, entry TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       `);
+      // a file can open fine with damaged pages further in: find that now, so
+      // it is moved aside instead of failing every load and write after
+      const check = this.db.prepare("PRAGMA quick_check").all() as Array<Record<string, string>>;
+      if (check.length !== 1 || Object.values(check[0] ?? {})[0] !== "ok") {
+        throw new Error("history: database failed quick_check");
+      }
       const row = this.db.prepare("SELECT value FROM meta WHERE key = 'protocol'").get() as
         { value: string } | undefined;
       if (row && Number(row.value) !== protocol) {
@@ -87,11 +93,17 @@ export class HistoryStore {
       const upsert = this.db.prepare(
         "INSERT OR REPLACE INTO media (launcher_id, entry) VALUES (?, ?)"
       );
+      const drop = this.db.prepare("DELETE FROM media WHERE launcher_id = ?");
       this.db.exec("BEGIN");
       try {
         for (const e of events) {
           insert.run(JSON.stringify(e));
           if (e.type === "sprout" && e.kind === "nft" && e.launcherId) {
+            // blocked art must never come back from disk
+            if (e.mediaFilter === "blocked") {
+              drop.run(e.launcherId);
+              continue;
+            }
             const entry = media(e.launcherId);
             if (entry) upsert.run(e.launcherId, JSON.stringify(entry));
           }

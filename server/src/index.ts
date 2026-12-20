@@ -9,7 +9,7 @@ import { PriceTracker } from "./ingest/price-tracker.js";
 import { Hub } from "./web/hub.js";
 import { RingBuffer } from "./web/ring-buffer.js";
 import { HistoryStore } from "./web/history-store.js";
-import { restoreHistory, resumePoint } from "./web/history-restore.js";
+import { restoreFromStore } from "./web/history-restore.js";
 import { buildServer } from "./web/server.js";
 import { MediaIndex } from "./web/media-index.js";
 import { Collection } from "./web/collection.js";
@@ -120,25 +120,19 @@ try {
 }
 // Put the saved history back (today's verdicts win over the saved ones) and
 // resume the poller after it, instead of backfilling on top of it.
-let resume: ReturnType<typeof resumePoint> = null;
-if (history) {
-  try {
-    const loaded = history.load();
-    const restored = restoreHistory(loaded, {
+const restored = history
+  ? restoreFromStore(history, {
       media,
       verdict: (launcherId) => contentStore?.get(launcherId)?.disposition,
-    });
-    hub.restore(restored);
-    resume = resumePoint(restored);
-    log.info(
-      { events: restored.length, media: loaded.media.length, resumeFrom: resume?.lastHeight },
-      "history restored"
-    );
-  } catch (err) {
-    log.warn({ err }, "history restore failed; starting empty");
-    buffer.clear();
-    resume = null;
-  }
+    })
+  : null;
+const resume = restored?.resume ?? null;
+if (restored) {
+  hub.restore(restored.events);
+  log.info(
+    { events: restored.events.length, media: restored.media, resumeFrom: resume?.lastHeight },
+    "history restored"
+  );
 }
 
 /** Collection upkeep must never disturb ingest. */
@@ -265,8 +259,8 @@ const poller = new CoinsetPoller(
     onGap() {
       // down longer than a backfill covers: start the history over
       log.warn({ resumeFrom: resume?.lastHeight }, "history too old to resume; backfilling afresh");
-      buffer.clear();
       history?.clear();
+      hub.forget(); // connected clients drop the stale history too
     },
   },
   {

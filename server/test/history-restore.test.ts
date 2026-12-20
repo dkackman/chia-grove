@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { GroveEvent, SproutEvent } from "@grove/shared";
-import { restoreHistory, resumePoint } from "../src/web/history-restore.js";
+import { restoreFromStore, restoreHistory, resumePoint } from "../src/web/history-restore.js";
 import { MediaIndex, type MediaEntry } from "../src/web/media-index.js";
 
 const block = (height: number, hash = `h${height}`): GroveEvent => ({
@@ -79,4 +79,45 @@ test("restoreHistory: art comes back, but today's verdicts win", () => {
   expect(media.get("OK")).toEqual(art("OK"));
   expect(media.get("BLOCK")).toBeUndefined(); // blocked art is unreachable, as live
   expect(events[0]).toEqual(block(1));
+});
+
+test("restoreHistory: art saved as blocked stays unreachable when no verdict is available", () => {
+  const media = new MediaIndex(100);
+  const events = restoreHistory(
+    {
+      events: [nft("L"), { ...nft("L"), coinId: "c2", mediaFilter: "blocked" }],
+      media: [["L", art("L")]],
+    },
+    { media, verdict: () => undefined }
+  );
+  expect(media.get("L")).toBeUndefined();
+  expect(events.every((e) => e.type === "sprout" && e.mediaFilter === "blocked")).toBe(true);
+});
+
+test("restoreFromStore: a restore that throws starts empty and clears the store, so old rows never double up", () => {
+  let cleared = 0;
+  const store = {
+    load: () => ({
+      events: [block(1), nft("L")],
+      media: [["L", art("L")]] as Array<[string, MediaEntry]>,
+    }),
+    clear: () => {
+      cleared++;
+    },
+  };
+  const out = restoreFromStore(store, {
+    media: new MediaIndex(100),
+    verdict: () => {
+      throw new Error("store down");
+    },
+  });
+  expect(out).toEqual({ events: [], media: 0, resume: null });
+  expect(cleared).toBe(1);
+});
+
+test("restoreFromStore: a good restore gives the events, media count and resume point", () => {
+  const store = { load: () => ({ events: [block(1), block(2)], media: [] }), clear: () => {} };
+  const out = restoreFromStore(store, { media: new MediaIndex(100), verdict: () => undefined });
+  expect(out.events).toEqual([block(1), block(2)]);
+  expect(out.resume?.lastHeight).toBe(2);
 });

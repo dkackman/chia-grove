@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "vitest";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { GroveEvent, SproutEvent } from "@grove/shared";
 import { HistoryStore } from "../src/web/history-store.js";
@@ -96,4 +96,31 @@ test("append after close, and clear, never throw", () => {
   expect(store.load().events).toEqual([]);
   store.close();
   expect(() => store.append([block(2)], mediaOf)).not.toThrow();
+});
+
+test("a blocked sprout drops its launcher's saved art", () => {
+  const store = HistoryStore.open(tempPath(), 100)!;
+  store.append([nft(1, "L1")], mediaOf);
+  store.append([{ ...nft(2, "L1"), mediaFilter: "blocked" }], () => undefined);
+  expect(store.load().media).toEqual([]);
+});
+
+test("damage inside the event pages is found at open, moved aside, and the next start is clean", () => {
+  const path = tempPath();
+  const store = HistoryStore.open(path, 10000)!;
+  for (let i = 0; i < 40; i++) {
+    store.append(
+      Array.from({ length: 50 }, (_, j) => nft(i * 50 + j, `L${i}-${j}`)),
+      mediaOf
+    );
+  }
+  store.close();
+  const bytes = readFileSync(path);
+  bytes.fill(0xab, Math.floor(bytes.length / 2), Math.floor(bytes.length / 2) + 16384);
+  writeFileSync(path, bytes);
+  const reopened = HistoryStore.open(path, 10000)!;
+  expect(readdirSync(dirname(path)).some((f) => f.includes(".corrupt-"))).toBe(true);
+  expect(reopened.load().events).toEqual([]);
+  reopened.append([block(1)], mediaOf);
+  expect(reopened.load().events).toEqual([block(1)]);
 });

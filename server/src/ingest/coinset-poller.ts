@@ -143,6 +143,7 @@ export class CoinsetPoller implements ChainSource {
       if (this.stopped) return;
       const info = await this.rpc.getBlockInfo(this.lastHeight + 1);
       await this.applyBlock(info);
+      if (this.lastHeight < 0) return; // deep reorg reset; re-anchor next tick
     }
   }
 
@@ -193,13 +194,16 @@ export class CoinsetPoller implements ChainSource {
     this.lastHeight = height;
   }
 
-  /** Walk back from `from` until our recorded hash matches the chain. */
+  /**
+   * Walk back from `from` until our recorded hash matches the chain. Heights
+   * we hold no hash for are skipped: hashes restored from history cover only
+   * transaction blocks. Running out of hashes means a reorg deeper than memory.
+   */
   private async findFork(from: number): Promise<number> {
-    for (let height = from; height >= 0; height--) {
-      const knownHash = this.known.get(height);
-      if (knownHash === undefined) return -1; // beyond memory — treat as deep reorg
+    const heights = [...this.known.keys()].filter((h) => h <= from).sort((a, b) => b - a);
+    for (const height of heights) {
       const info = await this.rpc.getBlockInfo(height);
-      if (info.headerHash === knownHash) return height;
+      if (info.headerHash === this.known.get(height)) return height;
     }
     return -1;
   }
