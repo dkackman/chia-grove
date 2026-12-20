@@ -195,7 +195,7 @@ export class FloraSystem {
           "#include <emissivemap_fragment>",
           // a traded blade (coral, so red outweighs green — plain grass is
           // always green-dominant) glows in its own colour, not the meadow's green
-          "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = mix(totalEmissiveRadiance, vColor.rgb * 0.45, step(vColor.g, vColor.r));\n\ttotalEmissiveRadiance *= mix(0.08, 2.4, vBladeY * vBladeY);"
+          "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = mix(totalEmissiveRadiance, vColor.rgb * 1.4, step(vColor.g, vColor.r));\n\ttotalEmissiveRadiance *= mix(0.08, 2.4, vBladeY * vBladeY);"
         );
     };
     this.grass = grassGeometries().map(
