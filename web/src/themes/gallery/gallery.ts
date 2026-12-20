@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { GroveEvent, SproutEvent } from "@grove/shared";
+import type { GroveEvent, MomentEvent, SproutEvent } from "@grove/shared";
 import type { GroveFeed } from "../../net/feed.js";
 import { fetchCollection } from "../../net/collection.js";
 import type { VisualizationHandle } from "../types.js";
@@ -28,7 +28,8 @@ import { InFlightArt, shouldHangLoaded } from "./art-loads.js";
 import { EmptyWall } from "./empty-state.js";
 import { docentX, shouldStartDocent, type DocentTour } from "./docent.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
-import { noteFocus } from "../shared/test-hook.js";
+import { noteBeat, noteFocus } from "../shared/test-hook.js";
+import { beatInputs, CameraBeat } from "../shared/camera-beat.js";
 
 const FOV = 45;
 
@@ -380,6 +381,16 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
     return false;
   }
 
+  // a moment's beat: step back for the whole wall while the lamps flare
+  const beat = new CameraBeat();
+  beatInputs(canvas, beat);
+  function playMoment(moment: MomentEvent): boolean {
+    if (reducedMotion || focused !== null || linkFocus.height !== null) return false;
+    if (!beat.request(moment.kind, moment.height, nowT)) return false;
+    breath += 1;
+    return true;
+  }
+
   function unfocus(): void {
     focused = null;
     focusedObject = null;
@@ -488,6 +499,9 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
       linkObject = null;
     }
     noteFocus(linkFocus.height);
+    if (focused) beat.cancel(); // a piece in close-up wins over the wide view
+    const beatW = beat.update(t, true);
+    noteBeat(beat.kind);
 
     pieces.update(t, dt);
     emptyWall.setVisible(pieces.count() === 0);
@@ -549,7 +563,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
       // mint burst fills the visible area instead of whipping past, while manual
       // panning eases quickly so a drag feels responsive
       const targetX = manual ? manualX : pieces.newestX() - VIEW_AHEAD;
-      panTarget.set(targetX, REST_Y, REST_Z);
+      panTarget.set(targetX, REST_Y + 0.6 * beatW, REST_Z + 3 * beatW);
       lookTarget.set(targetX, REST_Y, WALL.z);
       ease = reducedMotion ? 1 : Math.min(dt * (manual ? 6 : 0.9), 1);
     }
@@ -567,6 +581,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
     camera,
     selfManagedInput: true,
     focusHeight,
+    playMoment,
     onFrame: loop.onFrame,
   };
 }
