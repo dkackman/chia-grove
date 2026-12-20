@@ -15,37 +15,37 @@
   },
   "farm": {
     "desktop": {
-      "calls": 185,
-      "triangles": 938750,
-      "geometries": 78,
+      "calls": 188,
+      "triangles": 944510,
+      "geometries": 81,
       "textures": 26
     },
     "phone": {
-      "calls": 186,
-      "triangles": 942471,
-      "geometries": 82,
+      "calls": 189,
+      "triangles": 948231,
+      "geometries": 84,
       "textures": 26
     }
   },
   "farm-night": {
     "desktop": {
-      "calls": 185,
-      "triangles": 938750,
-      "geometries": 78,
+      "calls": 188,
+      "triangles": 944510,
+      "geometries": 81,
       "textures": 26
     }
   },
   "farm-storm": {
     "desktop": {
-      "calls": 186,
-      "triangles": 945950,
-      "geometries": 80,
+      "calls": 189,
+      "triangles": 951710,
+      "geometries": 82,
       "textures": 26
     },
     "phone": {
-      "calls": 188,
-      "triangles": 949671,
-      "geometries": 83,
+      "calls": 190,
+      "triangles": 955431,
+      "geometries": 86,
       "textures": 26
     }
   },
@@ -65,45 +65,45 @@
   },
   "grove": {
     "desktop": {
-      "calls": 226,
+      "calls": 227,
       "triangles": 119843,
-      "geometries": 32,
+      "geometries": 33,
       "textures": 21
     },
     "phone": {
-      "calls": 228,
+      "calls": 230,
       "triangles": 119848,
-      "geometries": 30,
+      "geometries": 32,
       "textures": 21
     }
   },
   "grove-storm": {
     "desktop": {
-      "calls": 226,
+      "calls": 227,
       "triangles": 119843,
-      "geometries": 32,
+      "geometries": 33,
       "textures": 21
     }
   },
   "mine": {
     "desktop": {
-      "calls": 119,
-      "triangles": 96201,
-      "geometries": 26,
+      "calls": 120,
+      "triangles": 104068,
+      "geometries": 27,
       "textures": 52
     },
     "phone": {
-      "calls": 118,
-      "triangles": 96198,
-      "geometries": 26,
+      "calls": 119,
+      "triangles": 104066,
+      "geometries": 27,
       "textures": 51
     }
   },
   "mine-storm": {
     "desktop": {
-      "calls": 120,
-      "triangles": 108201,
-      "geometries": 27,
+      "calls": 122,
+      "triangles": 116068,
+      "geometries": 28,
       "textures": 52
     }
   },
