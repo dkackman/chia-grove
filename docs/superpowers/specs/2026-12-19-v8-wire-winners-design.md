@@ -21,7 +21,7 @@ Put the whole v8 wire shape in place in one protocol bump (so steps 3 and 4 don'
 - `BlockEvent.rewards?: Array<{ height: number; farmer: string; pool: string }>`
   - It lists the blocks won since the previous transaction block, oldest first, ending with this block's own height.
   - Puzzle hashes are hex with no `0x`.
-  - It is absent when unknown: the fallback bare block, or the first block after a backfill anchor, which carries only the heights the poller walked.
+  - It is absent when unknown: a `/block` lookup whose walk back failed, or history from before v8. (A backfill anchor that isn't a transaction block seeds the list by walking back, so the first block after it matches `/block`; review fix.)
 - `SproutEvent.trade?: true`
   - The spend settles an offer.
   - It is a flag, like `mint`, never a new `kind`.
