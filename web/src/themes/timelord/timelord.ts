@@ -422,6 +422,7 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
   const beat = new CameraBeat();
   beatInputs(canvas, beat);
   const beatPose: Pose = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  const beatCrystal = new THREE.Vector3();
   const size = new THREE.Vector2();
 
   function update(dt: number, elapsed: number): void {
@@ -469,10 +470,12 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
     // a moment's beat dollies toward its crystal (parked until a held block lands)
     const beatSeq = beat.height === null ? undefined : seqByHeight.get(beat.height);
     const beatRec = beatSeq === undefined ? undefined : blocks.get(beatSeq);
-    const beatW = beat.update(t, beatRec !== undefined);
+    if (beatRec) beatCrystal.set(beatRec.pos.x, beatRec.pos.y, beatRec.pos.z);
+    const beatW = beat.update(t, beatRec !== undefined, beatCrystal);
     noteBeat(beat.kind);
-    if (beatW > 0 && beatRec) {
-      beatPose.look.set(beatRec.pos.x, beatRec.pos.y, beatRec.pos.z);
+    // a reorged crystal is gone, but the ease-out still looks where it was
+    if (beatW > 0) {
+      beatPose.look.copy(beat.target);
       beatPose.pos.copy(camera.position).sub(beatPose.look).multiplyScalar(0.55).add(beatPose.look);
       applyBeatPose(camera, lookAt, beatPose, beatW);
     }

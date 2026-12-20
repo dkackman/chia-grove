@@ -41,6 +41,7 @@ export class CameraBeat {
   private cancelPending = false;
   private lastT = 0;
   private lastW = 0;
+  private readonly placedAt = new THREE.Vector3();
 
   /** Start a beat for block `height`; false if the viewer was busy with the scene. */
   request(kind: string, height: number, t: number): boolean {
@@ -68,8 +69,20 @@ export class CameraBeat {
     return this.active?.height ?? null;
   }
 
-  /** Weight 0..1 at scene time `t`. `placed`: the theme can place the beat's block now. */
-  update(t: number, placed: boolean): number {
+  /**
+   * Where the beat's block was last placed (from `update`'s `target`). It is
+   * kept when the block goes away, so the ease-out still has somewhere to look.
+   */
+  get target(): THREE.Vector3 {
+    return this.placedAt;
+  }
+
+  /**
+   * Weight 0..1 at scene time `t`. `placed`: the theme can place the beat's
+   * block now; `target`, if given, is where it stands (kept as `target`).
+   */
+  update(t: number, placed: boolean, target?: THREE.Vector3): number {
+    if (placed && target) this.placedAt.copy(target);
     // a cancel, input or lost block happened between frames: ease out from the last one
     const prevT = this.lastT;
     this.lastT = t;

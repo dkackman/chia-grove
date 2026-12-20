@@ -197,7 +197,10 @@ function wireMoments(handle: VisualizationHandle): void {
   const director = new MomentDirector();
   const caption = new MomentCaption(document.getElementById("moment"));
   feed.onEvent((event) => {
-    const moment = director.accept(event, Date.now() / 1000, feed.catchingUp);
+    const moment = director.accept(event, Date.now() / 1000, {
+      catchingUp: feed.catchingUp,
+      hidden: document.visibilityState === "hidden",
+    });
     if (!moment) return;
     caption.show(moment);
     handle.playMoment?.(moment);

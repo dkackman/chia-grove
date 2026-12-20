@@ -123,3 +123,13 @@ test("applyBeatPose leaves the camera alone at weight 0 and takes the beat pose 
   cam.getWorldDirection(dir);
   expect(dir.x).toBeLessThan(0); // looking back toward the origin
 });
+
+test("the beat keeps its last placed target when the block goes away", () => {
+  const b = new CameraBeat();
+  b.request("whale", 7, 0);
+  b.update(0, true, new THREE.Vector3(1, 2, 3));
+  b.update(3, true, new THREE.Vector3(4, 5, 6));
+  const w = b.update(3.2, false);
+  expect(w).toBeGreaterThan(0); // still easing out...
+  expect(b.target.toArray()).toEqual([4, 5, 6]); // ...toward where the block was
+});

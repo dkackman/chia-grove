@@ -81,3 +81,18 @@ test("600 s between beats of the same kind", () => {
   after(d, 12, NOW + 601);
   expect(d.accept(moment(12, "fees"), NOW + 601, false)).not.toBeNull();
 });
+
+test("a hidden tab neither plays a moment nor spends the cooldowns", () => {
+  const d = new MomentDirector();
+  d.accept(blockAt(10), NOW, { catchingUp: false, hidden: true });
+  expect(d.accept(moment(10), NOW, { catchingUp: false, hidden: true })).toBeNull();
+  after(d, 11, NOW + 5);
+  expect(d.accept(moment(11), NOW + 5, false)).not.toBeNull();
+});
+
+test("a visible, caught-up feed plays (options form)", () => {
+  const d = new MomentDirector();
+  const open = { catchingUp: false, hidden: false };
+  d.accept(blockAt(10), NOW, open);
+  expect(d.accept(moment(10), NOW, open)).not.toBeNull();
+});

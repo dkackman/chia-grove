@@ -17,18 +17,32 @@ export const KIND_COOLDOWN_S = 600;
  * and outside the cooldowns. Pure: the caller passes the clock and the feed's
  * `catchingUp`.
  */
+/**
+ * The feed's state when an event is dispatched. `catchingUp`: a snapshot is
+ * still draining. `hidden`: the tab is hidden, where the scene's clock is frozen,
+ * so a beat would wait and play, without its caption, whenever the tab is
+ * shown again.
+ */
+export interface FeedState {
+  catchingUp: boolean;
+  hidden?: boolean;
+}
+
 export class MomentDirector {
   private block: { height: number; live: boolean } | null = null;
   private playedHeight: number | null = null;
   private lastAt = -Infinity;
   private readonly lastOfKind = new Map<string, number>();
 
-  accept(e: GroveEvent, nowS: number, catchingUp: boolean): MomentEvent | null {
+  accept(e: GroveEvent, nowS: number, state: FeedState | boolean): MomentEvent | null {
+    const { catchingUp, hidden = false } =
+      typeof state === "boolean" ? { catchingUp: state } : state;
+    const quiet = catchingUp || hidden;
     if (e.type === "block") {
-      this.block = { height: e.height, live: !catchingUp && nowS - e.timestamp < LIVE_S };
+      this.block = { height: e.height, live: !quiet && nowS - e.timestamp < LIVE_S };
       return null;
     }
-    if (e.type !== "moment" || catchingUp) return null;
+    if (e.type !== "moment" || quiet) return null;
     if (!KNOWN_MOMENTS.has(e.kind)) return null;
     const block = this.block;
     if (!block || !block.live || block.height !== e.height) return null;
