@@ -36,6 +36,11 @@ export interface VisualizationHandle {
    * deep-link focus, recent input, or the theme's own busy state.
    */
   playMoment?(moment: MomentEvent): boolean;
+  /**
+   * Where the thing named by guide tag `id` is now (world position). False
+   * when the scene has none in view to point at.
+   */
+  locateTag?(id: string, out: THREE.Vector3): boolean;
   /** The theme reads `?height=` / `?block=` itself at start, so main.ts must not act on it too. */
   readsHeightLink?: boolean;
   setHovered?(object: THREE.Object3D | null, instanceId: number | undefined): void;
@@ -50,9 +55,23 @@ export interface VisualizationHandle {
   hoverKey?(object: THREE.Object3D, instanceId: number | undefined): string;
 }
 
+/** A label pinned to a thing in the scene: "chickens: mempool". */
+export interface GuideTag {
+  id: string;
+  name: string;
+  meaning: string;
+}
+
+export type CardNames = Partial<Record<SproutEvent["kind"], string>>;
+
 export interface Visualization {
   id: string;
   label: string;
-  legend: ReadonlyArray<readonly [swatchClass: string, label: string]>;
+  /** Shown as a list by `?` in a scene that has no `guide`. */
+  legend?: ReadonlyArray<readonly [swatchClass: string, label: string]>;
+  /** The scene's tags, most important first; the handle's `locateTag` finds them. */
+  guide?: readonly GuideTag[];
+  /** What a spend of each kind is in this scene, for the detail card: "wheat". */
+  names?: CardNames;
   start(canvas: HTMLCanvasElement, feed: GroveFeed): VisualizationHandle;
 }

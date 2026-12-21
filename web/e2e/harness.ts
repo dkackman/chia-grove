@@ -1,4 +1,5 @@
 import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
+import { THEMES } from "../src/themes/index.js";
 import type { GroveStats } from "../src/themes/shared/test-hook.js";
 import { padToFrameGrid } from "./clock-grid.js";
 
@@ -66,6 +67,8 @@ export async function openScene(
     context?: BrowserContextOptions;
     /** Extra query string, e.g. "height=6999995", appended to `?theme=<id>&demo=1`. */
     query?: string;
+    /** Let the scene's first-visit tour play; otherwise it counts as already seen. */
+    tour?: boolean;
     /** Runs on the new page before its first navigation, e.g. to attach error listeners. */
     beforeLoad?: (page: Page) => void | Promise<void>;
   } = {}
@@ -80,6 +83,12 @@ export async function openScene(
   const page = await context.newPage();
   await opts.beforeLoad?.(page);
   await page.addInitScript(seededRandom, opts.seed ?? 1);
+  if (!opts.tour) {
+    await page.addInitScript(
+      (ids) => localStorage.setItem("grove.guide.seen", ids),
+      THEMES.map((theme) => theme.id).join(",")
+    );
+  }
   await page.clock.install({ time: CLOCK_EPOCH - 1000 });
   await page.clock.pauseAt(CLOCK_EPOCH);
   // The clock replaces requestAnimationFrame after this script runs, hence the trap.

@@ -7,7 +7,7 @@ export interface CornerAnchor {
   /** Gap from the viewport's right and top edges, in CSS pixels. */
   right: number;
   top: number;
-  /** Least room to leave free on the left (e.g. for the legend button). */
+  /** Least room to leave free on the left. */
   minLeft?: number;
   /** World distance in front of the camera to hold the object at. */
   distance?: number;
@@ -18,6 +18,15 @@ export function fitAnchor(anchor: CornerAnchor, viewW: number): { width: number;
   const room = viewW - anchor.right - (anchor.minLeft ?? 0);
   const k = room > 0 ? Math.min(1, room / anchor.width) : 0;
   return { width: anchor.width * k, height: anchor.height * k };
+}
+
+/** On a phone the scene bar has the top edge to itself: hang below it. */
+const NARROW_W = 640;
+const BELOW_BAR = 62;
+
+/** Gap from the top of a `viewW` px wide viewport, clear of the scene bar. Pure. */
+export function anchorTop(anchor: CornerAnchor, viewW: number): number {
+  return viewW <= NARROW_W ? Math.max(anchor.top, BELOW_BAR) : anchor.top;
 }
 
 const local = new THREE.Vector3();
@@ -42,7 +51,7 @@ export function anchorTopRight(
   const unitsPerPx = (2 * halfH) / viewH;
   // the anchor's centre, in camera space
   const cx = viewW / 2 - anchor.right - width / 2;
-  const cy = viewH / 2 - anchor.top - height / 2;
+  const cy = viewH / 2 - anchorTop(anchor, viewW) - height / 2;
   camera.updateMatrixWorld();
   local.set(cx * unitsPerPx, cy * unitsPerPx, -d).applyMatrix4(camera.matrixWorld);
   object.position.copy(local);

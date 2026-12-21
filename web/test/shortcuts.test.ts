@@ -17,9 +17,10 @@ test("number keys pick the nth scene", () => {
   expect(shortcutFor(key("0"), 6)).toBeNull();
 });
 
-test("L toggles the legend in either case", () => {
-  expect(shortcutFor(key("l"), 6)).toEqual({ type: "legend" });
-  expect(shortcutFor(key("L"), 6)).toEqual({ type: "legend" });
+test("? and L toggle the guide", () => {
+  expect(shortcutFor(key("?"), 6)).toEqual({ type: "guide" });
+  expect(shortcutFor(key("l"), 6)).toEqual({ type: "guide" });
+  expect(shortcutFor(key("L"), 6)).toEqual({ type: "guide" });
 });
 
 test("modifiers disable shortcuts", () => {

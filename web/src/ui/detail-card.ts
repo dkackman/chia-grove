@@ -1,5 +1,5 @@
 import type { SproutEvent } from "@grove/shared";
-import type { CardMeta } from "../themes/types.js";
+import type { CardMeta, CardNames } from "../themes/types.js";
 import { mojosToXch, mojosToCAT, shortHex } from "./format.js";
 import { currentPrice, formatUsd, formatUsdEstimate, mojosToUsd } from "./price.js";
 import { resolveMedia, nftMediaEl, sensitiveMediaEl } from "./media.js";
@@ -26,6 +26,20 @@ export function setBlockLinkHandler(fn: (height: number) => void): void {
   onBlockLink = fn;
 }
 
+let cardNames: CardNames = {};
+
+/** What spends look like in the running scene, so a card can say which thing it is about. */
+export function setCardNames(names: CardNames): void {
+  cardNames = names;
+}
+
+/** "wheat: XCH spend", or just "XCH spend" in a scene that names nothing. Pure. */
+export function cardHeading(event: CardMeta, names: CardNames): string {
+  const what = event.kind === "nft" && event.mint ? "NFT mint" : KIND_LABELS[event.kind];
+  const name = names[event.kind];
+  return name ? `${name}: ${what}` : what;
+}
+
 /** The card's trade line: only a single spend that settled an offer, never a block-wide aggregate. */
 export function tradeLine(event: CardMeta): string | null {
   return event.trade && !event.aggregate ? "settled an offer" : null;
@@ -42,15 +56,15 @@ export function showCard(event: CardMeta): void {
   const agg = event.aggregate && event.aggregate.count > 1 ? event.aggregate : null;
 
   const h3 = document.createElement("h3");
-  if (event.kind === "nft" && event.mint) {
-    h3.textContent = "NFT mint";
-  } else if (event.catName) {
+  if (event.catName) {
+    // the coin's own name is the title, so what it is goes above it
+    if (cardNames[event.kind]) card.appendChild(el("div", "dim", cardHeading(event, cardNames)));
     h3.appendChild(document.createTextNode(event.catName));
     if (event.catTicker) {
       h3.appendChild(el("span", "ticker", event.catTicker));
     }
   } else {
-    h3.textContent = KIND_LABELS[event.kind];
+    h3.textContent = cardHeading(event, cardNames);
   }
   card.appendChild(h3);
   const trade = tradeLine(event);

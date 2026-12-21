@@ -11,7 +11,7 @@ test("url param wins over stored value", () => {
   expect(resolveTheme("?theme=grove", "other").id).toBe("grove");
 });
 
-test("every theme has an id, label, and non-empty legend", async () => {
+test("every theme has an id, label, and a guide or a legend", async () => {
   expect(THEMES.length).toBeGreaterThanOrEqual(1);
   for (const entry of THEMES) {
     expect(entry.id).toBeTruthy();
@@ -20,7 +20,7 @@ test("every theme has an id, label, and non-empty legend", async () => {
     // the registry's metadata must agree with the scene module it loads
     expect(theme.id).toBe(entry.id);
     expect(theme.label).toBe(entry.label);
-    expect(theme.legend.length).toBeGreaterThan(0);
+    expect((theme.guide ?? theme.legend ?? []).length).toBeGreaterThan(0);
   }
 });
 

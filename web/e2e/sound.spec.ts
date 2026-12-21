@@ -43,15 +43,15 @@ test("grove · the sound button turns sound on, and replayed blocks are scored",
   });
   try {
     await settle(page);
-    const button = page.locator("#legend-sound");
-    await expect(button).toHaveText("sound: off");
+    const button = page.locator("#bar-sound");
+    await expect(button).toHaveAttribute("aria-pressed", "false");
     await button.click();
-    await expect(button).toHaveText("sound: on");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
     const notes = () => page.evaluate(() => window.__groveSound?.notes ?? 0);
     await page.clock.runFor(3000);
     expect(await notes()).toBeGreaterThan(0);
     await page.keyboard.press("m");
-    await expect(button).toHaveText("sound: off");
+    await expect(button).toHaveAttribute("aria-pressed", "false");
     expect(errors).toEqual([]);
   } finally {
     await page.context().close();

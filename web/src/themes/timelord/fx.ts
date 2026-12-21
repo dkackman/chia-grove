@@ -46,8 +46,7 @@ interface Flare {
 
 /**
  * One-shot light effects: horizontal shockwaves when a block is infused,
- * starbursts for NFT mints, and ember flares for reorged blocks. Small fixed
- * pools, recycled round-robin.
+ * and starbursts for NFT mints. Small fixed pools, recycled round-robin.
  */
 export class Fx {
   private readonly rings: Ring[];

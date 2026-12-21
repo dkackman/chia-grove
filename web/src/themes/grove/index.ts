@@ -21,7 +21,6 @@ export const grove: Visualization = {
     ["sw-win", "rising light — who won the block (gold = solo)"],
     ["sw-trade", "coral grass or mushroom — a spend that settled an offer"],
     ["sw-moon", "lantern — newest block (dims while waiting)"],
-    ["sw-reorg", "ember ripple — reorg (removed blocks wither)"],
   ],
   start(canvas, feed) {
     const runtime = startGrove(canvas, feed);
@@ -68,8 +67,6 @@ export const grove: Visualization = {
     runtime.setReorgHandler((forkHeight) => {
       flora.clearAbove(forkHeight);
       winMotes.clear();
-      if (!runtime.reducedMotion) flora.gust(clockRef.t);
-      fireflies.scatter(clockRef.t);
     });
     const frameCallbacks: Array<() => void> = [];
     runtime.setUpdateHandler((dt, t) => {

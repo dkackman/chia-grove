@@ -71,7 +71,8 @@ test("share without Web Share copies the link and saves a picture of the scene",
   try {
     await settle(page);
     const download = page.waitForEvent("download");
-    await page.click("#legend-share");
+    await page.click("#bar-menu");
+    await page.click("#menu-share");
     await page.clock.runFor(32); // the capture waits for the next drawn frame
     const file = await download;
     expect(file.suggestedFilename()).toBe(`chia-grove-${IN_BACKLOG}.png`);

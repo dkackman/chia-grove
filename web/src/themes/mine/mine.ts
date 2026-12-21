@@ -82,7 +82,7 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
   let onSprout = (_event: SproutEvent, _chunk: XZ) => {};
   let onAmbientExtra = (_mempoolSize: number) => {};
   let onBlockExtra = (_chunk: XZ, _index: number, _height: number, _live: boolean) => {};
-  let onReorgExtra = (_forkHeight: number, _forkChunk: XZ | null) => {};
+  let onReorgExtra = (_forkHeight: number) => {};
   let onContentFlag = (_launcherId: string) => {};
   let extraUpdate = (_dt: number, _t: number) => {};
 
@@ -110,13 +110,12 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
         weather.onAmbient(event.mempoolFees, event.mempoolCost);
         onAmbientExtra(event.mempoolSize);
         break;
-      case "reorg": {
+      case "reorg":
         // rewind the build cursor so the replacement chain rebuilds from the
-        // fork's chunk (not past bare orphaned ones), and aim the creeper there
-        const forkIndex = cursor.rewind(event.forkHeight);
-        onReorgExtra(event.forkHeight, forkIndex === null ? null : chunkPosition(forkIndex));
+        // fork's chunk (not past bare orphaned ones)
+        cursor.rewind(event.forkHeight);
+        onReorgExtra(event.forkHeight);
         break;
-      }
       case "content-flag":
         onContentFlag(event.launcherId);
         break;

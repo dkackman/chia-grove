@@ -2,16 +2,18 @@ import { GroveFeed } from "./net/feed.js";
 import { MomentDirector } from "./moments/director.js";
 import { MomentCaption } from "./moments/caption.js";
 import { withReplayParam } from "./net/replay.js";
-import { Soundscape, type SoundState } from "./sound/soundscape.js";
+import { Soundscape } from "./sound/soundscape.js";
 import {
   BlockLinkTracker,
   readLinkHeight,
   withHeightParam,
   type LinkOutcome,
 } from "./ui/deep-link.js";
-import { setBlockLinkHandler } from "./ui/detail-card.js";
+import { setBlockLinkHandler, setCardNames } from "./ui/detail-card.js";
 import { captureCanvas, shareFileName, shareScene, type ShareResult } from "./ui/share.js";
-import type { VisualizationHandle } from "./themes/types.js";
+import type { Visualization, VisualizationHandle } from "./themes/types.js";
+import { Guide } from "./guide/guide.js";
+import { markSeen, readSeen } from "./guide/tour.js";
 import {
   resolveTheme,
   switchTheme,
@@ -21,34 +23,30 @@ import {
 } from "./themes/index.js";
 import { attachPicker } from "./ui/picker.js";
 import { BlockConsole } from "./ui/console.js";
-import { initLegend, type LegendHandle } from "./ui/legend.js";
+import { initSceneBar, type SceneBar } from "./ui/scene-bar.js";
 import { notePrice } from "./ui/price.js";
 import { shortcutFor } from "./ui/shortcuts.js";
+import { storage } from "./ui/storage.js";
 
 const canvas = document.getElementById("grove") as HTMLCanvasElement;
 const status = document.getElementById("status") as HTMLDivElement;
 
-const entry = resolveTheme(location.search, localStorage.getItem(THEME_STORAGE_KEY));
+const entry = resolveTheme(location.search, storage.getItem(THEME_STORAGE_KEY));
 // pin the scene in the address bar: share and card links copy location.href
 history.replaceState(history.state, "", withThemeParam(location.href, entry.id));
-let legend: LegendHandle | null = null;
+let bar: SceneBar | null = null;
 
-// Opt-in sound: the legend button or M. A remembered "on" (or one the browser
+// Opt-in sound: the ♪ button or M. A remembered "on" (or one the browser
 // hasn't started yet) waits for the next gesture: any press but the sound
 // controls themselves, which toggle it directly.
 const sound = new Soundscape(entry.id);
-const SOUND_LABEL: Record<SoundState, string> = {
-  off: "sound: off",
-  on: "sound: on",
-  waiting: "sound: tap to start",
-};
-sound.onChange((s) => legend?.setSoundLabel(SOUND_LABEL[s]));
+sound.onChange((s) => bar?.setSound(s));
 // Only events the browser counts as user activation can start audio: pointerup
 // (a touch pointerdown doesn't count) and keydown other than Escape.
 const unlockSound = (e: Event): void => {
   if (sound.state !== "waiting") return;
   const target = e.target as Element | null;
-  if (target?.id === "legend-sound") return;
+  if (target?.closest?.("#bar-sound")) return;
   if (e instanceof KeyboardEvent && (e.key === "m" || e.key === "M" || e.key === "Escape")) return;
   sound.unlock();
 };
@@ -61,12 +59,12 @@ if (new URLSearchParams(location.search).get("soundcheck") === "1") {
   });
 }
 
-// 1–6 switch scene, L toggles the legend, M sound (ignored while typing or with modifiers)
+// 1–6 switch scene, ? or L toggles the guide, M sound (ignored while typing or with modifiers)
 addEventListener("keydown", (e) => {
   if (e.defaultPrevented || e.repeat) return;
   const shortcut = shortcutFor(e, THEMES.length);
   if (!shortcut) return;
-  if (shortcut.type === "legend") legend?.toggle();
+  if (shortcut.type === "guide") bar?.toggleGuide();
   else if (shortcut.type === "sound") sound.toggle();
   else if (THEMES[shortcut.index].id !== entry.id) switchTheme(THEMES[shortcut.index].id);
   e.preventDefault();
@@ -207,6 +205,38 @@ function wireMoments(handle: VisualizationHandle): void {
   });
 }
 
+/** The scene's tags: `?` shows them all, and a first visit gets a short tour. */
+function wireGuide(theme: Visualization, handle: VisualizationHandle, bar: SceneBar): void {
+  if (!theme.guide) return;
+  const guide = new Guide(theme.guide, handle, () => bar.isOpen());
+  let last = performance.now();
+  handle.onFrame(() => {
+    const now = performance.now();
+    guide.update(Math.min(0.1, (now - last) / 1000));
+    last = now;
+  });
+  bar.onGuide((open) => (open ? guide.show() : guide.hide()));
+
+  const seen = readSeen(storage);
+  const params = new URLSearchParams(location.search);
+  // a replay or a link to a block has its own thing to show
+  if (seen.has(theme.id) || params.has("replay") || params.has("height")) return;
+  let started = false;
+  feed.onCaughtUp(() => {
+    if (started) return; // a reconnect catches up again
+    started = true;
+    guide.startTour({
+      shown: () => markSeen(storage, theme.id),
+      ended: () => {
+        if (seen.size === 0) bar.pulse();
+      },
+    });
+  });
+  for (const type of ["pointerdown", "keydown", "wheel"]) {
+    addEventListener(type, () => guide.noteInput(), { capture: true, passive: true });
+  }
+}
+
 // A chunk that fails to load is almost always a stale tab after a deploy (its
 // hashed scene chunk is gone) — reload once for the fresh HTML; if that also
 // fails, say so instead of looping.
@@ -214,15 +244,18 @@ const RELOAD_KEY = "grove.chunk-reload";
 entry.load().then(
   (theme) => {
     sessionStorage.removeItem(RELOAD_KEY);
-    legend = initLegend(theme, {
+    bar = initSceneBar(theme, {
       onShare: () => void share(theme.id, theme.label),
       onReplay: () => location.assign(withReplayParam(location.href, true)),
-      sound: { label: SOUND_LABEL[sound.state], onToggle: () => sound.toggle() },
+      sound: sound.state,
+      onSound: () => sound.toggle(),
     });
     const handle = theme.start(canvas, feed);
     if (!handle.selfManagedInput) attachPicker(canvas, handle);
     wireDeepLink(handle);
     wireMoments(handle);
+    setCardNames(theme.names ?? {});
+    wireGuide(theme, handle, bar);
     feed.onEvent((event) => blockConsole.handle(event));
     feed.start();
   },

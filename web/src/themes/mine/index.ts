@@ -22,7 +22,6 @@ export const mine: Visualization = {
     ["sw-torch", "torches — mempool"],
     ["sw-rain", "grey sky & rain — fee pressure"],
     ["sw-suncycle", "sun / moon — netspace + time"],
-    ["sw-creeper", "creeper — reorg"],
   ],
   start(canvas, feed) {
     const runtime = startMine(canvas, feed);
@@ -82,7 +81,7 @@ export const mine: Visualization = {
       else if (event.kind === "did") villagers.plant(event, chunk, seat, clock.t);
       else if (event.kind === "nft") paintings.plant(event, chunk, seat);
     });
-    runtime.setReorgHandler((forkHeight, forkChunk) => {
+    runtime.setReorgHandler((forkHeight) => {
       clearHover();
       focus.cancelIfAtOrAbove(forkHeight);
       island.clearAbove(forkHeight);
@@ -90,9 +89,6 @@ export const mine: Visualization = {
       villagers.clearAbove(forkHeight);
       paintings.clearAbove(forkHeight);
       vfx.setIslandRadius(torchRadius(runtime.filledBlocks()));
-      // detonate where the chain forked (the cursor rewound there), falling
-      // back to the current chunk when the fork predates everything recorded
-      vfx.creeper(forkChunk ?? currentChunkRef.value, clock.t);
     });
     runtime.setAmbientHandler((mempoolSize) => vfx.setMempool(mempoolSize));
     runtime.setContentFlagHandler((launcherId) => paintings.markSensitive(launcherId));

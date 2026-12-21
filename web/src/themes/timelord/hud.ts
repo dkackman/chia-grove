@@ -38,7 +38,7 @@ export function blockSummaryText(b: BlockSummary, nowSeconds: number): string {
   return parts.join(" · ");
 }
 
-// Key-cap glyphs for the legend's sw-key swatches (the shared style draws ←→).
+// Key-cap glyphs for the guide list's sw-key swatches (the shared style draws ←→).
 const KEY_STYLE = `
 .sw-key.tl-key-live::before { content: "Esc"; }
 .sw-key.tl-key-travel::before { content: "↑↓"; }

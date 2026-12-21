@@ -48,7 +48,7 @@ export type TimeKey = { type: "live" } | { type: "scroll"; blocks: number };
 /**
  * Map a keydown to a time-travel action: Esc/End return live, ↑/↓ step one
  * block, PgUp/PgDn ten. Ignored with Ctrl/Cmd/Alt held (browser and OS
- * shortcuts) and inside form fields (the scene selector's arrows). Escape is
+ * shortcuts) and inside form fields (a text box's own arrows). Escape is
  * left to the shared detail card while one is open — the first press closes
  * the card, the next returns live. Pure.
  */

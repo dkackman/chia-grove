@@ -40,8 +40,6 @@ export interface PaletteNotes {
   scale: Scale;
   block: Voice;
   sprout: Voice;
-  /** Hz of the reorg's low tone. */
-  low: number;
 }
 
 /** Decides whether an event is heard: live blocks, and what follows them. */
@@ -53,7 +51,7 @@ export class LiveGate {
       this.live = nowS - e.timestamp < LIVE_AGE_S;
       return this.live;
     }
-    if (e.type === "sprout" || e.type === "reorg") return this.live;
+    if (e.type === "sprout") return this.live;
     return false;
   }
 }
@@ -80,10 +78,6 @@ export function sproutNote(s: SproutEvent, p: PaletteNotes): Note[] {
   const note: Note = { voice: p.sprout, freq, level: 0.35, length: 0.8 };
   if (!s.mint) return [note];
   return [note, { ...note, freq: freq * 2 ** (7 / 12), level: 0.25, length: 1.6 }];
-}
-
-export function reorgNote(p: PaletteNotes): Note {
-  return { voice: p.block, freq: p.low, level: 0.5, length: 2.5 };
 }
 
 /** Spaces notes out in time and caps each block's flurry. */

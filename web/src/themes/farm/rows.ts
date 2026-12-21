@@ -4,7 +4,7 @@ import { FIELD } from "./layout.js";
  * Which field row each block plows. Blocks take rows in serpentine order and
  * wrap after `FIELD.rows`; the planner remembers which height owns each row so
  * a reorg can rewind onto the rows it invalidated (replacement blocks re-plow
- * them instead of leaving dead rows behind) and the crows know where to fly.
+ * them instead of leaving dead rows behind).
  *
  * Pure bookkeeping — no Three.js — so it is unit-tested directly.
  */
@@ -60,32 +60,6 @@ export class RowPlanner {
     }
     return removed.map(([, r]) => r);
   }
-
-  /** The last `n` rows plowed, newest first, wrapping modulo the field. */
-  recentRows(n: number): number[] {
-    const count = Math.min(n, this.blockIndex, this.rows);
-    const out: number[] = [];
-    for (let i = 0; i < count; i++) {
-      out.push((((this.blockIndex - 1 - i) % this.rows) + this.rows) % this.rows);
-    }
-    return out;
-  }
-}
-
-/**
- * The stretch of `rows` (newest first) the crows sweep: the newest row plus
- * every row adjacent to it in the list. A band that wraps from row 0 back to
- * row 47 would otherwise span the whole field, so it stops at the wrap.
- */
-export function contiguousBand(rows: number[]): number[] {
-  if (rows.length === 0) return [];
-  const sorted = [...new Set(rows)].sort((a, b) => a - b);
-  const start = sorted.indexOf(rows[0]);
-  let lo = start;
-  let hi = start;
-  while (lo > 0 && sorted[lo - 1] === sorted[lo] - 1) lo--;
-  while (hi < sorted.length - 1 && sorted[hi + 1] === sorted[hi] + 1) hi++;
-  return sorted.slice(lo, hi + 1);
 }
 
 /** Blocks older than this when they arrive are snapshot history, not news. */

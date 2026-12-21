@@ -1,3 +1,4 @@
+import { storage as safeStorage } from "../ui/storage.js";
 import type { GroveEvent } from "@grove/shared";
 import { localHour, readHourOverride, weatherLevel } from "../themes/shared/conditions.js";
 import { loadClips } from "./clips.js";
@@ -11,15 +12,7 @@ import {
 } from "./nature.js";
 import { SoundEngine, FADE_OUT_S } from "./engine.js";
 import { paletteFor, type Palette } from "./palettes.js";
-import {
-  bedLevel,
-  blockNote,
-  LiveGate,
-  reorgNote,
-  Spreader,
-  sproutNote,
-  type Note,
-} from "./score.js";
+import { bedLevel, blockNote, LiveGate, Spreader, sproutNote, type Note } from "./score.js";
 
 /**
  * The opt-in soundscape: feed events in, notes out through the theme's
@@ -96,7 +89,7 @@ export class Soundscape {
         (typeof location === "undefined" ? null : readHourOverride(location.search)) ??
         localHour(new Date()));
     this.createContext = opts.createContext ?? defaultContext;
-    this.storage = opts.storage ?? (typeof localStorage === "undefined" ? undefined : localStorage);
+    this.storage = opts.storage ?? safeStorage;
     this.clock = opts.clock ?? (() => Date.now() / 1000);
     this.current = this.read() === "on" ? "waiting" : "off";
     this.publish();
@@ -115,7 +108,7 @@ export class Soundscape {
     this.listeners.push(fn);
   }
 
-  /** The legend button and the M key. Waiting counts as off-to-on: the
+  /** The ♪ button and the M key. Waiting counts as off-to-on: the
    *  press is the gesture it was waiting for. */
   toggle(): void {
     if (this.current === "on") this.stop();
@@ -144,8 +137,6 @@ export class Soundscape {
       blockStart = true;
     } else if (e.type === "sprout") {
       notes = sproutNote(e, this.palette);
-    } else if (e.type === "reorg") {
-      notes = [reorgNote(this.palette)];
     } else {
       return;
     }
