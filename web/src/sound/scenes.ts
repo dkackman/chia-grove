@@ -180,14 +180,14 @@ export const SCENE_SOUNDS: Record<string, SceneSound> = {
     clock: "night",
     night: {
       beds: [
-        { clip: "party-loop", gain: 0.25 },
-        { clip: "dinner-loop", gain: 0.15 },
+        { clip: "party-loop", gain: 0.125 },
+        { clip: "dinner-loop", gain: 0.075 },
       ],
       ambient: [
-        { clips: CLINKS, gain: 0.11, everyS: [6, 16] },
-        { clips: ["wine-pour"], gain: 0.1, everyS: [40, 90] },
+        { clips: CLINKS, gain: 0.055, everyS: [6, 16] },
+        { clips: ["wine-pour"], gain: 0.05, everyS: [40, 90] },
       ],
-      block: { clips: ["glass-toast"], gain: 0.18 },
+      block: { clips: ["glass-toast"], gain: 0.09 },
       sprouts: {
         xch: CLINKS,
         cat: CLINKS,
@@ -195,7 +195,7 @@ export const SCENE_SOUNDS: Record<string, SceneSound> = {
         nft: CLINKS,
         mint: ["cork"],
       },
-      sproutGain: 0.12,
+      sproutGain: 0.06,
     },
     room: { reverbS: 2.6, wet: 0.35 },
     perBlock: 2,

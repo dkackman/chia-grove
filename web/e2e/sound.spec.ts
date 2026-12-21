@@ -3,7 +3,7 @@ import { openScene, settle } from "./harness.js";
 
 import "../src/sound/level-check.js"; // its Window.__groveSoundCheck type
 /** Scenes meant to sit below the rest, and by how much (dB). */
-const QUIETER: Record<string, number> = { gallery: 6 };
+const QUIETER: Record<string, number> = { gallery: 12 };
 const THEME_IDS = ["grove", "farm", "gallery", "mine", "board", "timelord"];
 
 // The measured stand-in for listening: each scene renders a busy minute
@@ -27,7 +27,9 @@ test("sound levels: no scene clips, and none is far louder than another", async 
   for (const id of Object.keys(QUIETER)) {
     expect(levels[id].rmsDb, `${id} is the quieter one`).toBeLessThan(Math.min(...others) - 3);
   }
-  for (const id of THEME_IDS) expect(levels[id].rmsDb, `${id} is audible`).toBeGreaterThan(-40);
+  for (const id of THEME_IDS) {
+    expect(levels[id].rmsDb, `${id} is audible`).toBeGreaterThan(-40 - (QUIETER[id] ?? 0));
+  }
 });
 
 test("grove · the sound button turns sound on, and replayed blocks are scored", async ({
