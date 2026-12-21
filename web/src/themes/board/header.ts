@@ -199,6 +199,7 @@ export class Header {
   private clockText = "00:00:00";
   private mode: HeaderMode = "live";
   private priceText = "";
+  private hasGauge = false;
   private blockTime: number | null = null; // unix seconds of the newest live block
   private now: number | null = null; // unix seconds at the last tick
 
@@ -250,7 +251,14 @@ export class Header {
     }
   }
 
+  /** The middle of the mempool gauge; false until there is one. */
+  locateGauge(out: THREE.Vector3): boolean {
+    this.grid.cellAt(this.narrow ? 3 : 1, 15, out);
+    return this.hasGauge;
+  }
+
   setAmbient(mempoolSize: number, netspace: string): void {
+    this.hasGauge = true;
     if (this.narrow) {
       this.grid.setRow(3, padR(`MEMPOOL [${mempoolGauge(mempoolSize, 12)}]`, this.cols));
       this.grid.setRow(4, padR(`NETSPACE ${netspaceText(netspace)}`, this.cols));

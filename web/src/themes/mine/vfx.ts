@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { XZ } from "../shared/util.js";
+import type { Things } from "../shared/tags.js";
 import { MINE } from "./palette.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cellKey, cellTiles, chunkPosition, slotLevel, torchRadius, type Cell } from "./layout.js";
@@ -252,6 +253,31 @@ export class Vfx {
       this.flames[i].position.set(p.x, WATER_LEVEL + 0.92, p.z);
     }
     this.torches.instanceMatrix.needsUpdate = true;
+  }
+
+  /** The lit torches, for the guide's tag. */
+  torchThings(): Things<THREE.Sprite> {
+    return {
+      count: TORCH_CAP,
+      at: (i) => (i < this.litCount ? this.flames[i] : null),
+      place: (i, out) => {
+        out.copy(this.flames[i].position);
+        return 1;
+      },
+    };
+  }
+
+  /** The cell being built; false before the first block. */
+  locateCursor(out: THREE.Vector3): boolean {
+    out.copy(this.cursor.position);
+    return this.cursor.visible;
+  }
+
+  /** A mint's beam, part way up; false when none is lit. */
+  locateBeacon(out: THREE.Vector3): boolean {
+    const lit = this.beacons.find((b) => b.active);
+    if (lit) out.copy(lit.mesh.position).setY(8);
+    return lit !== undefined;
   }
 
   /** Current torch ring radius (for tests / debugging). */

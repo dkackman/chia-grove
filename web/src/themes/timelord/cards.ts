@@ -5,6 +5,7 @@ import { resolveMedia, thumbnailSrc } from "../../ui/media.js";
 import { sensitivePlaceholderTexture } from "../shared/textures.js";
 import { LoadPool } from "../shared/load-pool.js";
 import { mulberry32 } from "../shared/util.js";
+import type { Things } from "../shared/tags.js";
 import { cardPosition, clamp01, deathTime, smoothstep, type Vec3 } from "./layout.js";
 
 // Same pacing as the mine paintings: replay churns hundreds of NFTs through a
@@ -325,6 +326,21 @@ export class Cards {
 
   setHovered(object: THREE.Object3D | null): void {
     this.hovered = object ? this.pool.findIndex((c) => c.panel === object) : -1;
+  }
+
+  /** The clearly drawn cards, for the guide's tag: not ones faded out by distance or the lens. */
+  things(): Things<SproutEvent> {
+    return {
+      count: this.pool.length,
+      at: (i) =>
+        this.pool[i].group.visible && this.pool[i].panelMat.opacity > 0.5
+          ? this.pool[i].meta
+          : null,
+      place: (i, out) => {
+        out.copy(this.pool[i].group.position);
+        return CARD_HEIGHT;
+      },
+    };
   }
 
   /** Visible, live card panels — rebuilt by `update`, so the array is reused. */

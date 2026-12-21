@@ -7,6 +7,7 @@ import { loadArtTexture } from "../gallery/media.js";
 import { resolveMedia, thumbnailSrc } from "../../ui/media.js";
 import { sensitivePlaceholderTexture } from "../shared/textures.js";
 import { LoadPool } from "../shared/load-pool.js";
+import type { Things } from "../shared/tags.js";
 
 // Cap concurrent /img fetches. During snapshot replay hundreds of NFTs churn
 // through the 40 painting slots in ~3 s; loading every one bursts past the
@@ -163,6 +164,17 @@ export class Villagers {
   /** Number of live villagers (for tests / debugging). */
   get liveCount(): number {
     return this.pool.filter((v) => v.meta).length;
+  }
+  things(): Things<SproutEvent> {
+    return {
+      count: this.pool.length,
+      at: (i) => this.pool[i].meta,
+      place: (i, out) => {
+        const v = this.pool[i];
+        out.set(v.x, v.y + 1.6, v.z);
+        return 1.6;
+      },
+    };
   }
   pickables(): THREE.Object3D[] {
     return this.pool.some((v) => v.meta) ? [this.mesh] : [];
@@ -408,6 +420,16 @@ export class Paintings {
   }
   clearAbove(forkHeight: number): void {
     this.clearWhere((m) => m.height >= forkHeight);
+  }
+  things(): Things<SproutEvent> {
+    return {
+      count: this.pool.length,
+      at: (i) => this.pool[i].meta,
+      place: (i, out) => {
+        out.copy(this.pool[i].group.position);
+        return FRAME_HALF * 2;
+      },
+    };
   }
   pickables(): THREE.Object3D[] {
     return this.pool.filter((p) => p.meta).map((p) => p.panel);

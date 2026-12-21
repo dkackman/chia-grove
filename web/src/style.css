@@ -396,6 +396,13 @@ body:has(#moment:not([hidden])) #guide-strip {
   #guide-strip {
     bottom: 46px;
   }
+  /* timelord's pills sit in the bottom centre on a phone */
+  body:has(#timelord-hud) #guide-strip {
+    bottom: 88px;
+  }
+  body:has(#timelord-hud.history) #guide-strip {
+    bottom: 122px;
+  }
   body:has(#replay:not([hidden])) #guide-strip,
   body:has(#moment:not([hidden])) #guide-strip {
     bottom: 176px;
@@ -457,15 +464,6 @@ body:has(#moment:not([hidden])) #guide-strip {
   font-size: 11px;
   line-height: 1.4;
   color: rgba(185, 255, 217, 0.7);
-}
-.bar-list {
-  list-style: none;
-}
-.bar-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  line-height: 1.7;
 }
 .bar-menu {
   display: flex;
@@ -549,109 +547,6 @@ body:has(#moment:not([hidden])) #guide-strip {
   #bar.pulse #bar-scenes {
     animation: none;
   }
-}
-
-.sw {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex: none;
-}
-
-.sw-grass {
-  width: 4px;
-  height: 13px;
-  border-radius: 2px;
-  background: linear-gradient(to top, #1f7a3d, #5ef0a0);
-}
-
-.sw-cat {
-  background: #e86fc4;
-  box-shadow: 0 0 5px rgba(232, 111, 196, 0.7);
-}
-
-.sw-nft {
-  background: #ffd166;
-  box-shadow: 0 0 7px rgba(255, 209, 102, 0.9);
-}
-
-.sw-did {
-  background: #9b5cff;
-  box-shadow: 0 0 7px rgba(155, 92, 255, 0.8);
-}
-
-.sw-firefly {
-  width: 6px;
-  height: 6px;
-  margin: 0 2px;
-  background: #eaffbf;
-  box-shadow: 0 0 6px rgba(234, 255, 191, 0.9);
-}
-
-.sw-moon {
-  background: #cfe0ff;
-  box-shadow: 0 0 6px rgba(207, 224, 255, 0.7);
-}
-
-.sw-ripple {
-  background: transparent;
-  border: 2px solid rgba(61, 220, 132, 0.8);
-  box-shadow: 0 0 5px rgba(61, 220, 132, 0.5);
-}
-
-.sw-trade {
-  background: #ff6f4f; /* TRADE_INK */
-  border-radius: 50%;
-}
-
-.sw-win {
-  background: radial-gradient(circle, #fff3c4 0%, #f2c14e 45%, rgba(242, 193, 78, 0) 75%);
-  box-shadow: 0 0 6px rgba(242, 193, 78, 0.7);
-}
-
-.sw-rain {
-  width: 4px;
-  height: 13px;
-  border-radius: 2px;
-  background: linear-gradient(to bottom, #8a97a8, #cfe3ff);
-}
-
-.sw-mist {
-  background: radial-gradient(circle, rgba(120, 200, 205, 0.9), rgba(30, 85, 92, 0.3));
-}
-
-.sw-land {
-  width: 4px;
-  height: 13px;
-  border-radius: 2px;
-  background: linear-gradient(to top, #7a5a3a, #6aa84f);
-}
-.sw-block {
-  background: #3aafd9;
-  box-shadow: 0 0 5px rgba(58, 175, 217, 0.7);
-}
-.sw-painting {
-  background: #e3a0c8;
-  border: 1px solid #5a3d23;
-}
-.sw-villager {
-  background: #7a6a52;
-}
-.sw-beacon {
-  background: #bafff0;
-  box-shadow: 0 0 7px rgba(186, 255, 240, 0.9);
-}
-.sw-torch {
-  width: 6px;
-  height: 6px;
-  margin: 0 2px;
-  background: #ffb347;
-  box-shadow: 0 0 6px rgba(255, 179, 71, 0.9);
-}
-.sw-suncycle {
-  background: #fff4c2;
-  box-shadow: 0 0 6px rgba(255, 244, 194, 0.8);
 }
 
 #console {
@@ -852,66 +747,6 @@ body:has(#moment:not([hidden])) #guide-strip {
   border-color: rgba(255, 233, 194, 0.5);
 }
 
-/* gallery: swatches for the guide list */
-.sw-canvas {
-  background: linear-gradient(135deg, #6cb6ff, #c79bff);
-  border: 1px solid #3a3d46;
-}
-.sw-spotlight {
-  background: radial-gradient(circle at 50% 30%, #ffe9c2, #6b5a36);
-}
-.sw-breath {
-  background: #ffe9c2;
-  opacity: 0.7;
-}
-.sw-key {
-  width: 22px;
-  height: 10px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-}
-.sw-key::before {
-  content: "←→";
-  font-size: 7px;
-  line-height: 10px;
-  color: rgba(255, 255, 255, 0.6);
-  display: block;
-  text-align: center;
-}
-
-.sw-flap {
-  width: 11px;
-  height: 7px;
-  border-radius: 1px;
-  background: linear-gradient(to bottom, #1a1d22 0 49%, #0b0d10 51% 100%);
-  box-shadow: inset 0 0 0 1px #2a2f36;
-}
-
-.sw-kinds {
-  width: 13px;
-  height: 7px;
-  border-radius: 1px;
-  background: linear-gradient(
-    to right,
-    #5fdc8f 0 25%,
-    #63c8f5 25% 50%,
-    #f78fc4 50% 75%,
-    #b9a2ff 75% 100%
-  );
-}
-
-.sw-mint {
-  background: #ffd166;
-  box-shadow: 0 0 7px rgba(255, 209, 102, 0.9);
-}
-
-.sw-gauge {
-  width: 13px;
-  height: 7px;
-  background: linear-gradient(to right, #3ad17a 0 55%, #1a1d22 55% 100%);
-}
-
 #board-nav {
   position: fixed;
   top: 14px;
@@ -974,59 +809,6 @@ body:has(#moment:not([hidden])) #guide-strip {
   gap: 8px;
 }
 
-/* timelord: swatches for the guide list */
-.sw-thread {
-  width: 13px;
-  height: 5px;
-  border-radius: 3px;
-  background: linear-gradient(to right, #38ff85, #40ccff, #b86bff);
-  box-shadow: 0 0 6px rgba(64, 204, 255, 0.7);
-}
-.sw-crystal {
-  border-radius: 2px;
-  transform: rotate(45deg) scale(0.85);
-  background: linear-gradient(135deg, #3ff2c8, #ffb347);
-  box-shadow: 0 0 6px rgba(63, 242, 200, 0.7);
-}
-.sw-coin {
-  background: radial-gradient(circle at 35% 35%, #fff2c0, #3ac765 55%, #c79a2a);
-}
-.sw-gem {
-  border-radius: 1px;
-  transform: rotate(45deg) scale(0.75);
-  background: #e86fc4;
-  box-shadow: 0 0 5px rgba(232, 111, 196, 0.8);
-}
-.sw-halo {
-  background: transparent;
-  border: 2px solid #b97aff;
-  box-shadow: 0 0 5px rgba(185, 122, 255, 0.8);
-}
-.sw-holo {
-  width: 9px;
-  height: 12px;
-  border-radius: 2px;
-  background: #1b2230;
-  border: 2px solid transparent;
-  border-image: linear-gradient(135deg, #ff6ad5, #6af0ff, #fff36a) 1;
-}
-.sw-vortex {
-  background: radial-gradient(circle, #fff1c8 10%, #5c8cff 60%, transparent 70%);
-}
-.sw-dial {
-  background: transparent;
-  border: 2px dotted #4fd8ff;
-}
-.sw-stars {
-  width: 6px;
-  height: 6px;
-  margin: 0 2px;
-  background: #dfe8ff;
-  box-shadow:
-    0 0 5px rgba(223, 232, 255, 0.9),
-    6px -4px 0 -2px #dfe8ff;
-}
-
 /* timelord — time-travel readout */
 #timelord-hud {
   position: fixed;
@@ -1085,6 +867,9 @@ body:has(#moment:not([hidden])) #guide-strip {
 #timelord-hud .hint {
   font-size: 11px;
   opacity: 0.55;
+}
+#timelord-hud .block-info {
+  opacity: 0.9;
 }
 @media (max-width: 640px) {
   #timelord-hud {

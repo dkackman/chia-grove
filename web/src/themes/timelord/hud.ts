@@ -38,14 +38,6 @@ export function blockSummaryText(b: BlockSummary, nowSeconds: number): string {
   return parts.join(" · ");
 }
 
-// Key-cap glyphs for the guide list's sw-key swatches (the shared style draws ←→).
-const KEY_STYLE = `
-.sw-key.tl-key-live::before { content: "Esc"; }
-.sw-key.tl-key-travel::before { content: "↑↓"; }
-.sw-key.tl-key-click::before { content: "⊙"; }
-#timelord-hud .block-info { opacity: 0.9; }
-`;
-
 /**
  * A small time-travel readout pinned to the top of the screen: LIVE while
  * riding the head, or how far back the view is with a button to return; plus
@@ -64,12 +56,6 @@ export class Hud {
   private lastInfo = "";
 
   constructor(onLive: () => void) {
-    if (!document.getElementById("timelord-style")) {
-      const style = document.createElement("style");
-      style.id = "timelord-style";
-      style.textContent = KEY_STYLE;
-      document.head.appendChild(style);
-    }
     this.root = document.createElement("div");
     this.root.id = "timelord-hud";
     const pills = document.createElement("div");

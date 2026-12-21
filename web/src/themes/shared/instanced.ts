@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { SproutEvent } from "@grove/shared";
+import { joinThings, type Things } from "./tags.js";
 
 const GROW_SECONDS = 1.6;
 
@@ -230,4 +231,25 @@ export class InstancedKind {
   metaAt(index: number): SproutEvent | null {
     return this.slots[index]?.meta ?? null;
   }
+
+  /** Put a point near the head of instance `index` in `out`; returns its size. */
+  topOf(index: number, out: THREE.Vector3): number {
+    const slot = this.slots[index];
+    const geometry = this.mesh.geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const height = geometry.boundingBox!.max.y * slot.height * 0.85;
+    out.set(slot.x, slot.y + height, slot.z);
+    return height;
+  }
+}
+
+/** Everything planted in `kinds`, for a guide tag to point at. */
+export function plantedThings(kinds: readonly InstancedKind[]): Things<SproutEvent> {
+  return joinThings(
+    ...kinds.map((kind) => ({
+      count: kind.slots.length,
+      at: (i: number) => kind.metaAt(i),
+      place: (i: number, out: THREE.Vector3) => kind.topOf(i, out),
+    }))
+  );
 }

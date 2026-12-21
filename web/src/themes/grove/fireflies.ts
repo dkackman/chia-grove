@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { type XZ, safeBigInt } from "../shared/util.js";
 import { COLORS } from "./palette.js";
 import { glowTexture } from "../shared/textures.js";
+import type { Things } from "../shared/tags.js";
 
 const MAX = 400;
 /** Fewest fireflies ever shown, even with an empty mempool. */
@@ -207,6 +208,19 @@ export class Fireflies {
     this.swarm.setVisible(visibleForMempool(size, this.swarm.max));
     const costNum = Number(safeBigInt(cost) / 1_000_000_000n); // ~CLVM cost in billions
     this.swarm.agitation = Math.max(0.5, Math.min(3, 0.5 + costNum / 400));
+  }
+
+  /** The settled, lit flies, for the guide's tag. */
+  things(): Things<Fly> {
+    const { flies, positions } = this.swarm;
+    return {
+      count: flies.length,
+      at: (i) => (flies[i].fade >= 1 && Number.isNaN(flies[i].diveStart) ? flies[i] : null),
+      place: (i, out) => {
+        out.fromArray(positions, i * 3);
+        return 0.3;
+      },
+    };
   }
 
   /** A live block: `included` fireflies dive in; `remaining` sets the swarm. */

@@ -1,18 +1,10 @@
 import type { Visualization } from "../types.js";
 import { startGallery } from "./gallery.js";
-
-// touch devices browse by swipe; pointer devices by arrow keys
-const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
+import { GALLERY_GUIDE } from "./guide.js";
 
 export const gallery: Visualization = {
   id: "gallery",
   label: "gallery",
-  legend: [
-    ["sw-canvas", "framed piece — NFT (new acquisition = mint, red dot = sold by offer)"],
-    ["sw-canvas", "permanent collection — recent NFTs, hung first"],
-    ["sw-spotlight", "light warmth — netspace"],
-    ["sw-breath", "light pulse — new block"],
-    ["sw-key", coarsePointer ? "swipe ← → — browse pieces" : "← → keys — browse pieces"],
-  ],
+  guide: GALLERY_GUIDE,
   start: (canvas, feed) => startGallery(canvas, feed),
 };

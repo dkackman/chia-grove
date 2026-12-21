@@ -207,7 +207,6 @@ function wireMoments(handle: VisualizationHandle): void {
 
 /** The scene's tags: `?` shows them all, and a first visit gets a short tour. */
 function wireGuide(theme: Visualization, handle: VisualizationHandle, bar: SceneBar): void {
-  if (!theme.guide) return;
   const guide = new Guide(theme.guide, handle, () => bar.isOpen());
   let last = performance.now();
   handle.onFrame(() => {

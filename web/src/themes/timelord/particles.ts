@@ -293,6 +293,12 @@ export class Vortex {
     (this.material.uniforms.uMigRange.value as THREE.Vector2).set(0, 0);
   }
 
+  /** The middle of the swirl. */
+  locate(out: THREE.Vector3): boolean {
+    out.copy(this.center);
+    return true;
+  }
+
   /** Move the funnel to the next empty slot; `snap` skips the glide (snapshot replay). */
   moveTo(p: Vec3, snap: boolean): void {
     this.target.set(p.x, p.y, p.z);

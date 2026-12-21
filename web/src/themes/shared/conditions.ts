@@ -111,3 +111,6 @@ export class SceneWeather {
     return this.ease.level;
   }
 }
+
+/** Weather level from which a sky reads as overcast: a guide names the weather, not the sun. */
+export const WEATHER_SEEN = 0.4;

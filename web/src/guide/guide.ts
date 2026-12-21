@@ -5,7 +5,8 @@ import { tourTags } from "./tour.js";
 
 /** What tags must keep clear of, wherever a scene or screen size puts it. */
 const BLOCKERS =
-  "#bar, #bar-panel, #status, #console, #card.visible, #moment, #replay, #guide-strip";
+  "#bar, #bar-panel, #status, #console, #card.visible, #moment, #replay, #guide-strip, " +
+  "#board-nav, #timelord-hud, .gallery-label.visible, .gallery-play.visible";
 const BLOCKERS_S = 0.5;
 /** A scene that has just filled in gets a moment to be looked at first. */
 const TOUR_DELAY_S = 1.5;
@@ -150,7 +151,7 @@ export class Guide {
   }
 
   private locate(view: TagView): Point | null {
-    if (!this.handle.locateTag?.(view.tag.id, this.world)) return null;
+    if (!this.handle.locateTag(view.tag.id, this.world)) return null;
     return project(this.world, this.handle.camera, innerWidth, innerHeight);
   }
 
@@ -187,6 +188,7 @@ export class Guide {
     this.stripText = text;
     this.strip.textContent = text && `also · ${text}`;
     this.strip.hidden = text === "";
+    this.blockedAt = -Infinity; // the strip's new size is something to keep clear of
   }
 
   private blockers(): Rect[] {

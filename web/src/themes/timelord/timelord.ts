@@ -12,6 +12,7 @@ import {
   PITCH,
   STEP_ANGLE,
   blockPosition,
+  HELIX_RADIUS,
   coinSize,
   crystalScale,
   feeHeat,
@@ -34,6 +35,7 @@ import { Hud, blockSummaryText } from "./hud.js";
 import { HoldQueue } from "./held.js";
 import { HeightUrl, readHeightParam } from "../../ui/deep-link.js";
 import { noteBeat, noteFocus } from "../shared/test-hook.js";
+import { joinThings, locateFrom, tagFinder } from "../shared/tags.js";
 import { applyBeatPose, beatInputs, CameraBeat, type Pose } from "../shared/camera-beat.js";
 import { crystalGeometry, coinGeometry, gemGeometry, haloGeometry } from "./geometry.js";
 
@@ -515,7 +517,35 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
   const pickList: THREE.Object3D[] = [...staticPicks];
   loop.start({ camera, postfx, update });
 
+  const find = tagFinder(camera, () => t);
+  const spends = joinThings(coins.things(), gems.things());
+  /** A place on the thread, `seq` blocks along it, while the thread reaches that far. */
+  const onThread = (seq: number, out: THREE.Vector3): boolean => {
+    if (seq < oldestSeq || seq > headSeq) return false;
+    const { x, y, z } = blockPosition(seq);
+    out.set(x, y, z);
+    return true;
+  };
+  const locateTag = locateFrom({
+    crystal: (out) => onThread(Math.round(focusSeq), out),
+    vortex: (out) => vortex.locate(out),
+    coin: find.hold(coins.things(), [-0.1, 0.1], (e) => !e.trade),
+    gem: find.hold(gems.things(), [-0.35, -0.1], (e) => !e.trade),
+    card: find.hold(cards.things(), [0.3, 0.1]),
+    halo: find.hold(halos.things(), [-0.6, -0.7]),
+    trade: find.hold(spends, [-0.45, -0.4], (e) => e.trade === true),
+    thread: (out) => onThread(focusSeq - 6.5, out) || onThread(focusSeq + 2.5, out),
+    dial(out) {
+      const a = focusSeq * STEP_ANGLE - 0.3;
+      const r = HELIX_RADIUS + 2.8;
+      out.set(Math.cos(a) * r, focusSeq * PITCH - 2.2, Math.sin(a) * r);
+      return true;
+    },
+    stars: find.screen(0.55, 0.6),
+  });
+
   return {
+    locateTag,
     playMoment(moment) {
       if (reducedMotion || travel.pinned !== null) return false;
       return beat.request(moment.kind, moment.height, t);

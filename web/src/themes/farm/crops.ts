@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SproutEvent } from "@grove/shared";
-import { InstancedKind, type Pose } from "../shared/instanced.js";
+import { InstancedKind, plantedThings, type Pose } from "../shared/instanced.js";
+import type { Things } from "../shared/tags.js";
 import { mulberry32 } from "../shared/util.js";
 import { catColor } from "../shared/cat-color.js";
 import { TRADE_HUE, tradeHue } from "../shared/trades.js";
@@ -212,20 +213,6 @@ interface PendingCrop {
   pose: Pose;
   /** sunflower only: glow opacity once planted (mint shines brighter) */
   glowOpacity?: number;
-}
-
-function cropTop(kind: InstancedKind, index: number, out: THREE.Vector3): THREE.Vector3 {
-  const slot = kind.slots[index];
-  const geometry = kind.mesh.geometry;
-  if (!geometry.boundingBox) geometry.computeBoundingBox();
-  return out.set(slot.x, slot.y + geometry.boundingBox!.max.y * slot.height * 0.85, slot.z);
-}
-
-/** One standing crop, for as long as `event` still holds that slot. */
-export interface CropRef {
-  kind: InstancedKind;
-  index: number;
-  event: SproutEvent;
 }
 
 export class CropSystem {
@@ -517,32 +504,9 @@ export class CropSystem {
     }
   }
 
-  /**
-   * The standing crop with the lowest `score`; null turns one down. `top` is
-   * a point near the crop's head, reused between calls.
-   */
-  find(score: (event: SproutEvent, top: THREE.Vector3) => number | null): CropRef | null {
-    let best: CropRef | null = null;
-    let bestScore = Infinity;
-    const top = new THREE.Vector3();
-    for (const kind of this.allKinds()) {
-      for (let index = 0; index < kind.mesh.count; index++) {
-        const event = kind.metaAt(index);
-        if (!event) continue;
-        const s = score(event, cropTop(kind, index, top));
-        if (s === null || s >= bestScore) continue;
-        bestScore = s;
-        best = { kind, index, event };
-      }
-    }
-    return best;
-  }
-
-  /** Near the head of a found crop; false once it no longer stands. */
-  topOf(ref: CropRef, out: THREE.Vector3): boolean {
-    if (ref.kind.metaAt(ref.index) !== ref.event) return false;
-    cropTop(ref.kind, ref.index, out);
-    return true;
+  /** Every standing crop, for the guide's tags. */
+  things(): Things<SproutEvent> {
+    return plantedThings(this.allKinds());
   }
 
   pickables(): THREE.Object3D[] {
