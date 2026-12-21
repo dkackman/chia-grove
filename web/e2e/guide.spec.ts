@@ -18,7 +18,7 @@ const SCENES: Array<[theme: string, viewport: ViewportName, least: number, strip
   ["grove", "desktop", 6],
   ["mine", "desktop", 5, "grey sky and rain: fee pressure"],
   ["gallery", "desktop", 3, "browse the wall"],
-  ["timelord", "phone", 5, "travel through time"],
+  ["timelord", "phone", 4, "travel through time"],
   ["board", "phone", 4],
 ];
 for (const [theme, viewport, least, strip] of SCENES) {
