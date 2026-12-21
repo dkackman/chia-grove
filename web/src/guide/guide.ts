@@ -188,6 +188,7 @@ export class Guide {
     this.stripText = text;
     this.strip.textContent = text && `also · ${text}`;
     this.strip.hidden = text === "";
+    this.blockedAt = -Infinity; // the strip's new size is something to keep clear of
   }
 
   private blockers(): Rect[] {

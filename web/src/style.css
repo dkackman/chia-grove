@@ -868,6 +868,9 @@ body:has(#moment:not([hidden])) #guide-strip {
   font-size: 11px;
   opacity: 0.55;
 }
+#timelord-hud .block-info {
+  opacity: 0.9;
+}
 @media (max-width: 640px) {
   #timelord-hud {
     top: auto;

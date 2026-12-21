@@ -8,9 +8,9 @@ export const MINE_GUIDE: readonly GuideTag[] = [
   { id: "block", name: "block", meaning: "CAT transfer" },
   { id: "painting", name: "painting", meaning: "NFT" },
   { id: "villager", name: "villager", meaning: "DID activity" },
-  { id: "sky", name: "sun and moon", meaning: "netspace" },
+  { id: "sun", name: "sunlight", meaning: "netspace" },
   { id: "weather", name: "grey sky and rain", meaning: "fee pressure" },
-  { id: "beam", name: "beam of light", meaning: "NFT mint" },
+  { id: "beam", name: "beam of light", meaning: "a new NFT or DID" },
 ];
 
 export const MINE_NAMES: CardNames = {

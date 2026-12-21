@@ -328,11 +328,14 @@ export class Cards {
     this.hovered = object ? this.pool.findIndex((c) => c.panel === object) : -1;
   }
 
-  /** The cards in view, for the guide's tag. */
+  /** The clearly drawn cards, for the guide's tag: not ones faded out by distance or the lens. */
   things(): Things<SproutEvent> {
     return {
       count: this.pool.length,
-      at: (i) => (this.pool[i].group.visible ? this.pool[i].meta : null),
+      at: (i) =>
+        this.pool[i].group.visible && this.pool[i].panelMat.opacity > 0.5
+          ? this.pool[i].meta
+          : null,
       place: (i, out) => {
         out.copy(this.pool[i].group.position);
         return CARD_HEIGHT;

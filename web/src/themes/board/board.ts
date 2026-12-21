@@ -27,6 +27,7 @@ import {
   tradeSpan,
   viewRowAt,
 } from "./rows.js";
+import { isNftMint } from "./guide.js";
 import { TRADE_INK } from "../shared/trades.js";
 import type { DisplayRow, ViewRow } from "./rows.js";
 import { fitDistance } from "./fit.js";
@@ -526,7 +527,7 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
     row: lineTag(1, narrow ? 21 : 34, () => true),
     kind: lineTag(4, TYPE_COL + 1, () => true),
     mempool: (out) => header.locateGauge(out),
-    mint: lineTag(0, narrow ? 20 : TRADE_FROM + 1, (row) => row.type === "sprout" && !!row.mint),
+    mint: lineTag(0, narrow ? 20 : TRADE_FROM + 1, isNftMint),
     trade: lineTag(0, TRADE_FROM + 2, (row) => tradeShown(row, narrow)),
   });
 

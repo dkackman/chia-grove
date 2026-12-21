@@ -127,7 +127,7 @@ export const mine: Visualization = {
       block: find.hold(cats.things(), [-0.1, -0.2]),
       painting: find.hold(paintings.things(), [-0.35, 0]),
       villager: find.hold(villagers.things(), [0.35, 0]),
-      sky: (out) => !stormy() && runtime.sky.locateBody(out),
+      sun: (out) => !stormy() && runtime.sky.locateSun(out),
       weather: find.screen(-0.3, 0.62, stormy),
       beam: (out) => vfx.locateBeacon(out),
     });
