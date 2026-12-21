@@ -19,7 +19,7 @@ export interface SceneBar {
   pulse(): void;
   /** Called as the guide opens and closes, for scenes that have tags. */
   onGuide(fn: (open: boolean) => void): void;
-  close(): void;
+  isOpen(): boolean;
 }
 
 const SOUND_NAME: Record<SoundState, string> = {
@@ -89,6 +89,9 @@ export function initSceneBar(
     opener.setAttribute("aria-controls", "bar-panel");
   }
 
+  const tagged = active.guide !== undefined;
+  if (tagged) guide.setAttribute("aria-controls", "guide");
+
   // built once, on first opening: the menu holds the tip jar's own state, and
   // the picker's pictures are only downloaded by someone who looks at them
   const built = new Map<Panel, HTMLElement>();
@@ -97,7 +100,7 @@ export function initSceneBar(
     if (!el) {
       el =
         which === "picker"
-          ? buildPicker(active.id)
+          ? buildPicker(active.id, () => set(null))
           : which === "menu"
             ? buildMenu(active.id, {
                 onShare: () => {
@@ -112,7 +115,6 @@ export function initSceneBar(
     return el;
   };
 
-  const tagged = active.guide !== undefined;
   function set(next: Panel | null): void {
     if (next === open) return;
     const before = open;
@@ -163,6 +165,7 @@ export function initSceneBar(
     sound.textContent = state === "waiting" ? "♪ tap" : "♪";
     sound.title = `${SOUND_NAME[state]} (M)`;
     sound.setAttribute("aria-label", SOUND_NAME[state]);
+    sound.dataset.state = state;
     sound.setAttribute("aria-pressed", String(state === "on"));
   };
   setSound(opts.sound);
@@ -184,11 +187,11 @@ export function initSceneBar(
       }, NUDGE_MS);
     },
     onGuide: (fn) => (guideListener = fn),
-    close: () => set(null),
+    isOpen: () => open !== null,
   };
 }
 
-function buildPicker(activeId: string): HTMLElement {
+function buildPicker(activeId: string, onCurrent: () => void): HTMLElement {
   const grid = document.createElement("div");
   grid.className = "scene-grid";
   for (const theme of THEMES) {
@@ -207,7 +210,8 @@ function buildPicker(activeId: string): HTMLElement {
     blurb.textContent = theme.blurb;
     choice.append(picture, name, blurb);
     choice.addEventListener("click", () => {
-      if (theme.id !== activeId) switchTheme(theme.id);
+      if (theme.id === activeId) onCurrent();
+      else switchTheme(theme.id);
     });
     grid.append(choice);
   }

@@ -1,5 +1,6 @@
 import type { GroveEvent } from "@grove/shared";
 import { mojosToXch } from "./format.js";
+import { storage } from "./storage.js";
 import { SMALL_SCREEN } from "./small-screen.js";
 
 const MAX_LINES = 6;
@@ -46,12 +47,12 @@ export class BlockConsole {
     this.body = document.createElement("div");
     this.body.id = "console-body";
 
-    const stored = localStorage.getItem(COLLAPSED_KEY);
+    const stored = storage.getItem(COLLAPSED_KEY);
     this.collapsed = stored === null ? matchMedia(SMALL_SCREEN).matches : stored === "1";
 
     this.toggle.addEventListener("click", () => {
       this.collapsed = !this.collapsed;
-      localStorage.setItem(COLLAPSED_KEY, this.collapsed ? "1" : "0");
+      storage.setItem(COLLAPSED_KEY, this.collapsed ? "1" : "0");
       this.render();
     });
 

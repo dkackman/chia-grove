@@ -131,15 +131,16 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 
 `ui/scene-bar.ts` is the shell's only standing UI besides the log: `‹ farm ▾ ›  ♪ ? ⋯`, top left on every scene. The scene control stays at full strength because finding the other scenes matters most; the tools beside it are dim until hovered or focused.
 
+- **`ui/storage.ts`** `storage` is localStorage that never throws (site data blocked); use it for every preference.
 - **Panels:** the scene picker (picture and `blurb` per scene), the `⋯` menu (share, replay, `ui/tip-jar.ts`, credits) and the guide. One at a time (`nextPanel`); Esc is handled in the capture phase and stopped, so it closes only the panel; a click outside closes, a drag does not. The picker's pictures (`public/scenes/*.webp`) are requested only when it opens; `web/scripts/scene-pictures.mjs` rebuilds them from a running dev server.
-- **On phones** the bar has the top edge to itself: `anchorTop` hangs grove's and mine's price signs below it, the board's search box drops under it, and the status line moves to the bottom left.
+- **On phones** the bar has the top edge to itself: `anchorTop` hangs grove's and mine's price signs below it, the board's search box drops under it, and the status line moves to the bottom left. Between 641 and 1080 px the board's search box and timelord's HUD drop below the bar, which reaches them there.
 
 The **guide** (`?` button, `?` or `L`) puts a label on each thing in the scene, such as "chickens: mempool". Farm is the first scene to have one; a theme without `guide` shows its `legend` lines as a list in the panel instead, and a theme has one or the other.
 
 - **A theme provides** `Visualization.guide` (tags, most important first), `names` (what each spend kind is, which heads the detail card: "wheat: XCH spend") and `VisualizationHandle.locateTag(id, out)`, the world position of something for that tag to point at, or false. Farm's crop tags (`farm/guide.ts` `CropTags`) hold one crop until it is cut or leaves the view, then pick the biggest one near the tag's preferred part of the screen.
 - **`guide/layout.ts`** (pure, tested): `TagLayout` places labels in order with no overlaps, keeps each on its side while it fits, and leaves out what has no room, retrying after 1 s. `project` returns null behind the camera.
 - **`guide/guide.ts`** `Guide` draws them as HTML over the canvas, clear of the bar, log, card and pills. What isn't placed is listed in `#guide-strip` along the bottom.
-- **`guide/tour.ts`** (pure, tested): a first visit to a scene shows its main tags 3, 2 and 2 at a time over 15 s, once per scene (`localStorage["grove.guide.seen"]`). Any input ends it; it is skipped for `?replay` and `?height`. After a visitor's very first tour the scene control pulses with "5 more scenes".
+- **`guide/tour.ts`** (pure, tested): a first visit to a scene shows its main tags 3, 2 and 2 at a time over 15 s, once per scene (`localStorage["grove.guide.seen"]`). Input ends it (before the first tag shows, input or an open panel only puts it off); it is skipped for `?replay` and `?height`. After a visitor's very first tour the scene control pulses with "5 more scenes".
 
 ## Block winners
 

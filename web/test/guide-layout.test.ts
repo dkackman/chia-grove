@@ -30,9 +30,11 @@ test("when only one fits, the more important tag gets the room", () => {
   expect([...placed.keys()]).toEqual(["first"]);
 });
 
-test("a tag keeps its side as the view drifts", () => {
+test("a tag keeps its side while it fits there, even once a nearer side frees up", () => {
   const layout = new TagLayout();
-  const a = layout.update([tag("a", 200, 300)], PHONE, [], 0).get("a")!;
+  const free = new TagLayout().update([tag("a", 200, 300)], PHONE, [], 0).get("a")!;
+  const a = layout.update([tag("a", 200, 300)], PHONE, [free], 0).get("a")!;
+  expect(a).not.toEqual(free);
   const b = layout.update([tag("a", 201, 300)], PHONE, [], 0.1).get("a")!;
   expect(b.x - a.x).toBeCloseTo(1);
   expect(b.y).toBeCloseTo(a.y);

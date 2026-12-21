@@ -12,7 +12,7 @@ interface KeyLike {
 
 /**
  * True when a key event belongs to a form control (the board's search box, the
- * scene selector) or editable content, so scene-level key handlers — these
+ * tip jar's fields) or editable content, so scene-level key handlers — these
  * shortcuts, and any theme's arrow-key navigation — should leave it alone.
  */
 export function isFormFieldTarget(target: EventTarget | null): boolean {

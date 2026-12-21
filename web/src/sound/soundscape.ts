@@ -1,3 +1,4 @@
+import { storage as safeStorage } from "../ui/storage.js";
 import type { GroveEvent } from "@grove/shared";
 import { localHour, readHourOverride, weatherLevel } from "../themes/shared/conditions.js";
 import { loadClips } from "./clips.js";
@@ -88,7 +89,7 @@ export class Soundscape {
         (typeof location === "undefined" ? null : readHourOverride(location.search)) ??
         localHour(new Date()));
     this.createContext = opts.createContext ?? defaultContext;
-    this.storage = opts.storage ?? (typeof localStorage === "undefined" ? undefined : localStorage);
+    this.storage = opts.storage ?? safeStorage;
     this.clock = opts.clock ?? (() => Date.now() / 1000);
     this.current = this.read() === "on" ? "waiting" : "off";
     this.publish();

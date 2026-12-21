@@ -1,3 +1,4 @@
+import { storage } from "../../ui/storage.js";
 import type { SproutEvent } from "@grove/shared";
 import { mojosToXch, shortHex } from "../../ui/format.js";
 import { resolveMedia, sensitiveMediaEl, type MediaDisposition } from "../../ui/media.js";
@@ -45,7 +46,7 @@ const COLLAPSED_KEY = "grove.gallery.card.collapsed";
 export class Placard$ {
   private el: HTMLDivElement;
   private current: { event: SproutEvent; count: number } | null = null;
-  private collapsed = localStorage.getItem(COLLAPSED_KEY) === "1";
+  private collapsed = storage.getItem(COLLAPSED_KEY) === "1";
 
   constructor() {
     this.el = document.createElement("div");
@@ -68,7 +69,7 @@ export class Placard$ {
 
   private setCollapsed(collapsed: boolean): void {
     this.collapsed = collapsed;
-    localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
+    storage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
     this.render();
   }
 

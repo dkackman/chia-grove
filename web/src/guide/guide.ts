@@ -4,11 +4,19 @@ import { project, TagLayout, type Point, type Rect } from "./layout.js";
 import { tourTags } from "./tour.js";
 
 /** What tags must keep clear of, wherever a scene or screen size puts it. */
-const BLOCKERS = "#bar, #status, #console, #card.visible, #moment, #replay, #guide-strip";
+const BLOCKERS =
+  "#bar, #bar-panel, #status, #console, #card.visible, #moment, #replay, #guide-strip";
 const BLOCKERS_S = 0.5;
 /** A scene that has just filled in gets a moment to be looked at first. */
 const TOUR_DELAY_S = 1.5;
 const SVG = "http://www.w3.org/2000/svg";
+
+interface Tour {
+  /** The first tags are on screen: the visitor has seen it. */
+  shown: () => void;
+  /** Over, on its own or by input. */
+  ended: () => void;
+}
 
 interface TagView {
   tag: GuideTag;
@@ -29,7 +37,7 @@ export class Guide {
   private elapsed = 0;
   private now = 0;
   private tourIds: string[] | null = null;
-  private tourDone: () => void = () => {};
+  private tour: Tour | null = null;
   private readonly views: TagView[];
   private readonly root = document.createElement("div");
   private readonly strip = document.createElement("div");
@@ -41,10 +49,13 @@ export class Guide {
 
   constructor(
     tags: readonly GuideTag[],
-    private readonly handle: Pick<VisualizationHandle, "camera" | "locateTag">
+    private readonly handle: Pick<VisualizationHandle, "camera" | "locateTag">,
+    /** Something else is open over the scene: a tour waits for it to close. */
+    private readonly busy: () => boolean
   ) {
     this.root.id = "guide";
     this.strip.id = "guide-strip";
+    this.strip.className = "guide-strip";
     this.strip.hidden = true;
     const lines = document.createElementNS(SVG, "svg");
     lines.setAttribute("aria-hidden", "true");
@@ -68,7 +79,11 @@ export class Guide {
 
   /** Every tag that fits, until `hide`. */
   show(): void {
-    this.endTour();
+    if (this.mode === "tour") {
+      // asked before the tour got going: this shows it all, so it counts as seen
+      if (this.elapsed < 0) this.tour?.shown();
+      this.endTour();
+    }
     this.begin("asked");
   }
 
@@ -78,20 +93,27 @@ export class Guide {
     this.setStrip([]);
   }
 
-  /** A few tags at a time, once. `done` runs when it ends, on its own or by input. */
-  startTour(done: () => void): void {
+  /** A few tags at a time, once, when the visitor has a moment to look. */
+  startTour(tour: Tour): void {
     if (this.mode !== "off") return;
     this.begin("tour");
     this.elapsed = -TOUR_DELAY_S;
     this.tourIds = null;
-    this.tourDone = done;
+    this.tour = tour;
   }
 
-  /** Input of any kind ends a tour: the visitor has something else in mind. */
-  endTour(): void {
+  /** The visitor did something: a tour under way ends, one still to come waits. */
+  noteInput(): void {
     if (this.mode !== "tour") return;
+    if (this.elapsed < 0) this.elapsed = -TOUR_DELAY_S;
+    else this.endTour();
+  }
+
+  private endTour(): void {
+    const tour = this.tour;
+    this.tour = null;
     this.hide();
-    this.tourDone();
+    tour?.ended();
   }
 
   private begin(mode: "asked" | "tour"): void {
@@ -108,8 +130,9 @@ export class Guide {
   /** Call once a frame, after the camera has moved. */
   update(dt: number): void {
     if (this.mode === "off") return;
-    this.elapsed += dt;
     this.now += dt;
+    if (this.mode === "tour" && this.elapsed < 0 && this.busy()) return;
+    this.elapsed += dt;
     if (this.elapsed < 0) return;
     if (this.mode === "asked") {
       const placed = this.draw(this.views);
@@ -117,7 +140,10 @@ export class Guide {
       return;
     }
     // settled once, so a thing leaving the view doesn't reshuffle the groups
-    this.tourIds ??= this.views.filter((view) => this.locate(view)).map((view) => view.tag.id);
+    if (!this.tourIds) {
+      this.tourIds = this.views.filter((view) => this.locate(view)).map((view) => view.tag.id);
+      this.tour?.shown();
+    }
     const ids = tourTags(this.tourIds, this.elapsed);
     if (!ids) return this.endTour();
     this.draw(this.views.filter((view) => ids.includes(view.tag.id)));

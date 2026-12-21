@@ -470,7 +470,7 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
     else unfocus();
   });
   addEventListener("keydown", (e) => {
-    // leave typing (the scene selector) and browser/OS chords alone
+    // leave typing and browser/OS chords alone
     if (isFormFieldTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape") {
       // only a focused piece consumes Escape; with nothing focused it falls

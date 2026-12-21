@@ -1,3 +1,4 @@
+import { storage } from "../ui/storage.js";
 import type { Visualization } from "./types.js";
 
 /**
@@ -76,7 +77,7 @@ export function stepTheme(id: string, by: 1 | -1): string {
 
 /** Persist + reload; the snapshot replay repopulates the new scene. */
 export function switchTheme(id: string): void {
-  localStorage.setItem(THEME_STORAGE_KEY, id);
+  storage.setItem(THEME_STORAGE_KEY, id);
   const url = new URL(location.href);
   url.searchParams.set("theme", id);
   location.assign(url.toString());

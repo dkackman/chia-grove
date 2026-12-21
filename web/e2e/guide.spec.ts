@@ -58,6 +58,11 @@ test("farm · a first visit gets a short tour, once", async ({ browser }) => {
       }),
   });
   try {
+    // a scroll before the first tag shows only puts the tour off
+    await page.clock.runFor(700);
+    await page.mouse.move(640, 500);
+    await page.mouse.wheel(0, 40);
+    expect(await page.evaluate(() => localStorage.getItem("grove.guide.seen"))).toBeNull();
     await page.clock.runFor(2500);
     expect((await shownTags(page)).length).toBeGreaterThanOrEqual(2);
     expect((await shownTags(page)).length).toBeLessThanOrEqual(3);

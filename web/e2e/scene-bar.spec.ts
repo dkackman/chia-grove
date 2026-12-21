@@ -45,3 +45,38 @@ test("Esc closes an open menu and leaves timelord where it was", async ({ browse
     await page.context().close();
   }
 });
+
+// the two scenes with controls of their own at the top centre, on the widths
+// where the bar reaches them
+for (const [theme, own] of [
+  ["board", "#board-nav"],
+  ["timelord", "#timelord-hud"],
+] as const) {
+  test(`${theme} · the bar keeps clear of the scene's own controls`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const page = await openScene(browser, theme, {
+      context: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true },
+    });
+    try {
+      await page.clock.runFor(200);
+      for (const [width, height] of [
+        [844, 390],
+        [768, 1024],
+        [1024, 768],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await page.clock.runFor(100);
+        const a = (await page.locator("#bar").boundingBox())!;
+        const b = (await page.locator(own).boundingBox())!;
+        const apart =
+          a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.height <= b.y ||
+          b.y + b.height <= a.y;
+        expect(apart, `${own} at ${width}x${height}`).toBe(true);
+      }
+    } finally {
+      await page.context().close();
+    }
+  });
+}

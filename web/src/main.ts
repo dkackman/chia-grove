@@ -26,11 +26,12 @@ import { BlockConsole } from "./ui/console.js";
 import { initSceneBar, type SceneBar } from "./ui/scene-bar.js";
 import { notePrice } from "./ui/price.js";
 import { shortcutFor } from "./ui/shortcuts.js";
+import { storage } from "./ui/storage.js";
 
 const canvas = document.getElementById("grove") as HTMLCanvasElement;
 const status = document.getElementById("status") as HTMLDivElement;
 
-const entry = resolveTheme(location.search, localStorage.getItem(THEME_STORAGE_KEY));
+const entry = resolveTheme(location.search, storage.getItem(THEME_STORAGE_KEY));
 // pin the scene in the address bar: share and card links copy location.href
 history.replaceState(history.state, "", withThemeParam(location.href, entry.id));
 let bar: SceneBar | null = null;
@@ -207,7 +208,7 @@ function wireMoments(handle: VisualizationHandle): void {
 /** The scene's tags: `?` shows them all, and a first visit gets a short tour. */
 function wireGuide(theme: Visualization, handle: VisualizationHandle, bar: SceneBar): void {
   if (!theme.guide) return;
-  const guide = new Guide(theme.guide, handle);
+  const guide = new Guide(theme.guide, handle, () => bar.isOpen());
   let last = performance.now();
   handle.onFrame(() => {
     const now = performance.now();
@@ -216,7 +217,7 @@ function wireGuide(theme: Visualization, handle: VisualizationHandle, bar: Scene
   });
   bar.onGuide((open) => (open ? guide.show() : guide.hide()));
 
-  const seen = readSeen(localStorage);
+  const seen = readSeen(storage);
   const params = new URLSearchParams(location.search);
   // a replay or a link to a block has its own thing to show
   if (seen.has(theme.id) || params.has("replay") || params.has("height")) return;
@@ -224,13 +225,15 @@ function wireGuide(theme: Visualization, handle: VisualizationHandle, bar: Scene
   feed.onCaughtUp(() => {
     if (started) return; // a reconnect catches up again
     started = true;
-    markSeen(localStorage, theme.id);
-    guide.startTour(() => {
-      if (seen.size === 0) bar.pulse();
+    guide.startTour({
+      shown: () => markSeen(storage, theme.id),
+      ended: () => {
+        if (seen.size === 0) bar.pulse();
+      },
     });
   });
   for (const type of ["pointerdown", "keydown", "wheel"]) {
-    addEventListener(type, () => guide.endTour(), { capture: true, passive: true });
+    addEventListener(type, () => guide.noteInput(), { capture: true, passive: true });
   }
 }
 
