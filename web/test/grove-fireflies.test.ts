@@ -135,15 +135,3 @@ describe("visible count", () => {
     expect(swarm.drawCount).toBe(20);
   });
 });
-
-test("scatter mirrors an incoming dive into its out-phase at the same pull", () => {
-  const swarm = new FlySwarm(1, lcg());
-  swarm.setVisible(1);
-  swarm.diveTo({ x: 10, z: 10 }, 0, 1, lcg(9));
-  const t = DIVE_SECONDS * 0.2;
-  const pullBefore = diveEnvelope(0.2);
-  swarm.scatter(t);
-  const p = (t - swarm.flies[0].diveStart) / DIVE_SECONDS;
-  expect(p).toBeCloseTo(0.8);
-  expect(diveEnvelope(p)).toBeCloseTo(pullBefore);
-});

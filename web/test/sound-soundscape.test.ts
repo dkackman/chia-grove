@@ -197,3 +197,11 @@ test("a nature theme never raises the synth pad or rain noise", () => {
   expect(targets).toHaveLength(1); // only the master fade-in
   sound.toggle(); // off: stops the once-a-second ticker
 });
+
+test("a reorg makes no sound", () => {
+  const { sound } = setup();
+  sound.toggle();
+  sound.handle(block(NOW - 5));
+  sound.handle({ type: "reorg", forkHeight: 1 });
+  expect(sound.notes).toBe(1);
+});

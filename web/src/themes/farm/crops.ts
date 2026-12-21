@@ -225,9 +225,6 @@ export class CropSystem {
   private readonly scarecrow: InstancedKind[];
   private readonly sunflowerGlows: THREE.Sprite[][];
   private pending: PendingCrop[] = [];
-  private wiltUntil = 0;
-  /** planted crops dipping in the current wilt */
-  private wilting: Array<{ kind: InstancedKind; index: number }> = [];
   /** which field row each planted crop stands in (keyed by its event) */
   private readonly rowOf = new WeakMap<SproutEvent, number>();
   /** standing crops waiting for the tractor to cut them (see `harvestRow`) */
@@ -239,8 +236,6 @@ export class CropSystem {
    * came off it (never for a row that had none standing).
    */
   onHarvest: (row: number, crops: number) => void = () => {};
-  private readonly matrix = new THREE.Matrix4();
-  private readonly dipMatrix = new THREE.Matrix4();
 
   constructor(scene: THREE.Scene, glowMap: THREE.Texture) {
     const wheatMaterial = new THREE.MeshStandardMaterial({
@@ -409,26 +404,6 @@ export class CropSystem {
     this.pending = keep;
   }
 
-  /** Crows make the field flinch: the crops on `rows` (the recent rows the
-   *  flock sweeps) dip for a couple of seconds. */
-  wilt(t: number, rows: readonly number[]): void {
-    this.wiltUntil = t + 2;
-    const band = new Set(rows);
-    this.wilting = [];
-    for (const kind of this.allKinds()) {
-      for (let index = 0; index < kind.mesh.count; index++) {
-        const meta = kind.metaAt(index);
-        const row = meta ? this.rowOf.get(meta) : undefined;
-        if (row !== undefined && band.has(row)) this.wilting.push({ kind, index });
-      }
-    }
-  }
-
-  /** Number of planted crops in the current wilt (for tests). */
-  wiltingCount(): number {
-    return this.wilting.length;
-  }
-
   /** Reorg: remove crops (planted or still queued) from blocks at or above the fork. */
   clearAbove(forkHeight: number): void {
     this.pending = this.pending.filter((crop) => crop.event.height < forkHeight);
@@ -518,25 +493,7 @@ export class CropSystem {
   update(t: number, dt: number, tractor: Tractor): void {
     this.reap(tractor, t);
     this.release(tractor, t);
-    const remaining = Math.max(0, this.wiltUntil - t);
-    const dip =
-      remaining > 0 ? 1 - 0.22 * Math.min(1, remaining / 2) * Math.abs(Math.sin(remaining * 5)) : 1;
-    // While wilting, force a full recompose (a gust factor a hair under 1 —
-    // invisible — makes InstancedKind rewrite every live slot this frame, and
-    // the frame after the wilt ends restores them), then squash only the
-    // wilting crops toward their base.
-    const wilting = remaining > 0 && this.wilting.length > 0;
-    for (const kind of this.allKinds()) kind.update(t, wilting ? 1 - 1e-6 : 1);
-    if (wilting) {
-      this.dipMatrix.makeScale(1, dip, 1);
-      for (const { kind, index } of this.wilting) {
-        if (!kind.metaAt(index)) continue;
-        kind.mesh.getMatrixAt(index, this.matrix);
-        kind.mesh.setMatrixAt(index, this.matrix.multiply(this.dipMatrix));
-      }
-    } else if (remaining === 0) {
-      this.wilting = [];
-    }
+    for (const kind of this.allKinds()) kind.update(t, 1);
     for (const glows of this.sunflowerGlows) {
       for (const glow of glows) {
         if (glow.material.opacity > 0.12) {

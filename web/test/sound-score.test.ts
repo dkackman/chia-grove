@@ -8,7 +8,6 @@ import {
   MAX_NOTES_PER_BLOCK,
   NOTE_SPACING_S,
   type PaletteNotes,
-  reorgNote,
   Spreader,
   sproutNote,
 } from "../src/sound/score.js";
@@ -34,7 +33,6 @@ const P: PaletteNotes = {
   scale: { root: 220, steps: [0, 2, 4, 7, 9] },
   block: "bell",
   sprout: "pluck",
-  low: 55,
 };
 const semis = (freq: number) => Math.round(12 * Math.log2(freq / P.scale.root));
 
@@ -45,7 +43,7 @@ describe("LiveGate", () => {
     expect(gate.accept(sprout("xch"), NOW)).toBe(false);
     expect(gate.accept(block(NOW - 5), NOW)).toBe(true);
     expect(gate.accept(sprout("xch"), NOW)).toBe(true);
-    expect(gate.accept({ type: "reorg", forkHeight: 1 }, NOW)).toBe(true);
+    expect(gate.accept({ type: "reorg", forkHeight: 1 }, NOW)).toBe(false);
   });
   test("ambient, price and flags are never notes", () => {
     const gate = new LiveGate();
@@ -86,9 +84,6 @@ describe("notes", () => {
     expect(busy).toBeGreaterThan(quiet);
     expect(huge).toBeCloseTo(0.8);
     expect(blockNote(block(NOW), P).voice).toBe("bell");
-  });
-  test("a reorg is a low tone", () => {
-    expect(reorgNote(P).freq).toBe(55);
   });
 });
 

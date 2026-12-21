@@ -431,10 +431,6 @@ body {
   border-radius: 3px;
 }
 
-.sw-crow {
-  background: #23232c;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-}
 .sw-land {
   width: 4px;
   height: 13px;
@@ -466,10 +462,6 @@ body {
 .sw-suncycle {
   background: #fff4c2;
   box-shadow: 0 0 6px rgba(255, 244, 194, 0.8);
-}
-.sw-creeper {
-  background: #5bbb5b;
-  border: 1px solid rgba(0, 0, 0, 0.3);
 }
 
 #console {
@@ -681,9 +673,6 @@ body {
 .sw-breath {
   background: #ffe9c2;
   opacity: 0.7;
-}
-.sw-reorg {
-  background: #5a1f1f;
 }
 .sw-key {
   width: 22px;

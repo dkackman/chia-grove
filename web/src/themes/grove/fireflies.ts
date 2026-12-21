@@ -14,9 +14,6 @@ const DEFAULT_DIVERS = 50;
 export const MAX_DIVERS = 120;
 /** Fade rate (per second) for fireflies joining / leaving the visible swarm. */
 const FADE_PER_SECOND = 0.8;
-/** Reorg scatter: a burst of extra orbit speed that decays away. */
-const SCATTER_BOOST = 4;
-const SCATTER_DECAY = 1.5;
 
 /**
  * Dive pull envelope over a dive's progress p ∈ [0, 1]: eases in, holds at
@@ -73,8 +70,6 @@ export class FlySwarm {
   agitation = 1;
   /** time scale for all motion: 1 normally, small under reduced motion */
   motion = 1;
-  /** extra agitation after a reorg scatter, decaying to 0 */
-  private boost = 0;
   /** highest fly index + 1 with any brightness; the draw range */
   drawCount = 0;
   private readonly scratch: number[] = [];
@@ -131,21 +126,8 @@ export class FlySwarm {
     return n;
   }
 
-  /** Reorg: break off every dive (easing back out) and stir the swarm. */
-  scatter(t: number): void {
-    for (const fly of this.flies) {
-      if (Number.isNaN(fly.diveStart)) continue;
-      const p = (t - fly.diveStart) / DIVE_SECONDS;
-      // mirror into the out-phase at the same pull, so it eases home from here
-      if (p < 0.5) fly.diveStart = t - (1 - p) * DIVE_SECONDS;
-    }
-    this.boost = SCATTER_BOOST;
-  }
-
   update(t: number, dt: number): void {
     const m = this.motion;
-    this.boost = Math.max(0, this.boost - SCATTER_DECAY * dt);
-    const agitation = this.agitation + this.boost;
     const fadeStep = FADE_PER_SECOND * dt;
     let drawCount = 0;
     for (let i = 0; i < this.max; i++) {
@@ -160,7 +142,7 @@ export class FlySwarm {
       }
       drawCount = i + 1;
 
-      fly.angle += fly.speed * agitation * dt * m;
+      fly.angle += fly.speed * this.agitation * dt * m;
       const angle = fly.angle;
       let x = fly.cx + Math.cos(angle) * fly.orbitRadius;
       let z = fly.cz + Math.sin(angle * 0.8) * fly.orbitRadius;
@@ -234,10 +216,6 @@ export class Fireflies {
     }
     if (this.reducedMotion) return;
     this.swarm.diveTo(target, t, diversFor(included, this.swarm.visible));
-  }
-
-  scatter(t: number): void {
-    this.swarm.scatter(t);
   }
 
   update(t: number, dt: number): void {

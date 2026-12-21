@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { HELIX_RADIUS, PITCH, STEP_ANGLE, deathTime, helixAngle } from "./layout.js";
+import { HELIX_RADIUS, PITCH, STEP_ANGLE, helixAngle } from "./layout.js";
 import { FADE_GLSL, type SceneUniforms } from "./shading.js";
 
 /** Seconds for a new segment to grow from the previous crystal to the new one. */
@@ -9,8 +9,6 @@ export const INFUSE_SECONDS = 0.9;
 const BRAID_RADIUS = 0.3;
 /** Full twists per segment — must be a whole number so strands join seamlessly. */
 const TWIST = 1;
-/** Extra instances that carry burning reorged segments, so the replacement chain can reuse their slots at once. */
-const BURN_SLOTS = 24;
 /** `born` of an empty instance — the vertex shader collapses it off-screen. */
 const EMPTY = 1e9;
 
@@ -57,11 +55,11 @@ function strandGeometry(strand: number, offset: number, thickness: number): THRE
 
 const VERTEX = /* glsl */ `
 attribute float aStrand;
-attribute vec4 aSeg; // angle, y, born, dieAt
+attribute vec3 aSeg; // angle, y, born
 varying float vU;
 varying float vStrand;
 varying vec3 vWorld;
-varying vec2 vLife;
+varying float vBorn;
 vec3 rotY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c); }
 void main() {
   if (aSeg.z > 1.0e8) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -69,7 +67,7 @@ void main() {
   vU = uv.x;
   vStrand = aStrand;
   vWorld = world;
-  vLife = aSeg.zw;
+  vBorn = aSeg.z;
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
 `;
@@ -79,11 +77,11 @@ uniform float uTime;
 varying float vU;
 varying float vStrand;
 varying vec3 vWorld;
-varying vec2 vLife;
+varying float vBorn;
 ${FADE_GLSL}
 void main() {
   // the segment grows from the previous crystal to the new one as the block is infused
-  float reveal = clamp((uTime - vLife.x) / ${INFUSE_SECONDS.toFixed(2)}, 0.0, 1.0);
+  float reveal = clamp((uTime - vBorn) / ${INFUSE_SECONDS.toFixed(2)}, 0.0, 1.0);
   if (vU > reveal) discard;
 
   vec3 col;
@@ -99,11 +97,6 @@ void main() {
   float front = (1.0 - step(1.0, reveal)) * smoothstep(reveal - 0.14, reveal, vU);
   col = col * body + vec3(1.0, 1.0, 0.9) * front * 3.5;
 
-  // a reorged segment flashes ember-red and burns out
-  if (vLife.y > 0.0) {
-    float k = clamp((uTime - vLife.y) / 1.2, 0.0, 1.0);
-    col = mix(col, vec3(1.6, 0.35, 0.15), 1.0 - k) * (1.0 - k);
-  }
   float near = smoothstep(2.0, 9.0, length(cameraPosition - vWorld));
   gl_FragColor = vec4(col * visibility(vWorld) * near, 1.0);
 }
@@ -122,7 +115,6 @@ export class Thread {
   private readonly material: THREE.ShaderMaterial;
   /** block seq held by each instance slot (−1 = empty) */
   private readonly seqs: Int32Array;
-  private nextBurn = 0;
 
   constructor(
     scene: THREE.Scene,
@@ -140,10 +132,10 @@ export class Thread {
     this.geometry.setAttribute("position", base.getAttribute("position"));
     this.geometry.setAttribute("uv", base.getAttribute("uv"));
     this.geometry.setAttribute("aStrand", base.getAttribute("aStrand"));
-    // [0, cap) live segments by seq; [cap, cap + BURN_SLOTS) reorg embers
-    const segs = new Float32Array((cap + BURN_SLOTS) * 4);
-    for (let i = 0; i < cap + BURN_SLOTS; i++) segs[i * 4 + 2] = EMPTY;
-    this.aSeg = new THREE.InstancedBufferAttribute(segs, 4);
+    // live segments by seq
+    const segs = new Float32Array(cap * 3);
+    for (let i = 0; i < cap; i++) segs[i * 3 + 2] = EMPTY;
+    this.aSeg = new THREE.InstancedBufferAttribute(segs, 3);
     this.aSeg.setUsage(THREE.DynamicDrawUsage);
     this.geometry.setAttribute("aSeg", this.aSeg);
     this.geometry.instanceCount = 0;
@@ -166,28 +158,19 @@ export class Thread {
   add(seq: number, t: number): void {
     const i = ((seq % this.cap) + this.cap) % this.cap;
     this.seqs[i] = seq;
-    this.aSeg.setXYZW(i, helixAngle(seq), seq * PITCH, t, 0);
+    this.aSeg.setXYZ(i, helixAngle(seq), seq * PITCH, t);
     this.upload(i);
     this.geometry.instanceCount = Math.max(this.geometry.instanceCount, i + 1);
   }
 
-  /**
-   * Burn out every segment at or after `fromSeq` (reorg). Each burning segment
-   * moves to an ember slot so the replacement block, which reuses the same seq,
-   * can grow in its old slot without cutting the burn short.
-   */
-  burn(fromSeq: number, t: number): void {
+  /** Reorg: clear every segment at or after `fromSeq`; the replacements regrow them. */
+  remove(fromSeq: number): void {
     for (let i = 0; i < this.cap; i++) {
       if (this.seqs[i] < fromSeq) continue;
-      const j = this.cap + this.nextBurn;
-      this.nextBurn = (this.nextBurn + 1) % BURN_SLOTS;
-      this.aSeg.setXYZW(j, this.aSeg.getX(i), this.aSeg.getY(i), this.aSeg.getZ(i), deathTime(t));
-      this.upload(j);
       this.seqs[i] = -1;
       this.aSeg.setZ(i, EMPTY);
       this.upload(i);
     }
-    this.geometry.instanceCount = this.cap + BURN_SLOTS;
   }
 
   update(t: number): void {
@@ -195,7 +178,7 @@ export class Thread {
   }
 
   private upload(i: number): void {
-    this.aSeg.addUpdateRange(i * 4, 4);
+    this.aSeg.addUpdateRange(i * 3, 3);
     this.aSeg.needsUpdate = true;
   }
 }

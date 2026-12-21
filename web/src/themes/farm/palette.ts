@@ -19,7 +19,6 @@ export const FARM = {
   sunflowerPetal: 0xffc93c,
   scarecrow: 0xa88a5c,
   chicken: 0xfff4e0,
-  crow: 0x23232c,
   sun: 0xffeab8,
   barn: 0xa63d2f,
   barnRoof: 0x5e2a20,

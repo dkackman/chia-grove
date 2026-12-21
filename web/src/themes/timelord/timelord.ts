@@ -329,7 +329,7 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
       .sort((a, b) => a.seq - b.seq);
     if (doomed.length === 0) return;
     const firstSeq = doomed[0].seq;
-    thread.burn(firstSeq, t);
+    thread.remove(firstSeq);
     crystals.kill((m) => m.height >= forkHeight, t);
     for (const o of [coins, gems, halos]) o.kill((m) => m.height >= forkHeight, t);
     cards.clearAbove(forkHeight, t);
@@ -338,7 +338,6 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
       blocks.delete(rec.seq);
       seqByHeight.delete(rec.height);
     }
-    for (const rec of doomed.slice(-6)) fx.flare(rec.pos, 0xff5a2a, 5, t, 1.4);
     headSeq = firstSeq - 1;
     const head = blocks.get(headSeq);
     if (head) shared.uHeadPos.value.set(head.pos.x, head.pos.y, head.pos.z);

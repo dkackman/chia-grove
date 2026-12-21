@@ -11,15 +11,7 @@ import {
 } from "./nature.js";
 import { SoundEngine, FADE_OUT_S } from "./engine.js";
 import { paletteFor, type Palette } from "./palettes.js";
-import {
-  bedLevel,
-  blockNote,
-  LiveGate,
-  reorgNote,
-  Spreader,
-  sproutNote,
-  type Note,
-} from "./score.js";
+import { bedLevel, blockNote, LiveGate, Spreader, sproutNote, type Note } from "./score.js";
 
 /**
  * The opt-in soundscape: feed events in, notes out through the theme's
@@ -144,8 +136,6 @@ export class Soundscape {
       blockStart = true;
     } else if (e.type === "sprout") {
       notes = sproutNote(e, this.palette);
-    } else if (e.type === "reorg") {
-      notes = [reorgNote(this.palette)];
     } else {
       return;
     }

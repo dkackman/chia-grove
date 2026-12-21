@@ -160,7 +160,7 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
         onAmbientExtra(event.mempoolSize, event.mempoolCost);
         break;
       case "reorg": {
-        // ember ripple from the newest surviving block (the fork point)
+        // the lantern goes back to the newest surviving block
         focus.cancelIfAtOrAbove(event.forkHeight);
         slots.rewind(event.forkHeight);
         const slot = slots.current();
@@ -171,7 +171,6 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
           currentBlockPos = blockPosition(0);
           lantern.hide();
         }
-        ground.ripple(currentBlockPos.x, currentBlockPos.z, 1);
         onReorgExtra(event.forkHeight);
         break;
       }

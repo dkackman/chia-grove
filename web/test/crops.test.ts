@@ -166,39 +166,6 @@ test("sunflower glows stay hidden until their sunflower is planted", () => {
   expect(glows()).toBe(1);
 });
 
-test("a wilt dips only the crops on the recent rows", () => {
-  const scene = new THREE.Scene();
-  const tractor = new Tractor(scene);
-  const crops = new CropSystem(scene, new THREE.Texture());
-  tractor.startRow(9, 0);
-  crops.plant(sprout("cat", "00000001" + "00".repeat(28), 10), 0, 0); // old row
-  crops.plant(sprout("cat", "00000002" + "00".repeat(28), 17), 7, 0); // recent row
-  crops.update(0.01, 0.01, tractor);
-  crops.update(5, 0.1, tractor); // fully grown
-  crops.wilt(5, [8, 7, 6]);
-  expect(crops.wiltingCount()).toBe(1);
-
-  const heightOf = (h: number): number => {
-    for (const mesh of crops.pickables()) {
-      const m = mesh as THREE.InstancedMesh;
-      for (let i = 0; i < m.count; i++) {
-        if (crops.metaFor(mesh, i)?.height === h) {
-          const matrix = new THREE.Matrix4();
-          m.getMatrixAt(i, matrix);
-          return new THREE.Vector3().setFromMatrixColumn(matrix, 1).length();
-        }
-      }
-    }
-    return NaN;
-  };
-  const before = [heightOf(10), heightOf(17)];
-  crops.update(5.3, 0.1, tractor);
-  expect(heightOf(10)).toBeCloseTo(before[0], 5); // old row untouched
-  expect(heightOf(17)).toBeLessThan(before[1]); // recent row dips
-  crops.update(8, 0.1, tractor); // wilt over: restored
-  expect(heightOf(17)).toBeCloseTo(before[1], 5);
-});
-
 test("crops on older rows plant immediately", () => {
   const scene = new THREE.Scene();
   const tractor = new Tractor(scene);

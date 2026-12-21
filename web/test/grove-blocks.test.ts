@@ -7,7 +7,6 @@ import {
   LANTERN_FRESH,
 } from "../src/themes/grove/lantern.js";
 import { NetspaceTrend, MOON_MAX, MOON_MIN, MOON_REST } from "../src/themes/grove/sky.js";
-import { RipplePool } from "../src/themes/grove/ground.js";
 
 test("isReplayed: old blocks are history, fresh ones are live", () => {
   const now = 1_700_000_000;
@@ -78,14 +77,6 @@ test("NetspaceTrend: steady netspace rests; growth waxes and decline wanes, clam
   const zero = new NetspaceTrend();
   expect(zero.update(0, 0)).toBe(MOON_REST);
   expect(MOON_MAX).toBeGreaterThan(MOON_REST);
-});
-
-test("RipplePool stores a per-ripple tint", () => {
-  const pool = new RipplePool(2, 1);
-  pool.spawn(0, 0);
-  pool.spawn(1, 1, 1);
-  expect(pool.data[3]).toBe(0);
-  expect(pool.data[7]).toBe(1);
 });
 
 test("the lantern's flame is over-bright on a fresh block and an ember after a long wait", () => {

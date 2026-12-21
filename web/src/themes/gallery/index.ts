@@ -12,7 +12,6 @@ export const gallery: Visualization = {
     ["sw-canvas", "permanent collection — recent NFTs, hung first"],
     ["sw-spotlight", "light warmth — netspace"],
     ["sw-breath", "light pulse — new block"],
-    ["sw-reorg", "pieces removed — reorg"],
     ["sw-key", coarsePointer ? "swipe ← → — browse pieces" : "← → keys — browse pieces"],
   ],
   start: (canvas, feed) => startGallery(canvas, feed),

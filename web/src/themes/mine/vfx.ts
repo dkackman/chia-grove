@@ -7,7 +7,6 @@ import { WATER_LEVEL } from "./water.js";
 
 const BEACON_CAP = 12;
 const TORCH_CAP = 60;
-const BURST_N = 80;
 /** Re-place the torch ring only once the island has outgrown it by this much. */
 const RING_STEP = 0.25;
 const CURSOR_REST = 0.14; // build-cursor opacity between spends
@@ -90,9 +89,6 @@ export class Vfx {
   private readonly flames: THREE.Sprite[];
   private litCount = 0;
   private ringRadius = -1;
-  private readonly burst: THREE.Points;
-  private readonly burstVel: Float32Array;
-  private burstStart = -1;
   // build cursor: the outline + faint fill of the cell being built, flashing on
   // each XCH spend so lapped (already green) cells still respond
   private readonly cursor = new THREE.Group();
@@ -172,31 +168,6 @@ export class Vfx {
       this.flames.push(flame);
     }
     this.setIslandRadius(torchRadius(1));
-
-    // creeper burst (reorg)
-    const pos = new Float32Array(BURST_N * 3);
-    this.burstVel = new Float32Array(BURST_N * 3);
-    const dir = new THREE.Vector3();
-    for (let i = 0; i < BURST_N; i++) {
-      dir.randomDirection();
-      this.burstVel[i * 3] = dir.x * 6;
-      this.burstVel[i * 3 + 1] = Math.abs(dir.y) * 6 + 2;
-      this.burstVel[i * 3 + 2] = dir.z * 6;
-    }
-    const bg = new THREE.BufferGeometry();
-    bg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    this.burst = new THREE.Points(
-      bg,
-      new THREE.PointsMaterial({
-        color: 0x5bbb5b,
-        size: 0.5,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      })
-    );
-    this.burst.visible = false;
-    scene.add(this.burst);
 
     // build cursor: geometry is rewritten per cell by setCursor (buffers sized
     // for the largest cell, so no allocation after construction)
@@ -309,15 +280,6 @@ export class Vfx {
     this.pulseAt = t;
   }
 
-  /** Reorg → a creeper detonation at the affected chunk. */
-  creeper(at: XZ, t: number): void {
-    const p = this.burst.geometry.getAttribute("position") as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) p.setXYZ(i, at.x, 1, at.z);
-    p.needsUpdate = true;
-    this.burst.visible = true;
-    this.burstStart = t;
-  }
-
   update(dt: number, t: number): void {
     for (const b of this.beacons) {
       if (!b.active) continue;
@@ -344,24 +306,6 @@ export class Vfx {
       const op = cursorOpacity(t - this.pulseAt);
       (this.cursorMats[0] as THREE.LineBasicMaterial).opacity = op;
       (this.cursorMats[1] as THREE.MeshBasicMaterial).opacity = op * 0.4;
-    }
-    if (this.burstStart >= 0) {
-      const age = t - this.burstStart;
-      const p = this.burst.geometry.getAttribute("position") as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        p.setXYZ(
-          i,
-          p.getX(i) + this.burstVel[i * 3] * dt,
-          Math.max(0, p.getY(i) + (this.burstVel[i * 3 + 1] - age * 9) * dt),
-          p.getZ(i) + this.burstVel[i * 3 + 2] * dt
-        );
-      }
-      p.needsUpdate = true;
-      (this.burst.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - age / 0.8);
-      if (age > 0.8) {
-        this.burst.visible = false;
-        this.burstStart = -1;
-      }
     }
   }
 }

@@ -20,10 +20,9 @@ import { createPond } from "./pond.js";
 import { createFarmSky } from "./sky.js";
 import { createTerrain } from "./terrain.js";
 import { chaseCount, Chickens } from "./chickens.js";
-import { Crows } from "./crows.js";
 import { Turbines } from "./turbines.js";
 import { applyCloudShadows } from "./clouds.js";
-import { blockAgeSeconds, contiguousBand, isReplayBlock, RowPlanner } from "./rows.js";
+import { blockAgeSeconds, isReplayBlock, RowPlanner } from "./rows.js";
 import { FocusFlag } from "./focus-flag.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
 import { noteBeat, noteFocus } from "../shared/test-hook.js";
@@ -51,7 +50,6 @@ export const farm: Visualization = {
     ["sw-tractor", "tractor pass — new block"],
     ["sw-bale", "bale — a harvested block (bigger = more spends)"],
     ["sw-trade", "coral wheat or gourd — a spend that settled an offer"],
-    ["sw-crow", "crows — reorg"],
   ],
   start(canvas, feed) {
     const loop = createRenderLoop(canvas);
@@ -127,7 +125,6 @@ export const farm: Visualization = {
       rain.setReducedMotion(reduced);
     });
     const chickens = new Chickens(scene, reducedMotion ? 40 : 120);
-    const crows = new Crows(scene, reducedMotion ? 10 : 24);
     const turbines = new Turbines(scene, reducedMotion);
     // pollen drifting in the sun, centred over the rows — atmosphere only
     const motes = new Motes(scene, {
@@ -213,22 +210,12 @@ export const farm: Visualization = {
           chickens.setMempool(event.mempoolSize);
           weather.onAmbient(event.mempoolFees, event.mempoolCost);
           break;
-        case "reorg": {
+        case "reorg":
           // rewind so the replacement blocks re-plow the invalidated rows
           focus.cancelIfAtOrAbove(event.forkHeight);
-          const removed = rows.rewind(event.forkHeight);
+          rows.rewind(event.forkHeight);
           crops.clearAbove(event.forkHeight);
-          const recent = rows.recentRows(6);
-          // sweep the crows over the invalidated rows and the recent ones
-          // beside them (never across the wrap from row 0 to the far end)
-          const band = contiguousBand([...removed, ...recent]);
-          if (band.length > 0) {
-            const zs = band.map(rowZ);
-            crows.fly(Math.min(...zs) - 0.4, Math.max(...zs) + 0.4, clockT);
-          }
-          crops.wilt(clockT, recent);
           break;
-        }
       }
     });
     feed.onStatus((status) => sky.setSignalLost(status === "stale"));
@@ -280,7 +267,6 @@ export const farm: Visualization = {
       crops.update(t, dt, tractor);
       bales.update(t);
       chickens.update(t, dt, tractor.position(t));
-      crows.update(t);
       turbines.update(t, dt);
       motes.update(t, dt);
       focusFlag.update(focus.level(t), t, reducedMotion);
