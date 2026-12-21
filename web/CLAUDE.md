@@ -251,7 +251,7 @@ An opt-in soundscape on the Web Audio API: each theme plays short recorded or co
   - `SceneScore` turns events into `Trigger`s (clip, time, gain, rate, pan). At most `PER_BLOCK` (4) sprout calls per block, `MIN_GAP_S` apart within `BLOCK_WINDOW_S`, so a big block is a few calls, not a chorus. A scene can override both (`perBlock`, `minGapS`): board's flaps are meant to clatter.
   - Calls vary ±10% in pitch, except `tuned` clips (piano, space tones), which would go off key.
   - Phases: only farm has two; `dayAmount(hour)` crossfades them (dawn 4.5–6.5, dusk 18.5–20.5) from the visitor's hour (`?hour=` overrides). Every other scene is `clock: "night"`: just its `night` phase.
-- **The scenes:** farm has birds by day, crickets and poorwill by night. Grove has crickets, treefrogs and an owl. Gallery is a muffled cocktail party with glasses and ice. Mine is sparse original piano phrases with long silences, cave drips and a pick (rain in weather). Board is split-flap clatter over a faint bus station. Timelord is a low drone with far-off tones.
+- **The scenes:** farm has birds by day, crickets and poorwill by night. Grove has crickets, treefrogs and an owl. Gallery is a muffled cocktail party with clinking glasses, half as loud as the rest. Mine is sparse original piano phrases with long silences, cave drips and a pick (rain in weather). Board is split-flap clatter over a faint bus station. Timelord is a low drone with far-off tones.
 - **`sound/score.ts`** `LiveGate`: a block under 120 s old is heard, the same rule as the themes' own live gate, so the snapshot drain is silent and replay is heard. Sprouts follow their block; a reorg makes no sound.
 - **`sound/engine.ts`** `SoundEngine`:
   - works on any `BaseAudioContext`, with every time relative to `ctx.currentTime` (no timers), so `?soundcheck=1` renders the same code offline
@@ -262,7 +262,7 @@ An opt-in soundscape on the Web Audio API: each theme plays short recorded or co
 - **A hidden tab keeps playing:** hearing the chain while looking elsewhere is the point.
 - **Clips** live in `web/public/sounds/` (mono 80 kbps MP3, ~4 MB in all; a scene loads only its own, on first start). Sources and licences are in its `CREDITS.md`: National Park Service (public domain), Freesound (CC0 only), and our own. `web/scripts/build-sounds.sh [nature|scenes]` downloads and rebuilds them with ffmpeg: one-shots to −20 LUFS, knocks too short to measure to a −6 dB peak, loops (`*-loop.mp3`) to −24 LUFS with a 1.5 s crossfaded seam. `web/scripts/compose-sounds.mjs` composes mine's piano (from single recorded notes) and timelord's space.
 
-Tests: unit tests use a fake `BaseAudioContext` (`web/test/fake-audio.ts`). `e2e/sound.spec.ts` counts notes (`window.__groveSound.notes`), not voices, because CI has no audio device. It also renders a busy minute of every scene through `?soundcheck=1` (`sound/level-check.ts`, its own chunk), measured before the compressor: each peak must be under −1 dBFS and the RMS spread across scenes at most 6 dB.
+Tests: unit tests use a fake `BaseAudioContext` (`web/test/fake-audio.ts`). `e2e/sound.spec.ts` counts notes (`window.__groveSound.notes`), not voices, because CI has no audio device. It also renders a busy minute of every scene through `?soundcheck=1` (`sound/level-check.ts`, its own chunk), measured before the compressor: each peak must be under −1 dBFS and the RMS spread across scenes at most 6 dB (gallery is allowed 6 dB more: it is quiet on purpose).
 
 ## Conditions (weather and day/night)
 

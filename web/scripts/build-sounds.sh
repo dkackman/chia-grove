@@ -108,7 +108,6 @@ scenes() {
     dinner 72848 849692
     clink 771254 3316599
     toast 458408 9159316
-    ice 563285 12265588
     pour 757258 10938187
     cork 392624 5440319
     pick 855629 5287430
@@ -135,12 +134,10 @@ END
   # gallery: two crowds, muffled as through a doorway, and the drinks
   loop "$SRC/party.mp3" party-loop "highpass=f=90,lowpass=f=900,lowpass=f=1800"
   loop "$SRC/dinner.mp3" dinner-loop "$(span 1 36),highpass=f=90,lowpass=f=900,lowpass=f=1800"
-  oneshot "$SRC/clink.mp3" glass-clink "$(span 0.6 2.6),highpass=f=250"
+  oneshot "$SRC/clink.mp3" glass-clink-1 "$(span 0.6 2.6),highpass=f=250"
+  oneshot "$SRC/toast.mp3" glass-clink-2 "$(span 1.55 2.67),highpass=f=250,lowpass=f=5000"
+  oneshot "$SRC/toast.mp3" glass-clink-3 "$(span 2.68 3.32),highpass=f=250,lowpass=f=5000"
   oneshot "$SRC/toast.mp3" glass-toast "$(span 0 1.5)"
-  dry="highpass=f=400,highpass=f=400"
-  oneshot "$SRC/ice.mp3" ice-1 "$dry,$(span 3.2 4.7)"
-  oneshot "$SRC/ice.mp3" ice-2 "$dry,$(span 5.1 6.15)"
-  oneshot "$SRC/ice.mp3" ice-3 "$dry,$(span 6.2 7.6)"
   oneshot "$SRC/pour.mp3" wine-pour "highpass=f=200,$(span 3.6 8.7)"
   hit "$SRC/cork.mp3" cork 0.1 0.66 "highpass=f=80"
 

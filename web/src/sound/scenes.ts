@@ -98,7 +98,7 @@ const FREESOUND = {
 const PIANO = ["piano-1", "piano-2", "piano-3", "piano-4", "piano-5"];
 const CHIMES = ["space-chime-1", "space-chime-2", "space-chime-3", "space-chime-4"];
 const FLAPS = ["flap-1", "flap-2", "flap-3", "flap-4"];
-const ICE = ["ice-1", "ice-2", "ice-3"];
+const CLINKS = ["glass-clink-1", "glass-clink-2", "glass-clink-3"];
 const PICKS = ["pick-1", "pick-2", "pick-3"];
 
 // Farm by day: songbirds come and go; a block is the hens; spends are short
@@ -174,29 +174,31 @@ export const SCENE_SOUNDS: Record<string, SceneSound> = {
     credits: [NPS],
   },
   // A cocktail party heard from the next room: two muffled crowds (loops of
-  // different lengths, so the mix never repeats) and the drinks.
+  // different lengths, so the mix never repeats) and the drinks. Quieter than the
+  // other scenes on purpose.
   gallery: {
     clock: "night",
     night: {
       beds: [
-        { clip: "party-loop", gain: 0.5 },
-        { clip: "dinner-loop", gain: 0.3 },
+        { clip: "party-loop", gain: 0.25 },
+        { clip: "dinner-loop", gain: 0.15 },
       ],
       ambient: [
-        { clips: ["glass-clink", ...ICE], gain: 0.22, everyS: [6, 16] },
-        { clips: ["wine-pour"], gain: 0.2, everyS: [40, 90] },
+        { clips: CLINKS, gain: 0.11, everyS: [6, 16] },
+        { clips: ["wine-pour"], gain: 0.1, everyS: [40, 90] },
       ],
-      block: { clips: ["glass-toast"], gain: 0.35 },
+      block: { clips: ["glass-toast"], gain: 0.18 },
       sprouts: {
-        xch: ICE,
-        cat: ICE,
-        did: ["glass-clink"],
-        nft: ["glass-clink"],
+        xch: CLINKS,
+        cat: CLINKS,
+        did: CLINKS,
+        nft: CLINKS,
         mint: ["cork"],
       },
-      sproutGain: 0.25,
+      sproutGain: 0.12,
     },
     room: { reverbS: 2.6, wet: 0.35 },
+    perBlock: 2,
     credits: [FREESOUND],
   },
   // An original piano in a cave: short phrases with long silences between
