@@ -13,7 +13,7 @@ export const MAX_VOICES = 32;
 export const FADE_OUT_S = 0.3;
 /** Master level when on. */
 const MASTER = 0.7;
-/** A recorded clip's gain at trigger gain 1 (clips are normalized to -20 LUFS). */
+/** A recorded clip's gain at trigger gain 1 (clips are at -20 LUFS, short knocks at a -6 dB peak). */
 const CLIP_GAIN = 1.1;
 /** A looping bed's gain at bed gain 1. */
 const LOOP_GAIN = 1.1;

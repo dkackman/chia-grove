@@ -58,6 +58,10 @@ describe("SoundEngine", () => {
     e.setLoops(new Map([["bed", 0.2]]), buffers);
     expect(sources(ctx)).toHaveLength(1);
     expect(sources(ctx)[0].loop).toBe(true);
+    const { gain } = sources(ctx)[0].out[0] as FakeNode & { gain: FakeParam };
+    const targets = gain.calls.filter((c) => c[0] === "target").map((c) => c[1]);
+    expect(targets).toHaveLength(2);
+    expect(targets[1] / targets[0]).toBeCloseTo(0.5);
   });
 
   test("the compressor is optional (the level check measures without it)", () => {

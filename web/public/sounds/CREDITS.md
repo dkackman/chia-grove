@@ -2,7 +2,7 @@
 
 `web/scripts/build-sounds.sh` rebuilds this folder. It trims the recordings,
 makes them mono, sets their loudness, filters some, and fades them (loops are
-crossfaded at the seam).
+crossfaded at the seam, but timelord's fade to silence).
 
 ## Farm and grove
 

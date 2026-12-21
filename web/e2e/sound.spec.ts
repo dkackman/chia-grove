@@ -23,6 +23,10 @@ test("sound levels: no scene clips, and none is far louder than another", async 
   for (const id of THEME_IDS) expect(levels[id].peakDb, `${id} peak`).toBeLessThan(-1);
   const rms = THEME_IDS.map((id) => levels[id].rmsDb + (QUIETER[id] ?? 0));
   expect(Math.max(...rms) - Math.min(...rms), "RMS spread across scenes").toBeLessThanOrEqual(6);
+  const others = THEME_IDS.filter((id) => !QUIETER[id]).map((id) => levels[id].rmsDb);
+  for (const id of Object.keys(QUIETER)) {
+    expect(levels[id].rmsDb, `${id} is the quieter one`).toBeLessThan(Math.min(...others) - 3);
+  }
   for (const id of THEME_IDS) expect(levels[id].rmsDb, `${id} is audible`).toBeGreaterThan(-40);
 });
 

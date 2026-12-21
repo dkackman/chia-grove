@@ -49,7 +49,7 @@ export class WeatherEase {
 }
 
 /** Rain begins at this weather level and is at full strength by RAIN_FULL. */
-export const RAIN_START = 0.5;
+const RAIN_START = 0.5;
 export const RAIN_FULL = 0.9;
 
 export function rainAmount(weather: number): number {

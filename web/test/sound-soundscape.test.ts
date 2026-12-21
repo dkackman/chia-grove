@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { GroveEvent } from "@grove/shared";
 import { Soundscape, SOUND_KEY } from "../src/sound/soundscape.js";
-import { FakeContext } from "./fake-audio.js";
+import { FakeContext, type FakeNode, type FakeParam, FakeSource } from "./fake-audio.js";
 
 const NOW = 1_800_000_000;
 const block = (timestamp: number): GroveEvent => ({
@@ -188,5 +188,46 @@ test("calls of its own wait for the clips, so mine's first phrase isn't spent in
   load();
   await vi.advanceTimersByTimeAsync(1000);
   expect(sound.notes).toBeGreaterThan(0);
+  vi.unstubAllGlobals();
+});
+
+test("clips really start: beds, calls and rain, and none into a frozen clock", async () => {
+  vi.stubGlobal("fetch", async () => new Response(new ArrayBuffer(1)));
+  const { sound, contexts } = setup({ theme: "mine" });
+  sound.toggle();
+  const ctx = contexts[0];
+  const started = (loop: boolean) =>
+    ctx.nodes.filter(
+      (n): n is FakeSource => n instanceof FakeSource && n.loop === loop && n.startAt !== null
+    );
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(started(true)).toHaveLength(0); // mine's only bed is its rain
+  expect(started(false).length).toBeGreaterThan(0); // the piano and a drip
+
+  sound.handle({
+    type: "ambient",
+    peakHeight: 1,
+    mempoolSize: 1,
+    mempoolCost: "1000000",
+    mempoolFees: "100000000",
+    netspace: "1",
+  });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(started(true)).toHaveLength(1);
+
+  const calls = started(false).length;
+  sound.handle(block(NOW - 5));
+  sound.handle(sprout);
+  expect(started(false)).toHaveLength(calls + 2);
+  for (const s of [...started(true), ...started(false)]) {
+    const gain = s.out[0] as FakeNode & { gain: FakeParam };
+    const target = gain.gain.calls.filter((c) => c[0] === "target").at(-1)?.[1];
+    expect(target ?? gain.gain.value).toBeGreaterThan(0);
+  }
+
+  const { notes } = sound;
+  ctx.state = "suspended";
+  sound.handle(block(NOW - 5));
+  expect(sound.notes).toBe(notes);
   vi.unstubAllGlobals();
 });
