@@ -161,7 +161,7 @@ const REDUCED_IDLE = 0.15;
 /**
  * The wind farm on the horizon. Scenery: the rotors turn on their own, and a new
  * block sends a gust sweeping across them downwind, so the ridgeline ripples
- * with the chain without claiming a legend row.
+ * with the chain without claiming a tag.
  */
 export class Turbines {
   private readonly specs: TurbineSpec[];

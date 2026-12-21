@@ -207,77 +207,261 @@ body {
   word-break: break-all;
 }
 
-#legend {
+/* the scene bar: which scene, and the small tools beside it */
+#bar {
   position: fixed;
-  top: 14px;
-  left: 16px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(4, 17, 10, 0.78);
-  border: 1px solid rgba(61, 220, 132, 0.2);
-  backdrop-filter: blur(6px);
+  top: 12px;
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font:
-    12px/1.7 ui-monospace,
+    12px/1.5 ui-monospace,
     monospace;
   color: #b9ffd9;
 }
-
-#legend.collapsed {
-  padding: 4px 10px;
+#bar[hidden] {
+  display: none;
 }
-
-#legend-toggle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  background: none;
-  border: none;
-  padding: 0;
+#bar button {
   font: inherit;
   color: #eafff2;
-  text-align: left;
-  letter-spacing: 0.08em;
+  background: none;
+  border: none;
   cursor: pointer;
 }
-
-#legend ul {
-  list-style: none;
-  margin-top: 6px;
+#bar-scenes,
+#bar-tools {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border-radius: 16px;
+  background: rgba(4, 17, 10, 0.78);
+  border: 1px solid rgba(61, 220, 132, 0.3);
+  backdrop-filter: blur(6px);
 }
-
-#legend-credit,
-#legend-sound-credit {
-  margin-top: 6px;
-  font-size: 11px;
-  color: rgba(185, 255, 217, 0.6);
+#bar-tools {
+  opacity: 0.6;
+  transition: opacity 160ms;
 }
-#legend-credit a,
-#legend-sound-credit a {
+#bar-tools:hover,
+#bar-tools:focus-within,
+#bar-tools:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+#bar-scenes > button,
+#bar-tools > button {
+  height: 100%;
+  min-width: 32px;
+  padding: 0 8px;
+  border-radius: 16px;
+  white-space: nowrap;
+}
+#bar-prev,
+#bar-next {
+  font-size: 18px;
+  line-height: 1;
+}
+#bar-scene {
+  letter-spacing: 0.06em;
+}
+#bar-scenes > button:hover,
+#bar-tools > button:hover,
+#bar [aria-expanded="true"] {
+  background: rgba(61, 220, 132, 0.2);
+}
+#bar #bar-sound[aria-pressed="true"] {
   color: #5ef0a0;
 }
-#legend-share,
-#legend-replay,
-#legend-sound {
-  margin-top: 10px;
+#bar-sound[aria-pressed="false"] {
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+#bar-nudge {
+  color: #eafff2;
+  text-shadow: 0 1px 4px #000;
+  white-space: nowrap;
+}
+#bar.pulse #bar-scenes {
+  animation: bar-pulse 1.4s ease-in-out 3;
+}
+@keyframes bar-pulse {
+  50% {
+    border-color: #5ef0a0;
+    box-shadow: 0 0 16px rgba(94, 240, 160, 0.75);
+  }
+}
+/* the guide: labels on the things in the scene */
+#guide {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+#guide svg {
+  position: absolute;
   width: 100%;
+  height: 100%;
 }
-#legend-replay,
-#legend-sound {
-  margin-top: 6px;
+#guide line {
+  stroke: rgba(234, 255, 242, 0.75);
+  stroke-width: 1;
 }
-#legend-tip {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(61, 220, 132, 0.2);
+#guide circle {
+  fill: #eafff2;
+}
+.guide-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: rgba(4, 17, 10, 0.82);
+  border: 1px solid rgba(94, 240, 160, 0.4);
+  white-space: nowrap;
+  color: #b9ffd9;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+.guide-tag b {
+  color: #fff;
+  font-weight: 600;
+}
+.guide-tag,
+#guide line,
+#guide circle {
+  opacity: 0;
+  transition: opacity 350ms;
+}
+.guide-tag.on,
+#guide line.on,
+#guide circle.on {
+  opacity: 1;
+}
+#guide-strip {
+  position: fixed;
+  z-index: 1;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(720px, calc(100vw - 32px));
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgba(4, 17, 10, 0.82);
+  color: rgba(185, 255, 217, 0.85);
+  text-align: center;
+  pointer-events: none;
+  font:
+    11px/1.6 ui-monospace,
+    monospace;
+}
+#guide-strip[hidden] {
+  display: none;
+}
+/* clear of the replay and moment pills, which share the bottom centre */
+body:has(#replay:not([hidden])) #guide-strip,
+body:has(#moment:not([hidden])) #guide-strip {
+  bottom: 100px;
+}
+@media (max-width: 640px) {
+  #guide-strip {
+    bottom: 46px;
+  }
+  body:has(#replay:not([hidden])) #guide-strip,
+  body:has(#moment:not([hidden])) #guide-strip {
+    bottom: 176px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-tag,
+  #guide line,
+  #guide circle {
+    transition: none;
+  }
+}
+#bar-panel {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 72px);
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(4, 17, 10, 0.92);
+  border: 1px solid rgba(61, 220, 132, 0.25);
+}
+#bar-panel[hidden] {
+  display: none;
+}
+.scene-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 190px);
+  gap: 8px;
+}
+#bar .scene-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+#bar .scene-choice:hover {
+  background: rgba(61, 220, 132, 0.16);
+}
+#bar .scene-choice[aria-current="true"] {
+  border-color: rgba(94, 240, 160, 0.7);
+}
+.scene-choice img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+  border-radius: 5px;
+  background: #0b1a12;
+}
+.scene-choice .blurb {
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(185, 255, 217, 0.7);
+}
+.bar-list {
+  list-style: none;
+}
+.bar-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.7;
+}
+.bar-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 210px;
+}
+.bar-credit {
+  font-size: 11px;
+  color: rgba(185, 255, 217, 0.65);
+}
+.bar-credit a {
+  color: #5ef0a0;
+}
+#menu-tip {
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(61, 220, 132, 0.2);
 }
 
-#legend-share,
-#legend-replay,
-#legend-sound,
-#replay-skip,
-#legend-tip-open {
+.bar-menu button,
+#replay-skip {
   background: rgba(61, 220, 132, 0.12);
   border: 1px solid rgba(61, 220, 132, 0.35);
   border-radius: 4px;
@@ -286,40 +470,54 @@ body {
   color: #eafff2;
   cursor: pointer;
 }
-
-#legend-share:hover,
-#legend-replay:hover,
-#legend-sound:hover,
-#replay-skip:hover,
-#legend-tip-open:hover:not(:disabled) {
+#bar .bar-menu button {
+  background: rgba(61, 220, 132, 0.12);
+  border: 1px solid rgba(61, 220, 132, 0.35);
+  width: 100%;
+}
+#bar .bar-menu button:hover:not(:disabled),
+#replay-skip:hover {
   background: rgba(61, 220, 132, 0.22);
 }
-
-#legend-tip-open:disabled {
+.bar-menu button:disabled {
   cursor: progress;
   opacity: 0.7;
 }
 
-#legend-scene {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+@media (pointer: coarse) {
+  #bar-scenes,
+  #bar-tools {
+    height: 42px;
+    border-radius: 21px;
+  }
+  #bar-scenes > button,
+  #bar-tools > button {
+    min-width: 40px;
+    padding: 0 6px;
+  }
+  #bar-panel {
+    top: 50px;
+  }
+  .bar-menu button {
+    min-height: 40px;
+  }
 }
-
-#legend-scene select {
-  background: rgba(4, 17, 10, 0.9);
-  color: #eafff2;
-  border: 1px solid rgba(61, 220, 132, 0.35);
-  border-radius: 6px;
-  font: inherit;
-  padding: 1px 4px;
+@media (max-width: 640px) {
+  .scene-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* the bar has the top edge to itself, and price signs hang below it */
+  #status {
+    top: auto;
+    right: auto;
+    left: 16px;
+    bottom: calc(14px + var(--hud-clear, 0px));
+  }
 }
-
-#legend li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+@media (prefers-reduced-motion: reduce) {
+  #bar.pulse #bar-scenes {
+    animation: none;
+  }
 }
 
 .sw {
@@ -727,13 +925,6 @@ body {
   background: linear-gradient(to right, #3ad17a 0 55%, #1a1d22 55% 100%);
 }
 
-@media (max-width: 640px) {
-  #legend-scene select {
-    font-size: 16px; /* >=16px stops iOS Safari focus-zoom; enlarges Android option list */
-    padding: 4px 8px;
-  }
-}
-
 #board-nav {
   position: fixed;
   top: 14px;
@@ -757,6 +948,12 @@ body {
    an empty pill on every non-board scene (board un-hides it in board.ts) */
 #board-nav[hidden] {
   display: none;
+}
+
+@media (max-width: 640px) {
+  #board-nav {
+    top: 60px;
+  }
 }
 
 #board-nav-find {

@@ -1,6 +1,6 @@
 # Chia Grove
 
-An ambient 3D visualization of live Chia mainnet activity. Switch between six themes to see what's happening on chain — pick one from the legend, or link straight to it with `?theme=<id>` (`grove`, `farm`, `gallery`, `mine`, `board`, `timelord`).
+An ambient 3D visualization of live Chia mainnet activity. Switch between six themes to see what's happening on chain — pick one from the bar at the top left, or link straight to it with `?theme=<id>` (`grove`, `farm`, `gallery`, `mine`, `board`, `timelord`).
 
 Live at **[chia-grove.com](https://chia-grove.com)**
 
@@ -33,7 +33,6 @@ Daytime crop field. Each block plows the next row; crops sprout behind the tract
 | Mempool      | Chicken density            |
 | Netspace     | Sun brightness             |
 | New block    | Tractor plows the next row |
-| Reorg        | Crows descend              |
 
 ### Gallery
 
@@ -59,7 +58,6 @@ Minecraft-inspired voxel island on a phyllotaxis spiral.
 | Mint         | Beacon beam                                         |
 | Mempool      | Rim torches                                         |
 | Netspace     | Day-night cycle brightness (150 s period)           |
-| Reorg        | Creeper burst                                       |
 
 ### The Big Board
 

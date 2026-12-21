@@ -107,7 +107,7 @@ export class Soundscape {
     this.listeners.push(fn);
   }
 
-  /** The legend button and the M key. Waiting counts as off-to-on: the
+  /** The ♪ button and the M key. Waiting counts as off-to-on: the
    *  press is the gesture it was waiting for. */
   toggle(): void {
     if (this.current === "on") this.stop();

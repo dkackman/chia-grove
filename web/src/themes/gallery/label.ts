@@ -39,7 +39,7 @@ const COLLAPSED_KEY = "grove.gallery.card.collapsed";
  * A theme-owned DOM placard; created once, shown/hidden as pieces gain focus.
  * A ✕ collapses it to a small ⓘ pill (the art stays focused, just unobstructed);
  * the ⓘ restores the full card. The collapse choice persists across pieces and
- * sessions (parallel to the legend's collapse), so browsing stays clean once
+ * sessions, so browsing stays clean once
  * dismissed. Focus changes keep the chosen state; only unfocus hides everything.
  */
 export class Placard$ {

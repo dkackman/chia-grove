@@ -9,26 +9,46 @@ import type { Visualization } from "./types.js";
 export interface ThemeEntry {
   id: string;
   label: string;
+  /** One line for the scene picker. */
+  blurb: string;
   load(): Promise<Visualization>;
 }
 
 export const THEMES: readonly ThemeEntry[] = [
-  { id: "grove", label: "grove", load: () => import("./grove/index.js").then((m) => m.grove) },
-  { id: "farm", label: "farm", load: () => import("./farm/index.js").then((m) => m.farm) },
+  {
+    id: "grove",
+    label: "grove",
+    blurb: "a night meadow that grows with every spend",
+    load: () => import("./grove/index.js").then((m) => m.grove),
+  },
+  {
+    id: "farm",
+    label: "farm",
+    blurb: "each block plows a row, each spend is a crop",
+    load: () => import("./farm/index.js").then((m) => m.farm),
+  },
   {
     id: "gallery",
     label: "gallery",
+    blurb: "new NFTs, framed and hung as they move",
     load: () => import("./gallery/index.js").then((m) => m.gallery),
   },
-  { id: "mine", label: "mineworld", load: () => import("./mine/index.js").then((m) => m.mine) },
+  {
+    id: "mine",
+    label: "mineworld",
+    blurb: "every block raises new land on a voxel island",
+    load: () => import("./mine/index.js").then((m) => m.mine),
+  },
   {
     id: "board",
     label: "The Big Board",
+    blurb: "a split-flap departure board of live spends",
     load: () => import("./board/index.js").then((m) => m.board),
   },
   {
     id: "timelord",
     label: "timelord",
+    blurb: "the chain as a helix of time, block by block",
     load: () => import("./timelord/index.js").then((m) => m.timelord),
   },
 ];
@@ -46,6 +66,12 @@ export function withThemeParam(href: string, id: string): string {
   const url = new URL(href);
   url.searchParams.set("theme", id);
   return url.toString();
+}
+
+/** The id `by` places along from `id` in the scene list, wrapping. Pure. */
+export function stepTheme(id: string, by: 1 | -1): string {
+  const at = THEMES.findIndex((theme) => theme.id === id);
+  return THEMES[(at + by + THEMES.length) % THEMES.length].id;
 }
 
 /** Persist + reload; the snapshot replay repopulates the new scene. */

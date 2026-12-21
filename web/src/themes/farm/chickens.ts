@@ -99,6 +99,11 @@ export class Chickens {
     return this.visible;
   }
 
+  /** One hen to point at: always the same one, wherever she has got to. */
+  locate(out: THREE.Vector3): void {
+    out.set(this.hens[0].x, 0.4, this.hens[0].z);
+  }
+
   /** Hens chasing the plow at `t`. */
   chasingCount(t: number): number {
     let n = 0;

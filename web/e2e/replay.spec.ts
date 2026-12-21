@@ -31,12 +31,13 @@ test("grove · ?replay=1 shows the replay, and skip to live ends it", async ({ b
   }
 });
 
-test("the legend's replay button reloads into a replay", async ({ browser }) => {
+test("the menu's replay button reloads into a replay", async ({ browser }) => {
   const page = await openScene(browser, "grove");
   try {
     await settle(page);
     await expect(page.locator("#replay")).toBeHidden();
-    await page.locator("#legend-replay").click();
+    await page.click("#bar-menu");
+    await page.click("#menu-replay");
     await page.waitForURL(/replay=1/);
     await expect
       .poll(() => page.evaluate(() => window.__groveStats !== undefined), { timeout: 30_000 })

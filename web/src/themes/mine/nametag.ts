@@ -98,7 +98,7 @@ function paintNametag(
 const CANVAS_W = 128;
 const CANVAS_H = 11;
 // Upper-right corner, just below the status line, at ~2.4 screen px per
-// texel; on narrow phones it shrinks to leave the legend button clear.
+// texel; on narrow phones it hangs below the scene bar.
 const ANCHOR: CornerAnchor = {
   width: CANVAS_W * 2.4,
   height: CANVAS_H * 2.4,

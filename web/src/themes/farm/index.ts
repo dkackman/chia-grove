@@ -7,7 +7,8 @@ import { Motes } from "../shared/motes.js";
 import { createPostFx } from "../shared/postfx.js";
 import { createOrbitControl } from "../shared/orbit.js";
 import { createPortraitFraming } from "../shared/portrait.js";
-import { FIELD, rowZ } from "./layout.js";
+import { baleSpot, FIELD, rowZ } from "./layout.js";
+import { CropTags, FARM_GUIDE } from "./guide.js";
 import { FARM } from "./palette.js";
 import { CropSystem } from "./crops.js";
 import { Bales } from "./bales.js";
@@ -17,8 +18,8 @@ import { createMarketSign } from "./market-sign.js";
 import { createScenery } from "./scenery.js";
 import { createProps } from "./props.js";
 import { createPond } from "./pond.js";
-import { createFarmSky } from "./sky.js";
-import { createTerrain } from "./terrain.js";
+import { createFarmSky, SUN_DIR } from "./sky.js";
+import { createTerrain, groundHeight } from "./terrain.js";
 import { chaseCount, Chickens } from "./chickens.js";
 import { Turbines } from "./turbines.js";
 import { applyCloudShadows } from "./clouds.js";
@@ -36,21 +37,14 @@ import {
 } from "../shared/conditions.js";
 import { Rain } from "../shared/rain.js";
 
+/** Fee pressure at which the sky visibly clouds over (rain follows at 0.5). */
+const WEATHER_SEEN = 0.4;
+
 export const farm: Visualization = {
   id: "farm",
   label: "farm",
-  legend: [
-    ["sw-wheat", "wheat — XCH spend (taller = larger)"],
-    ["sw-gourd", "gourd — CAT transfer (color = asset, plumper = larger)"],
-    ["sw-sunflower", "sunflower — NFT (blooms big on mint)"],
-    ["sw-scarecrow", "scarecrow — DID activity"],
-    ["sw-chicken", "chickens — mempool"],
-    ["sw-rain", "clouds & rain — fee pressure"],
-    ["sw-sun", "daylight — your local time"],
-    ["sw-tractor", "tractor pass — new block"],
-    ["sw-bale", "bale — a harvested block (bigger = more spends)"],
-    ["sw-trade", "coral wheat or gourd — a spend that settled an offer"],
-  ],
+  guide: FARM_GUIDE,
+  names: { xch: "wheat", cat: "gourd", nft: "sunflower", did: "scarecrow" },
   start(canvas, feed) {
     const loop = createRenderLoop(canvas);
     const { renderer } = loop;
@@ -80,7 +74,8 @@ export const farm: Visualization = {
     const sky = createFarmSky(scene, reducedMotion);
     // the light follows the visitor's own clock (or a ?hour= pin), checked each minute
     const pinnedHour = readHourOverride(location.search);
-    const setHour = () => sky.setHour(pinnedHour ?? localHour(new Date()));
+    let hour = 12;
+    const setHour = () => sky.setHour((hour = pinnedHour ?? localHour(new Date())));
     setHour();
     if (pinnedHour === null) setInterval(setHour, 60_000);
     const anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -274,6 +269,43 @@ export const farm: Visualization = {
     }
     loop.start({ camera, postfx, update });
 
+    // what each guide tag points at (guide.ts holds the crops' side of it)
+    const cropTags = new CropTags(crops, camera);
+    const seen = new THREE.Vector3();
+    const inView = (p: THREE.Vector3) => {
+      seen.copy(p).project(camera);
+      return seen.z <= 1 && Math.abs(seen.x) < 0.95 && Math.abs(seen.y) < 0.95;
+    };
+    function locateTag(id: string, out: THREE.Vector3): boolean {
+      if (cropTags.has(id)) return cropTags.locate(id, clockT, out);
+      switch (id) {
+        case "tractor": {
+          const at = tractor.position(clockT);
+          if (at) out.set(at.x, 1.4, at.z);
+          return at !== null;
+        }
+        case "chickens":
+          chickens.locate(out);
+          return true;
+        case "bale":
+          // the newest one in view: bales stand at both ends of the field
+          for (const row of [...bales.standingRows()].reverse()) {
+            const { x, z } = baleSpot(row);
+            if (inView(out.set(x, groundHeight(x, z) + 1, z))) return true;
+          }
+          return false;
+        case "daylight":
+          out.copy(SUN_DIR).multiplyScalar(200).add(camera.position);
+          return hour > 6 && hour < 19 && weather.level < WEATHER_SEEN;
+        case "weather":
+          // the open sky, away from the sun
+          out.set(-0.3, 0.62, 0.5).unproject(camera);
+          return weather.level >= WEATHER_SEEN;
+        default:
+          return false;
+      }
+    }
+
     return {
       camera,
       onFrame: loop.onFrame,
@@ -283,6 +315,7 @@ export const farm: Visualization = {
       setHovered: (object, instanceId) => crops.setHovered(object, instanceId),
       focusHeight,
       playMoment,
+      locateTag,
     };
   },
 };
