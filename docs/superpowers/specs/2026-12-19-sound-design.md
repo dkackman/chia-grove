@@ -2,6 +2,8 @@
 
 The user said "use your judgment" for the Phase 2 steps. Every choice below is a call I made.
 
+> **Superseded 2026-12-21:** the synthesized notes read as "just a tone on each scene", so every scene now plays recorded or composed clips (approach 3) through the same engine and feed. The current design is in `web/CLAUDE.md`, "Sound".
+
 ## Intent
 
 The scenes are made to be left open: on a second monitor, a TV, a kiosk. Sound lets the chain be *heard* while nobody is looking: a chime when a block lands, a soft scatter of notes for its spends, a bed that roughens with fee pressure. It should feel like a wind chime, not a slot machine.

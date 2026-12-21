@@ -244,31 +244,25 @@ The demo puts a moment on every 5th live block (rotating kinds, fixed values, no
 
 ## Sound
 
-An opt-in soundscape on the Web Audio API: farm and grove play recorded nature clips (see Nature sound below); the other themes are synthesized. It is off by default. The bar's `♪` button (`#bar-sound`) or the `M` key toggles it, and the choice persists in `localStorage["grove.sound"]`. A remembered "on" reads "♪ tap" until the visitor's first press anywhere, because browsers only start audio from a gesture. Themes have no sound code: `main.ts` hands every feed event to a `Soundscape` (`sound/soundscape.ts`), which picks the theme's palette.
+An opt-in soundscape on the Web Audio API: each theme plays short recorded or composed clips. It is off by default. The bar's `♪` button (`#bar-sound`) or the `M` key toggles it, and the choice persists in `localStorage["grove.sound"]`. A remembered "on" reads "♪ tap" until the visitor's first press anywhere, because browsers only start audio from a gesture. Themes have no sound code: `main.ts` hands every feed event to a `Soundscape` (`sound/soundscape.ts`), which plays the theme's `SceneSound`.
 
-- **`sound/score.ts`** (pure, tested):
-  - `LiveGate`: a block under 120 s old is heard, the same rule as the themes' own live gate, so the snapshot drain is silent and replay is heard. Sprouts follow their block; a reorg makes no sound.
-  - Notes: a block note louder with fees (capped); sprout notes with the scale degree by kind and the octave by amount, plus a quiet fifth for a mint.
-  - `Spreader`: notes at least 60 ms apart, at most 24 sprout notes per block (the block note is never dropped), so a big block or a hidden tab's 1 s burst is a flurry, not a wall.
-  - `bedLevel(weather)`: the pad thickens with fee pressure; the noise layer (rain, wind, hum) comes in only past `RAIN_START`.
+- **`sound/scenes.ts`** (pure, tested) holds `SCENE_SOUNDS[themeId]`:
+  - looping beds, `ambient` groups (each on its own timer), a block call and per-kind sprout calls, per phase; a room (reverb); optional rain and thunder; the menu's credits
+  - `SceneScore` turns events into `Trigger`s (clip, time, gain, rate, pan). At most `PER_BLOCK` (4) sprout calls per block, `MIN_GAP_S` apart within `BLOCK_WINDOW_S`, so a big block is a few calls, not a chorus. A scene can override both (`perBlock`, `minGapS`): board's flaps are meant to clatter.
+  - Calls vary ±10% in pitch, except `tuned` clips (piano, space tones), which would go off key.
+  - Phases: only farm has two; `dayAmount(hour)` crossfades them (dawn 4.5–6.5, dusk 18.5–20.5) from the visitor's hour (`?hour=` overrides). Every other scene is `clock: "night"`: just its `night` phase.
+- **The scenes:** farm has birds by day, crickets and poorwill by night. Grove has crickets, treefrogs and an owl. Gallery is a muffled cocktail party with glasses and ice. Mine is sparse original piano phrases with long silences, cave drips and a pick (rain in weather). Board is split-flap clatter over a faint bus station. Timelord is a low drone with far-off tones.
+- **`sound/score.ts`** `LiveGate`: a block under 120 s old is heard, the same rule as the themes' own live gate, so the snapshot drain is silent and replay is heard. Sprouts follow their block; a reorg makes no sound.
 - **`sound/engine.ts`** `SoundEngine`:
   - works on any `BaseAudioContext`, with every time relative to `ctx.currentTime` (no timers), so `?soundcheck=1` renders the same code offline
-  - one-shot voices (FM bell and glass, pluck, felt, square blip, noise click) → a generated reverb → master → `DynamicsCompressor`
+  - `playClip` plays a trigger as a voice; `setLoops` starts and eases the beds; both → a generated reverb → master → `DynamicsCompressor`
   - at most 32 voices; the oldest is cut
-  - the bed eases with τ = 8 s
-- **`sound/palettes.ts`**: one palette per theme (voice, scale, reverb, pad, noise).
-- **Failures are silent:** no `AudioContext`, or one that throws, leaves the state "off" with nothing thrown or logged.
+- `Soundscape` ticks once a second while on, for beds, ambient calls and thunder, once the clips have loaded. A block or sprout trigger counts as a note even if its clip has not loaded, so `__groveSound.notes` still measures activity.
+- **Failures are silent:** no `AudioContext`, or one that throws, leaves the state "off" with nothing thrown or logged. A clip that fails to load (`sound/clips.ts`) is skipped.
 - **A hidden tab keeps playing:** hearing the chain while looking elsewhere is the point.
+- **Clips** live in `web/public/sounds/` (mono 80 kbps MP3, ~4 MB in all; a scene loads only its own, on first start). Sources and licences are in its `CREDITS.md`: National Park Service (public domain), Freesound (CC0 only), and our own. `web/scripts/build-sounds.sh [nature|scenes]` downloads and rebuilds them with ffmpeg: one-shots to −20 LUFS, knocks too short to measure to a −6 dB peak, loops (`*-loop.mp3`) to −24 LUFS with a 1.5 s crossfaded seam. `web/scripts/compose-sounds.mjs` composes mine's piano (from single recorded notes) and timelord's space.
 
-### Nature sound (farm, grove)
-
-- **Clips** live in `web/public/sounds/` (mono 80 kbps MP3, ~1.1 MB in all): public-domain recordings from the National Park Service Sound Gallery, credited in `CREDITS.md` and in the `⋯` menu for nature themes. `web/scripts/build-sounds.sh` downloads and rebuilds them with ffmpeg: one-shots trimmed and gained to −20 LUFS, loops (`*-loop.mp3`) gained to −24 LUFS with a 1.5 s crossfaded seam.
-- **`sound/nature.ts`** (pure, tested) holds `NATURE[themeId]`: per phase (day / night) a set of looping beds, ambient calls, a block call and per-kind sprout calls, plus rain and thunder for weather. `dayAmount(hour)` crossfades the phases (dawn 4.5–6.5, dusk 18.5–20.5) from the visitor's hour (`?hour=` overrides). Farm: birds by day, crickets and poorwill by night. Grove: always night (crickets, treefrogs, owl). `NatureScore` turns events into `Trigger`s (clip, time, gain, rate, pan): at most `PER_BLOCK` (4) sprout calls per block, `MIN_GAP_S` apart within `BLOCK_WINDOW_S`, so a big block is a few calls, not a chorus.
-- **`sound/clips.ts`** `loadClips` fetches and decodes a theme's clips once, on first start; a clip that fails is skipped silently. `SoundEngine.playClip` plays a trigger as a voice (within the 32 cap); `setLoops` starts and eases the beds.
-- `Soundscape` ticks once a second while on for beds, ambient calls and thunder, and keeps the synth pad and noise at zero on a nature theme. A trigger counts as a note even if its clip has not loaded, so `__groveSound.notes` still measures activity.
-- The level check renders nature themes with their clips (day, full storm).
-
-Tests: unit tests use a fake `BaseAudioContext` (`web/test/fake-audio.ts`). `e2e/sound.spec.ts` counts notes (`window.__groveSound.notes`), not voices, because CI has no audio device. It also renders a busy minute of every palette through `?soundcheck=1` (`sound/level-check.ts`, its own chunk), measured before the compressor: each peak must be under −1 dBFS and the RMS spread across palettes at most 6 dB.
+Tests: unit tests use a fake `BaseAudioContext` (`web/test/fake-audio.ts`). `e2e/sound.spec.ts` counts notes (`window.__groveSound.notes`), not voices, because CI has no audio device. It also renders a busy minute of every scene through `?soundcheck=1` (`sound/level-check.ts`, its own chunk), measured before the compressor: each peak must be under −1 dBFS and the RMS spread across scenes at most 6 dB.
 
 ## Conditions (weather and day/night)
 

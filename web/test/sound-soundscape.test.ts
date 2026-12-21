@@ -1,7 +1,7 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { GroveEvent } from "@grove/shared";
 import { Soundscape, SOUND_KEY } from "../src/sound/soundscape.js";
-import { FakeContext, FakeSource } from "./fake-audio.js";
+import { FakeContext } from "./fake-audio.js";
 
 const NOW = 1_800_000_000;
 const block = (timestamp: number): GroveEvent => ({
@@ -28,7 +28,6 @@ function setup(
   opts: {
     stored?: Record<string, string>;
     ctx?: () => BaseAudioContext | null;
-    /** A synth palette by default; farm and grove play recorded nature. */
     theme?: string;
   } = {}
 ) {
@@ -47,15 +46,14 @@ function setup(
     clock: () => NOW,
     hour: () => 12,
   });
-  /** Sources started after the bed (voices). */
-  const voices = () =>
-    contexts.flatMap((c) =>
-      c.nodes.filter((n): n is FakeSource => n instanceof FakeSource && n.startAt !== c.currentTime)
-    );
-  return { sound, contexts, storage, voices };
+  return { sound, contexts, storage };
 }
 
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => void vi.useFakeTimers()); // the once-a-second ticker
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 test("off by default: no context, no notes", () => {
   const { sound, contexts } = setup();
@@ -67,7 +65,7 @@ test("off by default: no context, no notes", () => {
 });
 
 test("toggle creates the context, persists on, and live events play", () => {
-  const { sound, contexts, storage, voices } = setup();
+  const { sound, contexts, storage } = setup();
   const states: string[] = [];
   sound.onChange((s) => states.push(s));
   sound.toggle();
@@ -75,14 +73,21 @@ test("toggle creates the context, persists on, and live events play", () => {
   expect(states).toEqual(["on"]);
   expect(contexts).toHaveLength(1);
   expect(storage.map.get(SOUND_KEY)).toBe("on");
-  contexts[0].currentTime = 20; // voices start after the bed
   sound.handle(block(NOW - 5));
   sound.handle(sprout);
   expect(sound.notes).toBe(2);
-  expect(voices().length).toBeGreaterThan(0);
   sound.toggle();
   expect(sound.state).toBe("off");
   expect(storage.map.has(SOUND_KEY)).toBe(false);
+});
+
+test("turned off, the ticker stops", () => {
+  const { sound } = setup();
+  sound.toggle();
+  sound.toggle();
+  expect(vi.getTimerCount()).toBeLessThanOrEqual(1); // the suspend after the fade
+  vi.runAllTimers();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 test("history stays silent while on", () => {
@@ -126,24 +131,6 @@ test("no audio available: stays off, throws nothing, logs nothing", () => {
   expect(warn).not.toHaveBeenCalled();
 });
 
-test("the bed follows the latest ambient's fee pressure", () => {
-  const { sound, contexts } = setup();
-  sound.handle({
-    type: "ambient",
-    peakHeight: 1,
-    mempoolSize: 1,
-    mempoolCost: "1000000",
-    mempoolFees: "100000000",
-    netspace: "1",
-  });
-  sound.toggle();
-  const targets = contexts[0].nodes
-    .flatMap((n) => ("gain" in n ? [(n as unknown as { gain: { calls: unknown[][] } }).gain] : []))
-    .flatMap((g) => g.calls)
-    .filter((c) => c[0] === "target" && (c[1] as number) > 0);
-  expect(targets.length).toBeGreaterThanOrEqual(2); // pad and rain both up in a storm
-});
-
 test("a remembered on stays waiting until the browser actually starts the audio", async () => {
   const contexts: FakeContext[] = [];
   const sound = new Soundscape("farm", {
@@ -169,33 +156,14 @@ test("a remembered on stays waiting until the browser actually starts the audio"
   expect(sound.state).toBe("on");
 });
 
-test("farm plays recorded nature: a live block and its spends are scored as calls", () => {
+test("a live block and its spends are scored as calls", () => {
   const { sound } = setup({ theme: "farm" });
   sound.toggle();
+  const before = sound.notes;
   sound.handle(block(NOW - 1));
   sound.handle(sprout);
   sound.handle(sprout);
-  expect(sound.notes).toBe(3); // the hens, then two bird calls
-  sound.toggle(); // off: stops the once-a-second ticker
-});
-
-test("a nature theme never raises the synth pad or rain noise", () => {
-  const { sound, contexts } = setup({ theme: "grove" });
-  sound.handle({
-    type: "ambient",
-    peakHeight: 1,
-    mempoolSize: 1,
-    mempoolCost: "1000000",
-    mempoolFees: "100000000",
-    netspace: "1",
-  });
-  sound.toggle();
-  const targets = contexts[0].nodes
-    .flatMap((n) => ("gain" in n ? [(n as unknown as { gain: { calls: unknown[][] } }).gain] : []))
-    .flatMap((g) => g.calls)
-    .filter((c) => c[0] === "target" && (c[1] as number) > 0);
-  expect(targets).toHaveLength(1); // only the master fade-in
-  sound.toggle(); // off: stops the once-a-second ticker
+  expect(sound.notes - before).toBe(3); // the hens, then two bird calls
 });
 
 test("a reorg makes no sound", () => {
@@ -204,4 +172,21 @@ test("a reorg makes no sound", () => {
   sound.handle(block(NOW - 5));
   sound.handle({ type: "reorg", forkHeight: 1 });
   expect(sound.notes).toBe(1);
+});
+
+test("calls of its own wait for the clips, so mine's first phrase isn't spent in silence", async () => {
+  let load!: () => void;
+  const loading = new Promise<void>((r) => (load = r));
+  vi.stubGlobal("fetch", async () => {
+    await loading;
+    return new Response(new ArrayBuffer(1));
+  });
+  const { sound } = setup({ theme: "mine" });
+  sound.toggle();
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(sound.notes).toBe(0);
+  load();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(sound.notes).toBeGreaterThan(0);
+  vi.unstubAllGlobals();
 });

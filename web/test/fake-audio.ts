@@ -48,9 +48,7 @@ export class FakeSource extends FakeNode {
   startAt: number | null = null;
   stopAt: number | null = null;
   onended: (() => void) | null = null;
-  frequency = new FakeParam();
-  detune = new FakeParam();
-  type = "sine";
+  playbackRate = new FakeParam();
   buffer: unknown = null;
   loop = false;
   start(t = 0) {
@@ -74,18 +72,8 @@ export class FakeContext {
   createGain() {
     return Object.assign(new FakeNode("gain", this), { gain: new FakeParam() });
   }
-  createOscillator() {
-    return new FakeSource("osc", this);
-  }
   createBufferSource() {
     return new FakeSource("buffer", this);
-  }
-  createBiquadFilter() {
-    return Object.assign(new FakeNode("filter", this), {
-      type: "lowpass",
-      frequency: new FakeParam(),
-      Q: new FakeParam(),
-    });
   }
   createConvolver() {
     return Object.assign(new FakeNode("convolver", this), { buffer: null as unknown });
@@ -109,6 +97,9 @@ export class FakeContext {
   suspend() {
     this.state = "suspended";
     return Promise.resolve();
+  }
+  decodeAudioData() {
+    return Promise.resolve({});
   }
   createBuffer(channels: number, length: number) {
     const data = Array.from({ length: channels }, () => new Float32Array(length));

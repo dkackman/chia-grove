@@ -1,4 +1,4 @@
-import { NATURE } from "../sound/nature.js";
+import { sceneSound } from "../sound/scenes.js";
 import type { SoundState } from "../sound/soundscape.js";
 import { stepTheme, switchTheme, THEMES } from "../themes/index.js";
 import type { Visualization } from "../themes/types.js";
@@ -236,15 +236,9 @@ function buildMenu(
     // CoinGecko's free API asks for attribution wherever its data is shown
     credit("XCH price data by ", "CoinGecko", "https://www.coingecko.com/en/coins/chia")
   );
-  // the recorded nature sounds are public domain; the Park Service asks for credit
-  if (NATURE[activeId]) {
-    menu.append(
-      credit(
-        "nature sounds: ",
-        "National Park Service",
-        "https://www.nps.gov/subjects/sound/gallery.htm"
-      )
-    );
+  // the Park Service asks for credit; the Freesound clips are CC0, credited out of courtesy
+  for (const { name, href } of sceneSound(activeId).credits) {
+    menu.append(credit("sounds: ", name, href));
   }
   return menu;
 }
