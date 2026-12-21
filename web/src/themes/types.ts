@@ -40,7 +40,7 @@ export interface VisualizationHandle {
    * Where the thing named by guide tag `id` is now (world position). False
    * when the scene has none in view to point at.
    */
-  locateTag?(id: string, out: THREE.Vector3): boolean;
+  locateTag(id: string, out: THREE.Vector3): boolean;
   /** The theme reads `?height=` / `?block=` itself at start, so main.ts must not act on it too. */
   readsHeightLink?: boolean;
   setHovered?(object: THREE.Object3D | null, instanceId: number | undefined): void;
@@ -67,10 +67,11 @@ export type CardNames = Partial<Record<SproutEvent["kind"], string>>;
 export interface Visualization {
   id: string;
   label: string;
-  /** Shown as a list by `?` in a scene that has no `guide`. */
-  legend?: ReadonlyArray<readonly [swatchClass: string, label: string]>;
-  /** The scene's tags, most important first; the handle's `locateTag` finds them. */
-  guide?: readonly GuideTag[];
+  /**
+   * The scene's tags, most important first; the handle's `locateTag` finds them.
+   * One it never finds (how to browse, say) is only ever listed in words.
+   */
+  guide: readonly GuideTag[];
   /** What a spend of each kind is in this scene, for the detail card: "wheat". */
   names?: CardNames;
   start(canvas: HTMLCanvasElement, feed: GroveFeed): VisualizationHandle;

@@ -58,6 +58,8 @@ export interface MineSky {
   setSignalLost(lost: boolean): void;
   /** Eased weather level, 0 (clear) .. 1 (storm). */
   setWeather(level: number): void;
+  /** Where the sun is, or the moon at night; false while neither is up. */
+  locateBody(out: THREE.Vector3): boolean;
   /** current daylight 0..1, read by the renderer for ambient tone. */
   daylight: number;
   /** current cloud tint (day white → night slate, warmed at dawn/dusk). */
@@ -232,6 +234,11 @@ export function createMineSky(scene: THREE.Scene, reducedMotion = false): MineSk
       uniforms.uGlowAmt.value = glow * 0.85;
       uniforms.uStars.value = THREE.MathUtils.smoothstep(night, 0.05, 0.4);
       uniforms.uStarRot.value = reducedMotion ? 0 : t * 0.003;
+    },
+    locateBody(out) {
+      const body = [sunSprite, moonSprite].find((s) => s.material.opacity > 0.4);
+      if (body) out.copy(body.position);
+      return body !== undefined;
     },
     setNetspace(bytes) {
       netspace = netspaceSun(bytes);

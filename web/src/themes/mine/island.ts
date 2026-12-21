@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { SproutEvent } from "@grove/shared";
-import { InstancedKind, type Pose } from "../shared/instanced.js";
+import { InstancedKind, plantedThings, type Pose } from "../shared/instanced.js";
+import type { Things } from "../shared/tags.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ISLAND_HALF, ISLAND_SIDE, type Cell } from "./layout.js";
 import {
@@ -337,6 +338,18 @@ export class Island implements TerrainView {
 
   update(t: number): void {
     for (const layer of this.layers) layer.kind.update(t, 1);
+  }
+
+  /** The tiles a spend turned to grass, for the guide's tag. */
+  grassThings(): Things<SproutEvent> {
+    const grass = plantedThings([this.grass.kind]);
+    return {
+      ...grass,
+      at: (i) => {
+        const meta = grass.at(i);
+        return meta !== LAND && meta?.kind === "xch" ? meta : null;
+      },
+    };
   }
 
   pickables(): THREE.Object3D[] {

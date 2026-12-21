@@ -28,6 +28,7 @@ import { InFlightArt, shouldHangLoaded } from "./art-loads.js";
 import { EmptyWall } from "./empty-state.js";
 import { docentX, shouldStartDocent, type DocentTour } from "./docent.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
+import { locateFrom, tagFinder } from "../shared/tags.js";
 import { noteBeat, noteFocus } from "../shared/test-hook.js";
 import { beatInputs, CameraBeat } from "../shared/camera-beat.js";
 
@@ -577,8 +578,19 @@ export function startGallery(canvas: HTMLCanvasElement, feed: GroveFeed): Visual
   tmpLook.copy(lookTarget);
   loop.start({ camera, postfx, update });
 
+  const find = tagFinder(camera, () => nowT);
+  const cards = pieces.things("card");
+  const locateTag = locateFrom({
+    piece: find.hold(pieces.things("art"), [0, 0]),
+    light: find.hold(pieces.things("lamp"), [-0.45, 0.45]),
+    mint: find.hold(cards, [0.4, -0.1], (p) => p.tag === "acquisition"),
+    sold: find.hold(pieces.things("dot"), [-0.35, -0.5], (p) => p.soldDot !== null),
+    collection: find.hold(cards, [-0.5, 0], (p) => p.permanent),
+  });
+
   return {
     camera,
+    locateTag,
     selfManagedInput: true,
     focusHeight,
     playMoment,

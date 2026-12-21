@@ -33,6 +33,7 @@ import { fitDistance } from "./fit.js";
 import { BlockDetail, type DetailStatus } from "./detail.js";
 import { readBlockParam, writeBlockParam } from "./url-state.js";
 import { noteBeat, noteFocus } from "../shared/test-hook.js";
+import { locateFrom, type TagLocator } from "../shared/tags.js";
 import { beatInputs, CameraBeat } from "../shared/camera-beat.js";
 import { BoardNav, stepHeight } from "./block-nav.js";
 import { Cabinet, cabinetLayout } from "./cabinet.js";
@@ -508,8 +509,30 @@ export function startBoard(canvas: HTMLCanvasElement, feed: GroveFeed): Visualiz
   const initialHeight = readBlockParam(location.search);
   if (initialHeight !== null) enterDetail(initialHeight, false);
 
+  /** Column `col` of the first line from `from` down whose spend `match`es. */
+  const lineTag =
+    (from: number, col: number, match: (row: DisplayRow) => boolean): TagLocator =>
+    (out) => {
+      if (detailMessage !== null) return false;
+      for (let r = from; r < LEDGER_ROWS; r++) {
+        const view = lineAt(r);
+        if (view?.type !== "spend" || !match(view.row)) continue;
+        ledger.cellAt(r, col, out);
+        return true;
+      }
+      return false;
+    };
+  const locateTag = locateFrom({
+    row: lineTag(1, narrow ? 21 : 34, () => true),
+    kind: lineTag(4, TYPE_COL + 1, () => true),
+    mempool: (out) => header.locateGauge(out),
+    mint: lineTag(0, narrow ? 20 : TRADE_FROM + 1, (row) => row.type === "sprout" && !!row.mint),
+    trade: lineTag(0, TRADE_FROM + 2, (row) => tradeShown(row, narrow)),
+  });
+
   return {
     camera,
+    locateTag,
     onFrame: loop.onFrame,
     playMoment(moment) {
       if (reducedMotion || mode !== "live" || scrollOffset !== 0) return false;

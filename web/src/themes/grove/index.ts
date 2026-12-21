@@ -5,23 +5,16 @@ import { FloraSystem } from "./flora.js";
 import { Fireflies } from "./fireflies.js";
 import { PriceGlyphs } from "./price-glyphs.js";
 import { WinMotes } from "./win-motes.js";
+import { floraLocators, GROVE_GUIDE, GROVE_NAMES } from "./guide.js";
+import { MOON_POSITION } from "./sky.js";
+import { MIST_RADIUS } from "./trees.js";
+import { locateFrom, tagFinder } from "../shared/tags.js";
 
 export const grove: Visualization = {
   id: "grove",
   label: "grove",
-  legend: [
-    ["sw-grass", "grass — XCH spend (taller = larger)"],
-    ["sw-cat", "mushroom — CAT transfer (color = asset)"],
-    ["sw-nft", "bloom — NFT (ringed, brighter = mint)"],
-    ["sw-did", "wisp — DID activity"],
-    ["sw-firefly", "fireflies — mempool"],
-    ["sw-moon", "moonlight — netspace (phase — tonight's real moon)"],
-    ["sw-mist", "mist — fee pressure"],
-    ["sw-ripple", "ripple — new block"],
-    ["sw-win", "rising light — who won the block (gold = solo)"],
-    ["sw-trade", "coral grass or mushroom — a spend that settled an offer"],
-    ["sw-moon", "lantern — newest block (dims while waiting)"],
-  ],
+  guide: GROVE_GUIDE,
+  names: GROVE_NAMES,
   start(canvas, feed) {
     const runtime = startGrove(canvas, feed);
     const flora = new FloraSystem(runtime.scene, runtime.reducedMotion);
@@ -78,6 +71,24 @@ export const grove: Visualization = {
       priceGlyphs.update(t, runtime.camera);
       for (const fn of frameCallbacks) fn();
     });
+    const find = tagFinder(runtime.camera, () => clockRef.t);
+    const locateTag = locateFrom({
+      ...floraLocators(find, flora),
+      fireflies: find.hold(fireflies.things(), [0.1, 0.25]),
+      lantern: (out) => runtime.locateLantern(out),
+      win: (out) => winMotes.locate(out),
+      moon(out) {
+        out.copy(MOON_POSITION);
+        return true;
+      },
+      mist(out) {
+        // the bank across the glade from the viewer, a little to one side
+        const { x, z } = runtime.camera.position;
+        const a = Math.atan2(-z, -x) + 0.3;
+        out.set(Math.cos(a) * MIST_RADIUS, 3, Math.sin(a) * MIST_RADIUS);
+        return true;
+      },
+    });
     return {
       camera: runtime.camera,
       onFrame: (fn) => frameCallbacks.push(fn),
@@ -87,6 +98,7 @@ export const grove: Visualization = {
       setHovered: (object, instanceId) => flora.setHovered(object, instanceId),
       focusHeight: (height) => runtime.focusHeight(height),
       playMoment: (moment) => runtime.playMoment(moment),
+      locateTag,
     };
   },
 };

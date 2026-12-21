@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { SproutEvent } from "@grove/shared";
 import type { XZ } from "../shared/util.js";
 import { mulberry32 } from "../shared/util.js";
-import { InstancedKind, type Pose } from "../shared/instanced.js";
+import { InstancedKind, plantedThings, type Pose } from "../shared/instanced.js";
+import type { Things } from "../shared/tags.js";
 import { resolveCatBlock, type CatFamily } from "./material.js";
 import { cellLocal, chunkElevation, type Seat } from "./layout.js";
 import { woolTexture, glassTexture, emissiveCellTexture } from "./textures.js";
@@ -122,6 +123,9 @@ export class CatBlocks {
   }
   clearAbove(forkHeight: number): void {
     this.clearWhere((m) => m.height >= forkHeight);
+  }
+  things(): Things<SproutEvent> {
+    return plantedThings(Object.values(this.fam));
   }
   pickables(): THREE.Object3D[] {
     return Object.values(this.fam).map((k) => k.mesh);

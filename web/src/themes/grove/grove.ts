@@ -238,6 +238,7 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
     isDragging: () => orbit.isDragging(),
     focusHeight,
     playMoment,
+    locateLantern: (out: THREE.Vector3) => lantern.locate(out),
     /** live: follows the OS setting */
     get reducedMotion() {
       return reducedMotion;

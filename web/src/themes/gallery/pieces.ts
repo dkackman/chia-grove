@@ -3,6 +3,7 @@ import { winnersLine } from "../shared/winners.js";
 import * as THREE from "three";
 import type { SproutEvent } from "@grove/shared";
 import { mulberry32 } from "../shared/util.js";
+import type { Things } from "../shared/tags.js";
 import { GALLERY, FRAME_FINISHES } from "./palette.js";
 import { WALL, hangSlot, frameSize } from "./layout.js";
 import { LAMP_RAMP_S, PictureLights } from "./lights.js";
@@ -10,7 +11,7 @@ import { artVideoTexture, discardArt } from "./media.js";
 import { hangTag } from "./select.js";
 import { wallTextTexture } from "./wall-text.js";
 
-interface Piece {
+export interface Piece {
   index: number; // hangSlot index (position on the wall)
   hungHeight: number; // block height of the event that hung it (reorg removal key)
   group: THREE.Group;
@@ -740,6 +741,25 @@ export class Pieces {
     const slotId = this.byObject.get(object);
     if (slotId === undefined) return 0;
     return this.slots[slotId]?.eventCount ?? 0;
+  }
+
+  /** The hung pieces, for the guide's tags: by the art, the lamp above, the card below or the sold dot. */
+  things(part: "art" | "lamp" | "card" | "dot"): Things<Piece> {
+    return {
+      count: this.cap,
+      at: (i) => this.slots[i],
+      place: (i, out) => {
+        const { group, outerHalfW, outerHalfH, soldDot } = this.slots[i]!;
+        out.copy(group.position);
+        if (part === "lamp") out.y += outerHalfH + 0.28;
+        else if (part === "dot" && soldDot) out.add(soldDot.position);
+        else if (part === "card") {
+          out.x += outerHalfW - 0.1;
+          out.y -= outerHalfH + LABEL_Y;
+        }
+        return outerHalfH;
+      },
+    };
   }
 
   /** Where to fly the camera to frame a clicked piece. */

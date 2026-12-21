@@ -105,6 +105,14 @@ export class WinMotes {
     }
   }
 
+  /** Where a light is rising now; false when none is. */
+  locate(out: THREE.Vector3): boolean {
+    const i = this.color.findIndex((alpha, at) => at % 4 === 3 && alpha > 0);
+    if (i < 0 || !this.points.visible) return false;
+    out.fromArray(this.position, Math.floor(i / 4) * 3);
+    return true;
+  }
+
   /** Drop every mote (a reorg: the blocks they came from may be gone). */
   clear(): void {
     this.alive.fill(null);

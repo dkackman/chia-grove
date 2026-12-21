@@ -250,6 +250,12 @@ export class Header {
     }
   }
 
+  /** The middle of the mempool gauge. */
+  locateGauge(out: THREE.Vector3): boolean {
+    this.grid.cellAt(this.narrow ? 3 : 1, 15, out);
+    return true;
+  }
+
   setAmbient(mempoolSize: number, netspace: string): void {
     if (this.narrow) {
       this.grid.setRow(3, padR(`MEMPOOL [${mempoolGauge(mempoolSize, 12)}]`, this.cols));

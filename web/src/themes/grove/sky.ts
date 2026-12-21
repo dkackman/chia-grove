@@ -5,7 +5,7 @@ import { NOISE_GLSL } from "./glsl.js";
 import { safeBigInt } from "../shared/util.js";
 
 /** Low over the horizon, left of the opening view direction. */
-const MOON_POSITION = new THREE.Vector3(-156, 19, 6);
+export const MOON_POSITION = new THREE.Vector3(-156, 19, 6);
 /** Billboard quad edge (world units); the disc is MOON_DISC of the half-size. */
 const MOON_QUAD = 44;
 const MOON_DISC = 0.19;

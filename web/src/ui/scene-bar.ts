@@ -4,7 +4,8 @@ import { stepTheme, switchTheme, THEMES } from "../themes/index.js";
 import type { Visualization } from "../themes/types.js";
 import { buildTipJar } from "./tip-jar.js";
 
-export type Panel = "picker" | "menu" | "guide";
+type PanelContent = "picker" | "menu";
+export type Panel = PanelContent | "guide";
 
 /** One panel at a time: pressing the open one closes it, any other swaps. Pure. */
 export function nextPanel(open: Panel | null, pressed: Panel): Panel | null {
@@ -17,7 +18,7 @@ export interface SceneBar {
   setSound(state: SoundState): void;
   /** Once, after a visitor's first tour: there is more than this scene. */
   pulse(): void;
-  /** Called as the guide opens and closes, for scenes that have tags. */
+  /** Called as the guide opens and closes. */
   onGuide(fn: (open: boolean) => void): void;
   isOpen(): boolean;
 }
@@ -89,27 +90,24 @@ export function initSceneBar(
     opener.setAttribute("aria-controls", "bar-panel");
   }
 
-  const tagged = active.guide !== undefined;
-  if (tagged) guide.setAttribute("aria-controls", "guide");
+  guide.setAttribute("aria-controls", "guide");
 
   // built once, on first opening: the menu holds the tip jar's own state, and
   // the picker's pictures are only downloaded by someone who looks at them
-  const built = new Map<Panel, HTMLElement>();
-  const contentOf = (which: Panel): HTMLElement => {
+  const built = new Map<PanelContent, HTMLElement>();
+  const contentOf = (which: PanelContent): HTMLElement => {
     let el = built.get(which);
     if (!el) {
       el =
         which === "picker"
           ? buildPicker(active.id, () => set(null))
-          : which === "menu"
-            ? buildMenu(active.id, {
-                onShare: () => {
-                  set(null);
-                  opts.onShare();
-                },
-                onReplay: opts.onReplay,
-              })
-            : buildList(active);
+          : buildMenu(active.id, {
+              onShare: () => {
+                set(null);
+                opts.onShare();
+              },
+              onReplay: opts.onReplay,
+            });
       built.set(which, el);
     }
     return el;
@@ -122,11 +120,10 @@ export function initSceneBar(
     for (const [which, opener] of openers) {
       opener.setAttribute("aria-expanded", String(which === open));
     }
-    // a scene with tags shows its guide in the scene, not in the panel
-    const inPanel = open !== null && !(open === "guide" && tagged);
-    panel.hidden = !inPanel;
-    if (inPanel) panel.replaceChildren(contentOf(open!));
-    if (tagged && (before === "guide" || open === "guide")) guideListener(open === "guide");
+    // the guide shows in the scene itself, not in the panel
+    panel.hidden = open === null || open === "guide";
+    if (open !== null && open !== "guide") panel.replaceChildren(contentOf(open));
+    if (before === "guide" || open === "guide") guideListener(open === "guide");
   }
   function press(which: Panel): void {
     set(nextPanel(open, which));
@@ -262,18 +259,4 @@ function credit(before: string, name: string, href: string): HTMLElement {
   link.textContent = name;
   line.append(before, link);
   return line;
-}
-
-/** What `?` shows in a scene that has no tags yet: its things and their meanings. */
-function buildList(active: Visualization): HTMLElement {
-  const list = document.createElement("ul");
-  list.className = "bar-list";
-  for (const [swatchClass, label] of active.legend ?? []) {
-    const item = document.createElement("li");
-    const swatch = document.createElement("span");
-    swatch.className = `sw ${swatchClass}`;
-    item.append(swatch, label);
-    list.append(item);
-  }
-  return list;
 }

@@ -1,5 +1,12 @@
+import * as THREE from "three";
 import { expect, test } from "vitest";
-import { MOTE_SECONDS, MOTES_PER_BLOCK, moteAt, motesFor } from "../src/themes/grove/win-motes.js";
+import {
+  MOTE_SECONDS,
+  MOTES_PER_BLOCK,
+  moteAt,
+  motesFor,
+  WinMotes,
+} from "../src/themes/grove/win-motes.js";
 import { SOLO_GOLD } from "../src/themes/shared/winners.js";
 
 const win = (height: number, solo = false) => ({
@@ -32,4 +39,17 @@ test("a solo win's mote is gold and larger", () => {
   const [pooled] = motesFor({ x: 0, z: 0 }, [win(1)], 0);
   expect(solo!.color.getHex()).toBe(SOLO_GOLD);
   expect(solo!.size).toBeGreaterThan(pooled!.size);
+});
+
+test("locate finds a light only while one is rising", () => {
+  const motes = new WinMotes(new THREE.Scene());
+  const out = new THREE.Vector3();
+  expect(motes.locate(out)).toBe(false);
+  motes.release({ x: 3, z: 4 }, [win(1)], 0);
+  motes.update(1);
+  expect(motes.locate(out)).toBe(true);
+  expect([out.x, out.z]).toEqual([3, 4]);
+  expect(out.y).toBeGreaterThan(0.6);
+  motes.update(MOTE_SECONDS + 1);
+  expect(motes.locate(out)).toBe(false);
 });

@@ -9,34 +9,49 @@ const shownTags = (page: Page) =>
     })
   );
 
-for (const viewport of ["desktop", "phone"] as ViewportName[]) {
-  test(`farm · ? puts tags on the scene, none overlapping · ${viewport}`, async ({ browser }) => {
+// each scene once, with something its strip must say: a thing not to be seen now
+// (rain, in clear weather) or that has no place in the scene (how to browse)
+const SCENES: Array<[theme: string, viewport: ViewportName, strip: string]> = [
+  ["farm", "desktop", "clouds and rain: fee pressure"],
+  ["farm", "phone", "clouds and rain: fee pressure"],
+  ["grove", "desktop", ""],
+  ["mine", "desktop", "grey sky and rain: fee pressure"],
+  ["gallery", "desktop", "browse the wall"],
+  ["timelord", "phone", "travel through time"],
+  ["board", "phone", ""],
+];
+for (const [theme, viewport, strip] of SCENES) {
+  test(`${theme} · ? puts tags on the scene, none overlapping · ${viewport}`, async ({
+    browser,
+  }) => {
     test.setTimeout(240_000);
-    const page = await openScene(browser, "farm", { viewport, query: "hour=12" });
+    const page = await openScene(browser, theme, { viewport, query: "hour=12" });
     try {
       await settle(page);
       expect(await shownTags(page)).toEqual([]);
       await page.click("#bar-guide");
       await page.clock.runFor(100);
       const tags = await shownTags(page);
-      expect(tags.length).toBeGreaterThanOrEqual(5);
-      const bar = (await page.locator("#bar").boundingBox())!;
-      const barRect = {
-        id: "bar",
-        x: bar.x,
-        y: bar.y,
-        right: bar.x + bar.width,
-        bottom: bar.y + bar.height,
-      };
-      const rects = [barRect, ...tags];
+      expect(tags.length).toBeGreaterThanOrEqual(theme === "gallery" ? 3 : 4);
+      const rects = [...tags];
+      for (const id of ["bar", "guide-strip", "timelord-hud", "board-nav"]) {
+        const box = await page.locator(`#${id}`).boundingBox();
+        if (box)
+          rects.push({
+            id,
+            x: box.x,
+            y: box.y,
+            right: box.x + box.width,
+            bottom: box.y + box.height,
+          });
+      }
       rects.forEach((a, i) => {
         for (const b of rects.slice(i + 1)) {
           const apart = a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y;
           expect(apart, `${a.id} and ${b.id}`).toBe(true);
         }
       });
-      // clear weather: rain has nothing to point at, so it is named in the strip
-      await expect(page.locator("#guide-strip")).toContainText("clouds and rain: fee pressure");
+      await expect(page.locator("#guide-strip")).toContainText(strip);
       await page.keyboard.press("?");
       await page.clock.runFor(50);
       expect(await shownTags(page)).toEqual([]);

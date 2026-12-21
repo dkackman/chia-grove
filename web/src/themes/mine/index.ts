@@ -8,21 +8,16 @@ import { Vfx } from "./vfx.js";
 import { PriceNametag } from "./nametag.js";
 import { SpecialSeats, SEAT_HEIGHT, torchRadius } from "./layout.js";
 import { cancelOnInput, FocusTimer } from "../shared/focus.js";
+import { WEATHER_SEEN } from "../shared/conditions.js";
+import { locateFrom, tagFinder } from "../shared/tags.js";
+import { MINE_GUIDE, MINE_NAMES } from "./guide.js";
 import { noteFocus } from "../shared/test-hook.js";
 
 export const mine: Visualization = {
   id: "mine",
   label: "mineworld",
-  legend: [
-    ["sw-land", "land — a block raises bare dirt; each XCH spend greens a tile"],
-    ["sw-block", "block — CAT (material + color = asset)"],
-    ["sw-painting", "painting — NFT (clickable)"],
-    ["sw-villager", "villager — DID"],
-    ["sw-beacon", "beacon — mint"],
-    ["sw-torch", "torches — mempool"],
-    ["sw-rain", "grey sky & rain — fee pressure"],
-    ["sw-suncycle", "sun / moon — netspace + time"],
-  ],
+  guide: MINE_GUIDE,
+  names: MINE_NAMES,
   start(canvas, feed) {
     const runtime = startMine(canvas, feed);
     const island = new Island(runtime.scene, runtime.water);
@@ -119,6 +114,24 @@ export const mine: Visualization = {
       hovered = null;
     }
 
+    const find = tagFinder(
+      runtime.camera,
+      () => clock.t,
+      () => [...island.pickables(), ...cats.pickables(), ...paintings.pickables()]
+    );
+    const stormy = () => runtime.weatherLevel() >= WEATHER_SEEN;
+    const locateTag = locateFrom({
+      grass: find.hold(island.grassThings(), [0.3, -0.4]),
+      land: (out) => vfx.locateCursor(out),
+      torches: find.hold(vfx.torchThings(), [-0.55, -0.35]),
+      block: find.hold(cats.things(), [-0.1, -0.2]),
+      painting: find.hold(paintings.things(), [-0.35, 0]),
+      villager: find.hold(villagers.things(), [0.35, 0]),
+      sky: (out) => !stormy() && runtime.sky.locateBody(out),
+      weather: find.screen(-0.3, 0.62, stormy),
+      beam: (out) => vfx.locateBeacon(out),
+    });
+
     return {
       camera: runtime.camera,
       onFrame: (fn) => frameCallbacks.push(fn),
@@ -131,6 +144,7 @@ export const mine: Visualization = {
         focus.start(height, clock.t);
         return true;
       },
+      locateTag,
       pickables: () => [
         ...island.pickables(),
         ...cats.pickables(),

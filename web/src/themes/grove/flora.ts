@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SproutEvent } from "@grove/shared";
 import { mulberry32, type XZ } from "../shared/util.js";
-import { easeOutCubic, InstancedKind, type Pose } from "../shared/instanced.js";
+import { easeOutCubic, InstancedKind, plantedThings, type Pose } from "../shared/instanced.js";
+import type { Things } from "../shared/tags.js";
 import { catWidth, xchHeight } from "../shared/scales.js";
 import { catColor } from "../shared/cat-color.js";
 import { tradeHue } from "../shared/trades.js";
@@ -468,6 +469,22 @@ export class FloraSystem {
       wisp.sprite.material.opacity = easeOutCubic(progress) * 0.85;
       wisp.sprite.position.y = easeOutCubic(progress) * 1.4 + Math.sin(t * 1.3 + wisp.phase) * 0.25;
     }
+  }
+
+  /** Every rooted plant, for the guide's tags. */
+  things(): Things<SproutEvent> {
+    return plantedThings(this.kinds);
+  }
+
+  wispThings(): Things<SproutEvent> {
+    return {
+      count: this.wisps.length,
+      at: (i) => this.wisps[i].meta,
+      place: (i, out) => {
+        out.copy(this.wisps[i].sprite.position);
+        return this.wisps[i].baseScale;
+      },
+    };
   }
 
   /** Objects the picker may raycast, with metadata lookup. */

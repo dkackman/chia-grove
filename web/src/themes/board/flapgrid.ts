@@ -212,6 +212,11 @@ export class FlapGrid {
     return Math.floor(instanceId / this.cols);
   }
 
+  /** World position of a cell's centre. */
+  cellAt(row: number, col: number, out: THREE.Vector3): void {
+    out.set(this.originX + col * this.cell, this.originY - row * this.cell, 0);
+  }
+
   idle(): boolean {
     return this.animating === 0;
   }

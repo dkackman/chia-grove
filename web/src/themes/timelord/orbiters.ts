@@ -9,6 +9,7 @@ import {
   type Orbit,
   type Vec3,
 } from "./layout.js";
+import type { Things } from "../shared/tags.js";
 import { FADE_GLSL, LIGHT_GLSL, type SceneUniforms } from "./shading.js";
 
 /** Surface response for one kind of orbiter (coin metal, gem, halo, crystal). */
@@ -279,6 +280,18 @@ export class Orbiters<T> {
   positionOf(index: number, out: Vec3 = { x: 0, y: 0, z: 0 }): Vec3 {
     const reach = reachAt(this.time, this.born[index], this.dieAt[index]);
     return orbitPointInto(out, this.centers[index], this.orbits[index], this.orbitTime, reach);
+  }
+
+  /** The live bodies already launched, for the guide's tags. */
+  things(): Things<T> {
+    return {
+      count: this.cap,
+      at: (i) => (this.time >= this.born[i] ? this.metas[i] : null),
+      place: (i, out) => {
+        this.positionOf(i, out);
+        return this.sizes[i];
+      },
+    };
   }
 
   update(t: number, orbitTime: number): void {

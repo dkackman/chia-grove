@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { expect, test, vi } from "vitest";
 import type { SproutEvent, SproutKind } from "@grove/shared";
+import type { Things } from "../src/themes/shared/tags.js";
 
 // glowTexture draws on a <canvas>; the node test env has no DOM
 vi.mock("../src/themes/shared/textures.js", () => ({ glowTexture: () => new THREE.Texture() }));
@@ -74,4 +75,17 @@ test("mint glow cools slowly to a level above an ordinary bloom's", () => {
   for (let i = 0; i < 60 * 60; i++) base = coolGlow(base, GLOW.mintRest, GLOW.mintDecay, 1 / 60);
   expect(base).toBe(GLOW.mintRest);
   expect(coolGlow(0.2, 0.3, 1, 1)).toBe(0.2);
+});
+
+test("the guide can find every plant and wisp by kind, and loses them with their block", () => {
+  const flora = new FloraSystem(new THREE.Scene());
+  for (const kind of ["xch", "cat", "nft", "did"] as const) {
+    flora.plant(sprout(kind, 10), { x: 0, z: 0 }, 0);
+  }
+  const kinds = (things: Things<SproutEvent>) =>
+    Array.from({ length: things.count }, (_, i) => things.at(i)?.kind).filter(Boolean);
+  expect(kinds(flora.things()).sort()).toEqual(["cat", "nft", "xch"]);
+  expect(kinds(flora.wispThings())).toEqual(["did"]);
+  flora.clearAbove(10);
+  expect([...kinds(flora.things()), ...kinds(flora.wispThings())]).toEqual([]);
 });

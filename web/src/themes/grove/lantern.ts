@@ -102,6 +102,12 @@ export class Lantern {
     this.core.visible = this.halo.visible = this.pool.visible = true;
   }
 
+  /** Where the flame is; false before the first block. */
+  locate(out: THREE.Vector3): boolean {
+    out.copy(this.core.position);
+    return this.core.visible;
+  }
+
   /** No blocks left (reorg removed everything). */
   hide(): void {
     this.blockAt = NaN;

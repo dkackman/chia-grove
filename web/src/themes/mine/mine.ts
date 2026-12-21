@@ -201,6 +201,8 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
       setContentFlagHandler: (fn: typeof onContentFlag) => (onContentFlag = fn),
       setUpdateHandler: (fn: typeof extraUpdate) => (extraUpdate = fn),
       isDragging: () => orbit.isDragging(),
+      /** eased fee pressure, 0 (clear) .. 1 (storm) */
+      weatherLevel: () => weather.level,
       /** live: the OS setting can flip while the scene runs */
       isReducedMotion: () => reducedMotion,
       /** how far the spiral has populated (≤ MAX_BLOCK_SLOTS) */

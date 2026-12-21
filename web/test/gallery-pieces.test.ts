@@ -380,3 +380,21 @@ test("a late sold dot sits left of any wall tag, and where a hang-time dot would
   expect(soldDotX("collection", 1)).toBeLessThan(1 - 0.62);
   expect(soldDotX("acquisition", 1)).toBeLessThan(1 - 0.46);
 });
+
+test("guide points: the art, its lamp, its card, and the sold dot where it hangs", () => {
+  const pieces = new Pieces(new THREE.Scene(), 28);
+  // a mint, then sold: the dot goes left of the acquisition card
+  pieces.add({ ...nft(id(1), lid(1)), mint: true }, new THREE.Texture());
+  pieces.ping({ ...nft(id(2), lid(1), 2), trade: true });
+  const at = (part: Parameters<Pieces["things"]>[0]) => {
+    const out = new THREE.Vector3();
+    pieces.things(part).place(0, out);
+    return out;
+  };
+  const art = at("art");
+  expect(at("lamp").y).toBeGreaterThan(art.y);
+  expect(at("card").y).toBeLessThan(art.y);
+  expect(at("dot").y).toBeCloseTo(at("card").y);
+  expect(at("dot").x).toBeLessThan(at("card").x - 0.4);
+  expect(pieces.things("art").at(1)).toBeNull();
+});
