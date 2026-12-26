@@ -29,3 +29,9 @@ test("fees shown in XCH when nonzero", () => {
     "#8853512 · 14 spends · 0.05 XCH fees"
   );
 });
+
+test("a fee is rounded to two figures, so a line stays on one line", () => {
+  expect(formatBlockLine(agg({ fees: "641524013" }))).toBe(
+    "#8853512 · 14 spends · 0.00064 XCH fees"
+  );
+});

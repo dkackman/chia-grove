@@ -127,6 +127,15 @@ The chain as verifiable time: a rising helix of blocks threaded on a braid of th
 - `held.ts` — `HoldQueue`: a live block that pulls mempool motes is held ~1.8 s while they migrate, with everything behind it; release is head-indexed and budgeted (240 events/frame). No hold starts in a hidden tab (the frame clock is frozen), and a hidden tab drains immediately.
 - Blocks are addressed by a local, monotonically increasing `seq` (not height). The feed's snapshot dedupe means no block arrives twice; a block not above the head is still dropped as a guard on the seq ↔ height ordering, and spends attach only to a block they find by height. A reorg rewinds `seq` to the first removed block so the replacement chain grows from the fork; crystal and glow rings carry `REORG_SLACK` spare slots so the orphans can implode without the newcomers overwriting the oldest live block.
 
+## Shell style (`src/style.css`)
+
+The shell is one neutral layer, so the scenes stay the loud part. `:root` holds its tokens (`--ink`, `--ink-dim`, `--plate`, `--line`, `--wash`, radii); use them rather than new colours.
+
+- **Plates:** anything over the canvas sits on `--plate`. A scene can be a white sky, so bare text is never safe, and nor is fading a plate with `opacity`: quiet things use `--ink-dim`.
+- **Accent:** a scene gives the shell one colour, `--accent`, through `[data-scene="<id>"]` (`main.ts` sets it on `<html>`). It is for links, focus, and what is switched on. A new theme needs one. `web/test/shell-style.test.ts` checks that each theme has its own and that text reads on a plate over white.
+- **Type:** Atkinson Hyperlegible Next (self-hosted through `@fontsource-variable`), set once on `body` with tabular figures. Signs inside a scene keep their own lettering.
+- **Log:** fees are rounded (`roundedXch`) so a block stays on one line. A theme that is itself a list of blocks sets `ownLog` in `themes/index.ts` and gets no log (board).
+
 ## Scene bar and guide
 
 `ui/scene-bar.ts` is the shell's only standing UI besides the log: `‹ farm ▾ ›  ♪ ? ⋯`, top left on every scene. The scene control stays at full strength because finding the other scenes matters most; the tools beside it are dim until hovered or focused.
