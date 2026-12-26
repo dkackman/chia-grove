@@ -1,10 +1,11 @@
-const HEIGHT_RE = /^\d+$/;
+// as digits, or as the shell writes it: "7,000,000", "#7,000,000"
+const HEIGHT_RE = /^#?(\d+|\d{1,3}(,\d{3})+)$/;
 
 /** Parses a find-block text input into a valid, non-negative integer height, or null. Pure. */
 export function parseHeightInput(raw: string): number | null {
   const trimmed = raw.trim();
   if (!HEIGHT_RE.test(trimmed)) return null;
-  const n = Number(trimmed);
+  const n = Number(trimmed.replace(/[#,]/g, ""));
   return Number.isSafeInteger(n) ? n : null;
 }
 

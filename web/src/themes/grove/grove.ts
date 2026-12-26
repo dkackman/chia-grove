@@ -246,5 +246,3 @@ export function startGrove(canvas: HTMLCanvasElement, feed: GroveFeed) {
     onReducedMotionChange: (fn: (reduced: boolean) => void) => void motionListeners.push(fn),
   };
 }
-
-export type GroveRuntime = ReturnType<typeof startGrove>;

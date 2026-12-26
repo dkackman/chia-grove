@@ -10,7 +10,7 @@ import {
   smoothstep,
 } from "../src/themes/timelord/layout.js";
 import { readHeightParam, withHeightParam } from "../src/ui/deep-link.js";
-import { blockSummaryText } from "../src/themes/timelord/hud.js";
+import { blockSummaryText, viewText } from "../src/themes/timelord/hud.js";
 import { mulberry32 } from "../src/themes/shared/util.js";
 
 test("a death stamp is always positive, so it never reads as 'alive'", () => {
@@ -88,4 +88,14 @@ test("the hovered-block summary names who won it, and reads as before when that 
     "block 9 · 2 spends · 0 XCH fees · just now · won by 9fbde1 · solo"
   );
   expect(blockSummaryText(base, 1000)).toBe("block 9 · 2 spends · 0 XCH fees · just now");
+});
+
+test("the HUD says whether the view is live, replaying or back in history", () => {
+  const at = { height: 7000000, behind: 0 };
+  expect(viewText({ ...at, live: true, replaying: false })).toBe("● LIVE · block 7,000,000");
+  expect(viewText({ ...at, live: true, replaying: true })).toBe("▶ REPLAY · block 7,000,000");
+  expect(viewText({ height: 6999990, behind: 10, live: false, replaying: true })).toBe(
+    "◀ HISTORY · block 6,999,990 · 10 behind · Esc to return"
+  );
+  expect(viewText({ height: null, behind: 0, live: true, replaying: false })).toBe("● LIVE");
 });

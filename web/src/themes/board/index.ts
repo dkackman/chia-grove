@@ -4,7 +4,7 @@ import { BOARD_GUIDE } from "./guide.js";
 
 export const board: Visualization = {
   id: "board",
-  label: "The Big Board",
+  label: "the big board",
   guide: BOARD_GUIDE,
   start: (canvas, feed) => startBoard(canvas, feed),
 };

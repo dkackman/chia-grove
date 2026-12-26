@@ -1,5 +1,5 @@
 import type { GroveEvent } from "@grove/shared";
-import { roundedXch } from "./format.js";
+import { blockHeight, roundedXch } from "./format.js";
 import { storage } from "./storage.js";
 import { SMALL_SCREEN } from "./small-screen.js";
 
@@ -17,7 +17,7 @@ export interface BlockAgg {
 
 export function formatBlockLine(agg: BlockAgg): string {
   const parts = [
-    `#${agg.height}`,
+    `#${blockHeight(agg.height)}`,
     `${agg.spendCount} ${agg.spendCount === 1 ? "spend" : "spends"}`,
   ];
   for (const kind of ["cat", "nft", "did"] as const) {
@@ -91,7 +91,7 @@ export class BlockConsole {
         break;
       }
       case "reorg": {
-        const line = this.prependLine(`⟲ reorg → #${event.forkHeight}`);
+        const line = this.prependLine(`⟲ reorg → #${blockHeight(event.forkHeight)}`);
         line.classList.add("reorg");
         break;
       }

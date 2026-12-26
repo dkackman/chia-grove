@@ -17,6 +17,12 @@ test("trims surrounding whitespace", () => {
   expect(parseHeightInput("  1234567  ")).toBe(1234567);
 });
 
+test("accepts a height as the scenes write it", () => {
+  expect(parseHeightInput("7,000,000")).toBe(7000000);
+  expect(parseHeightInput("#7,000,000")).toBe(7000000);
+  expect(parseHeightInput("7,00")).toBeNull();
+});
+
 test("rejects non-numeric input", () => {
   expect(parseHeightInput("abc")).toBeNull();
   expect(parseHeightInput("")).toBeNull();

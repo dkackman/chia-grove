@@ -316,8 +316,23 @@ body {
 #bar #bar-tools > #bar-sound[aria-pressed="true"] {
   color: var(--accent);
 }
-#bar-sound[data-state="off"] {
-  text-decoration: line-through;
+#bar-sound {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+#bar-sound svg {
+  width: 17px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#bar-sound .body {
+  fill: currentColor;
 }
 #bar-nudge {
   padding: 3px 10px;

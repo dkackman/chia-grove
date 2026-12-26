@@ -1,6 +1,6 @@
 import type { SproutEvent } from "@grove/shared";
 import type { CardMeta, CardNames } from "../themes/types.js";
-import { mojosToXch, mojosToCAT, shortHex } from "./format.js";
+import { blockHeight, mojosToXch, mojosToCAT, shortHex } from "./format.js";
 import { currentPrice, formatUsd, formatUsdEstimate, mojosToUsd } from "./price.js";
 import { resolveMedia, nftMediaEl, sensitiveMediaEl } from "./media.js";
 import { blockLink, spacescanLink, mintgardenLink } from "./links.js";
@@ -99,7 +99,7 @@ export function showCard(event: CardMeta): void {
       : event.kind === "xch"
         ? `${mojosToXch(event.amount)} XCH · `
         : "";
-  card.appendChild(el("div", undefined, `${amountLabel}block ${event.height}`));
+  card.appendChild(el("div", undefined, `${amountLabel}block ${blockHeight(event.height)}`));
   const price = currentPrice();
   if (price && event.kind === "xch" && event.amount !== "0") {
     card.appendChild(

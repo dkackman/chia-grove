@@ -18,22 +18,6 @@ export function glowTexture(): THREE.CanvasTexture {
   return (_glow = new THREE.CanvasTexture(canvas));
 }
 
-/** Wide horizontal aurora band with vertical falloff. */
-export function auroraTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d")!;
-  const vertical = ctx.createLinearGradient(0, 0, 0, 128);
-  vertical.addColorStop(0, "rgba(0,0,0,0)");
-  vertical.addColorStop(0.45, "rgba(61,220,132,0.8)");
-  vertical.addColorStop(0.65, "rgba(95,200,255,0.5)");
-  vertical.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = vertical;
-  ctx.fillRect(0, 0, 512, 128);
-  return new THREE.CanvasTexture(canvas);
-}
-
 const hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
 
 /**

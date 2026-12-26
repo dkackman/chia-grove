@@ -18,7 +18,7 @@ test("the picker shows every scene, and choosing one opens it", async ({ browser
     await page.click("#bar-scene");
     await page.click(".scene-choice[data-scene=board]");
     await page.waitForURL(/theme=board/);
-    await expect(page.locator("#bar-scene")).toContainText("The Big Board");
+    await expect(page.locator("#bar-scene")).toContainText("the big board");
   } finally {
     await page.context().close();
   }

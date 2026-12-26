@@ -1,6 +1,6 @@
 import { storage } from "../../ui/storage.js";
 import type { SproutEvent } from "@grove/shared";
-import { mojosToXch, shortHex } from "../../ui/format.js";
+import { blockHeight, shortHex } from "../../ui/format.js";
 import { resolveMedia, sensitiveMediaEl, type MediaDisposition } from "../../ui/media.js";
 import { spacescanLink, mintgardenLink, type CardLink } from "../../ui/links.js";
 
@@ -25,7 +25,7 @@ export function placardModel(event: SproutEvent, count = 1): Placard {
   if (mintgarden) links.push(mintgarden);
   return {
     title: event.mint ? "NFT mint" : "NFT",
-    meta: `${mojosToXch(event.amount)} XCH · block ${event.height}`,
+    meta: `block ${blockHeight(event.height)}`,
     coin: `coin ${shortHex(event.coinId)}`,
     launcher: event.launcherId ? `launcher ${shortHex(event.launcherId)}` : null,
     activity: count > 1 ? `${count} events` : null,

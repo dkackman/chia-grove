@@ -13,10 +13,10 @@ const base: SproutEvent = {
   nftId: "nft1abcdef",
 };
 
-test("placard summarizes the mint and its amount/block", () => {
+test("placard names the mint and its block, not the 1-mojo coin that carries it", () => {
   const m = placardModel(base);
   expect(m.title).toBe("NFT mint");
-  expect(m.meta).toBe("1.5 XCH · block 8853512");
+  expect(m.meta).toBe("block 8,853,512");
   expect(m.coin).toMatch(/^coin ab/);
 });
 

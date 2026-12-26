@@ -44,7 +44,7 @@ export const THEMES: readonly ThemeEntry[] = [
   },
   {
     id: "board",
-    label: "The Big Board",
+    label: "the big board",
     blurb: "a split-flap departure board of live spends",
     ownLog: true,
     load: () => import("./board/index.js").then((m) => m.board),

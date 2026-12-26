@@ -1,6 +1,6 @@
 import type { BlockWin } from "@grove/shared";
 import { winnersLine } from "../shared/winners.js";
-import { mojosToXch } from "../../ui/format.js";
+import { blockHeight, mojosToXch } from "../../ui/format.js";
 import { formatChange, formatUsd, onPrice, trendOf } from "../../ui/price.js";
 
 /** What the HUD shows for a hovered block crystal. */
@@ -27,7 +27,7 @@ function ago(seconds: number): string {
 /** One-line summary of a block for the HUD. Pure. */
 export function blockSummaryText(b: BlockSummary, nowSeconds: number): string {
   const parts = [
-    `block ${b.height.toLocaleString()}`,
+    `block ${blockHeight(b.height)}`,
     `${b.spendCount.toLocaleString()} spend${b.spendCount === 1 ? "" : "s"}`,
     `${mojosToXch(b.fees)} XCH fees`,
     ago(Math.max(0, nowSeconds - b.timestamp)),
@@ -36,6 +36,23 @@ export function blockSummaryText(b: BlockSummary, nowSeconds: number): string {
   const won = winnersLine(b.rewards);
   if (won) parts.push(won);
   return parts.join(" · ");
+}
+
+export interface HudView {
+  /** riding the newest block, rather than parked back in history */
+  live: boolean;
+  /** the newest blocks are the last hour being played back, not the chain as it happens */
+  replaying: boolean;
+  height: number | null;
+  /** blocks between the view and the newest */
+  behind: number;
+}
+
+/** Where the view is: live, replaying, or how far back. Pure. */
+export function viewText({ live, replaying, height, behind }: HudView): string {
+  const block = height === null ? "" : ` · block ${blockHeight(height)}`;
+  if (live) return `${replaying ? "▶ REPLAY" : "● LIVE"}${block}`;
+  return `◀ HISTORY${block} · ${behind} behind · Esc to return`;
 }
 
 /**
@@ -88,13 +105,13 @@ export class Hud {
     });
   }
 
-  update(live: boolean, height: number | null, behind: number, traveled: boolean): void {
-    const text = live
-      ? `● LIVE${height !== null ? ` · block ${height.toLocaleString()}` : ""}`
-      : `◀ HISTORY · block ${height?.toLocaleString() ?? "—"} · ${behind} behind · Esc for live`;
+  update(view: HudView, traveled: boolean): void {
+    const { live, replaying } = view;
+    const text = viewText(view);
     if (text !== this.lastText) {
       this.label.textContent = text;
       this.lastText = text;
+      this.back.textContent = replaying ? "return to replay ⤒" : "return to live ⤒";
     }
     this.root.classList.toggle("history", !live);
     this.back.hidden = live;

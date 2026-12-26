@@ -6,6 +6,11 @@ export function mojosToXch(mojos: string): string {
   return frac ? `${whole}.${frac}` : whole;
 }
 
+/** A block height as the shell writes it everywhere: "7,000,000". */
+export function blockHeight(height: number): string {
+  return height.toLocaleString("en-US");
+}
+
 const FEE_SMALL = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 2 });
 const FEE_LARGE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 

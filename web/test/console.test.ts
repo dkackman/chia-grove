@@ -12,26 +12,26 @@ const agg = (overrides: Partial<BlockAgg> = {}): BlockAgg => ({
 });
 
 test("plain block shows height and spends only", () => {
-  expect(formatBlockLine(agg())).toBe("#8853512 · 14 spends");
+  expect(formatBlockLine(agg())).toBe("#8,853,512 · 14 spends");
 });
 
 test("singular spend", () => {
-  expect(formatBlockLine(agg({ spendCount: 1 }))).toBe("#8853512 · 1 spend");
+  expect(formatBlockLine(agg({ spendCount: 1 }))).toBe("#8,853,512 · 1 spend");
 });
 
 test("asset counts appear only when nonzero", () => {
-  expect(formatBlockLine(agg({ cat: 3, nft: 1 }))).toBe("#8853512 · 14 spends · 3 cat · 1 nft");
-  expect(formatBlockLine(agg({ did: 2 }))).toBe("#8853512 · 14 spends · 2 did");
+  expect(formatBlockLine(agg({ cat: 3, nft: 1 }))).toBe("#8,853,512 · 14 spends · 3 cat · 1 nft");
+  expect(formatBlockLine(agg({ did: 2 }))).toBe("#8,853,512 · 14 spends · 2 did");
 });
 
 test("fees shown in XCH when nonzero", () => {
   expect(formatBlockLine(agg({ fees: "50000000000" }))).toBe(
-    "#8853512 · 14 spends · 0.05 XCH fees"
+    "#8,853,512 · 14 spends · 0.05 XCH fees"
   );
 });
 
 test("a fee is rounded to two figures, so a line stays on one line", () => {
   expect(formatBlockLine(agg({ fees: "641524013" }))).toBe(
-    "#8853512 · 14 spends · 0.00064 XCH fees"
+    "#8,853,512 · 14 spends · 0.00064 XCH fees"
   );
 });

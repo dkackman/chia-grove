@@ -28,6 +28,27 @@ const SOUND_NAME: Record<SoundState, string> = {
   on: "sound on",
   waiting: "sound: tap to start",
 };
+const SPEAKER = "M2.5 6h2.5l3.5-3v10l-3.5-3h-2.5z";
+const WAVES = "M10.8 5.8a3.2 3.2 0 0 1 0 4.4M12.7 3.9a5.9 5.9 0 0 1 0 8.2";
+const CROSS = "M11 6l4 4M15 6l-4 4";
+
+/** A speaker, crossed out while the sound is off. */
+function soundIcon(state: SoundState): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 17 16");
+  svg.setAttribute("aria-hidden", "true");
+  for (const [d, cls] of [
+    [SPEAKER, "body"],
+    [state === "off" ? CROSS : WAVES, "mark"],
+  ]) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", cls);
+    svg.append(path);
+  }
+  return svg;
+}
 const NUDGE_MS = 7000;
 /** A press that travels further than this is a look around, not a click away. */
 const CLICK_SLOP_PX = 8;
@@ -44,7 +65,7 @@ function button(id: string, text: string, label: string, onClick: () => void): H
 }
 
 /**
- * The bar at the top left of every scene: `‹ farm ▾ ›  ♪ ? ⋯`. The scene
+ * The bar at the top left of every scene: `‹ farm ▾ ›  🔈 ? ⋯`. The scene
  * control is always at full strength, since the other scenes are the thing to
  * find; the tools beside it stay quiet until pointed at.
  */
@@ -72,7 +93,7 @@ export function initSceneBar(
 
   const tools = document.createElement("div");
   tools.id = "bar-tools";
-  const sound = button("bar-sound", "♪", "sound", opts.onSound);
+  const sound = button("bar-sound", "", "sound", opts.onSound);
   const guide = button("bar-guide", "?", "what am I looking at?", () => press("guide"));
   const menu = button("bar-menu", "⋯", "share, replay and credits", () => press("menu"));
   tools.append(sound, guide, menu);
@@ -159,7 +180,7 @@ export function initSceneBar(
   );
 
   const setSound = (state: SoundState) => {
-    sound.textContent = state === "waiting" ? "♪ tap" : "♪";
+    sound.replaceChildren(soundIcon(state), ...(state === "waiting" ? ["tap"] : []));
     sound.title = `${SOUND_NAME[state]} (M)`;
     sound.setAttribute("aria-label", SOUND_NAME[state]);
     sound.dataset.state = state;
