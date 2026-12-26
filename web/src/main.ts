@@ -9,6 +9,7 @@ import {
   withHeightParam,
   type LinkOutcome,
 } from "./ui/deep-link.js";
+import { blockHeight } from "./ui/format.js";
 import { setBlockLinkHandler, setCardNames } from "./ui/detail-card.js";
 import { captureCanvas, shareFileName, shareScene, type ShareResult } from "./ui/share.js";
 import type { Visualization, VisualizationHandle } from "./themes/types.js";
@@ -37,7 +38,7 @@ history.replaceState(history.state, "", withThemeParam(location.href, entry.id))
 document.documentElement.dataset.scene = entry.id; // the shell's accent (style.css)
 let bar: SceneBar | null = null;
 
-// Opt-in sound: the ♪ button or M. A remembered "on" (or one the browser
+// Opt-in sound: the speaker button or M. A remembered "on" (or one the browser
 // hasn't started yet) waits for the next gesture: any press but the sound
 // controls themselves, which toggle it directly.
 const sound = new Soundscape(entry.id);
@@ -158,7 +159,10 @@ async function share(themeId: string, label: string): Promise<void> {
   const height = readLinkHeight(location.search);
   const result = await shareScene({
     url: location.href,
-    title: height === null ? `chia grove · ${label}` : `chia grove · ${label} · block ${height}`,
+    title:
+      height === null
+        ? `chia grove · ${label}`
+        : `chia grove · ${label} · block ${blockHeight(height)}`,
     fileName: shareFileName(themeId, height),
     capture: () => captureCanvas(canvas),
   });
@@ -166,7 +170,8 @@ async function share(themeId: string, label: string): Promise<void> {
   if (message) flashStatus(message, 3000);
 }
 
-const notHere = (height: number) => flashStatus(`block ${height} isn't in this scene`, 4000);
+const notHere = (height: number) =>
+  flashStatus(`block ${blockHeight(height)} isn't in this scene`, 4000);
 
 /** Mark the block named by `?height=` once the scene has replayed its history. */
 function wireDeepLink(handle: VisualizationHandle): void {

@@ -500,7 +500,15 @@ export function startTimelord(canvas: HTMLCanvasElement, feed: GroveFeed): Visua
 
     const pinned = travel.pinned !== null;
     const shown = blocks.get(Math.round(target));
-    hud.update(!pinned, shown?.height ?? null, Math.max(0, headSeq - Math.round(target)), traveled);
+    hud.update(
+      {
+        live: !pinned,
+        replaying: feed.replaying,
+        height: shown?.height ?? null,
+        behind: Math.max(0, headSeq - Math.round(target)),
+      },
+      traveled
+    );
     // the URL waits until a pending deep link resolves, so it isn't clobbered first
     if (deepLink.pending === null) {
       heightUrl.update(pinned ? (shown?.height ?? null) : null, performance.now());

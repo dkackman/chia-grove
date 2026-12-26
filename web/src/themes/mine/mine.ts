@@ -220,5 +220,3 @@ export function startMine(canvas: HTMLCanvasElement, feed: GroveFeed) {
     }
   );
 }
-
-export type MineRuntime = ReturnType<typeof startMine>;

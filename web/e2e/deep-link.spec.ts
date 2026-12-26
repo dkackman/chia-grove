@@ -10,7 +10,7 @@ import { openScene, settle, stats } from "./harness.js";
 const IN_BACKLOG = 6999995;
 // The gallery only hangs NFTs, so its link needs a backlog block that carries
 // one. Rather than pin a height to today's demo data, read the seeded run's
-// block log ("#6999997 · 12 spends · 1 nft …") and take the newest such block.
+// block log ("#6,999,997 · 12 spends · 1 nft …") and take the newest such block.
 // Found once per file (the run is deterministic, so every test sees the same block).
 let foundNftBlock: number | undefined;
 async function nftBlock(browser: Browser): Promise<number> {
@@ -24,7 +24,7 @@ async function findNftBlock(browser: Browser): Promise<number> {
     await settle(page);
     const lines = (await page.locator("#console-body").innerText()).split("\n");
     const height = lines
-      .map((line) => line.match(/^#(\d+) .*\bnft\b/)?.[1])
+      .map((line) => line.match(/^#([\d,]+) .*\bnft\b/)?.[1].replaceAll(",", ""))
       .find((h) => h !== undefined && Number(h) < 7_000_000);
     expect(height, "a backlog block with an NFT in the demo run").toBeDefined();
     return Number(height);
@@ -51,7 +51,9 @@ test("a height older than the scene's history says so", async ({ browser }) => {
   const page = await openScene(browser, "grove", { query: `height=${TOO_OLD}` });
   try {
     await settle(page);
-    await expect(page.locator("#status")).toContainText(`block ${TOO_OLD} isn't in this scene`);
+    await expect(page.locator("#status")).toContainText(
+      `block ${TOO_OLD.toLocaleString("en-US")} isn't in this scene`
+    );
     expect((await stats(page)).focusedHeight).toBeNull();
   } finally {
     await page.context().close();
@@ -104,7 +106,7 @@ test("a detail card's 'link to block' marks that block and puts it in the URL", 
       }
     }
     const text = await link.textContent();
-    const linked = Number(text?.match(/\d+/)?.[0]);
+    const linked = Number(text?.match(/[\d,]+/)?.[0].replaceAll(",", ""));
     expect(linked).toBeGreaterThan(0);
     await link.click();
     await page.clock.runFor(32);
