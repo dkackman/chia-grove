@@ -4,12 +4,12 @@ The user said "merge it and start the v8 wire step" and earlier "just dive in, u
 
 ## Intent
 
-Put the whole v8 wire shape in place in one protocol bump (so steps 3 and 4 don't bump again), and give every theme a visual for *who won the block*. Today a block is anonymous; on chain, every block names the farmer who won it.
+Put the whole v8 wire shape in place in one protocol bump (so steps 3 and 4 don't bump again), and give every theme a visual for _who won the block_. Today a block is anonymous; on chain, every block names the farmer who won it.
 
 ## Verified on mainnet (this step's probes, blocks ~9736800–9737450)
 
 - **Winners.** Every block record, transaction block or not, carries its winner: `farmerPuzzleHash` and `poolPuzzleHash`.
-  - **Correction to the Phase 3 overview.** It planned to read winners from `rewardClaimsIncorporated`. That list lags. A transaction block's claims cover the *previous* transaction block and the non-transaction blocks before it, not the block itself: block 9737351's claims are heights 9737342–9737346. Built on it, "who won this block" would show the wrong block's winner.
+  - **Correction to the Phase 3 overview.** It planned to read winners from `rewardClaimsIncorporated`. That list lags. A transaction block's claims cover the _previous_ transaction block and the non-transaction blocks before it, not the block itself: block 9737351's claims are heights 9737342–9737346. Built on it, "who won this block" would show the wrong block's winner.
   - **So:** the poller already fetches every height. It collects each record's two hashes and hands the transaction block the winners of itself and of the non-transaction blocks since the previous one.
 - **Solo vs pooled.** `farmer === pool` means the farmer keeps both rewards (solo). Otherwise the pool reward goes elsewhere, usually a plot NFT's per-farmer singleton. That hash identifies a farm, not a pool, so the scene never names a pool.
 - **Trades.** A spend settles an offer when the spent coin's puzzle hash is `settlementPaymentHash` (XCH), or when its parsed CAT or NFT inner puzzle (`p2Puzzle.puzzleHash`) is.
@@ -36,6 +36,7 @@ Put the whole v8 wire shape in place in one protocol bump (so steps 3 and 4 don'
 ## Winners on screen
 
 There is one shared helper, `web/src/themes/shared/winners.ts`, with four parts:
+
 - **Solo test:** `farmer === pool`.
 - **Colour per farm:** a hue from the pool hash. Solo wins are always gold, so the rare one stands out.
 - **Short id:** the first 6 hex of the farmer hash. It's ASCII, so the board's flap glyphs can show it.
@@ -43,14 +44,14 @@ There is one shared helper, `web/src/themes/shared/winners.ts`, with four parts:
   - `won by 9fbde1 · solo`
   - `3 blocks won · 2 farms · 1 solo`
 
-| Theme | Winner visual |
-|---|---|
-| board | The block header row (live and detail) ends with a short winners field, `WON BY 9FBDE1` / `SOLO 9FBDE1` / `3 WON 1 SOLO`, dropped when the row has no room. Both the field and the board's flap glyphs are ASCII. |
-| timelord | The HUD's hovered-block summary gains the winners line. |
-| gallery | The brass block plaque gains the winners line, kept per height from block events. |
-| grove | A mote of light per win rises from the block's slot, in the farm's colour; a solo win is a larger gold one. |
-| farm | A small pennant per win on the row's end post, in the farm's colour; solo is gold. |
-| mine | A small ore block per win on the block's island chunk, in the farm's colour; solo is gold. This widens `onBlockExtra` to receive the event. |
+| Theme    | Winner visual                                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| board    | The block header row (live and detail) ends with a short winners field, `WON BY 9FBDE1` / `SOLO 9FBDE1` / `3 WON 1 SOLO`, dropped when the row has no room. Both the field and the board's flap glyphs are ASCII. |
+| timelord | The HUD's hovered-block summary gains the winners line.                                                                                                                                                           |
+| gallery  | The brass block plaque gains the winners line, kept per height from block events.                                                                                                                                 |
+| grove    | A mote of light per win rises from the block's slot, in the farm's colour; a solo win is a larger gold one.                                                                                                       |
+| farm     | A small pennant per win on the row's end post, in the farm's colour; solo is gold.                                                                                                                                |
+| mine     | A small ore block per win on the block's island chunk, in the farm's colour; solo is gold. This widens `onBlockExtra` to receive the event.                                                                       |
 
 - **Demo:** the demo emits one win per block at its own height. They are drawn from a second PRNG seeded from the demo's seed, so the demo's existing data (and baselines) don't shift; only the new visuals change screenshots.
 

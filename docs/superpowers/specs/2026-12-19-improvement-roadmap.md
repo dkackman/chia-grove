@@ -10,7 +10,7 @@ what each phase is for.
   and the leftover subagent `worktree-agent-*` branches. Remote `lake` and `pond`
   deleted. Every ref is backed up in `.git/branch-backup-2026-12-19.bundle`
   (restore one with `git fetch .git/branch-backup-2026-12-19.bundle
-  refs/heads/<name>:refs/heads/<name>`); names and SHAs are listed in
+refs/heads/<name>:refs/heads/<name>`); names and SHAs are listed in
   `.git/branch-backup-2026-12-19.txt`.
 
 ### Manual device checks (need a person; not automatable)

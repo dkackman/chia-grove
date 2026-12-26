@@ -5,6 +5,7 @@
 **Goal:** The hub's event history survives a server restart, and the poller resumes after the restored tip.
 
 **Architecture:**
+
 - A SQLite `HistoryStore` appends every published history event.
 - On start, `index.ts` restores the buffer, the media entries and the current verdicts, then hands the poller a resume point.
 
@@ -35,6 +36,7 @@
 **Files:** Create `server/src/web/history-store.ts`. Test `server/test/history-store.test.ts`.
 
 **Produces:**
+
 - `class HistoryStore`:
   - `constructor(path: string, capacity: number, opts?: { protocol?: number })`; `protocol` defaults to `PROTOCOL_VERSION`
   - `static open(path, capacity, opts?): HistoryStore | null`: never throws; a bad file is renamed `<path>.corrupt-<ms>` and a fresh store opened; null only if even that fails
@@ -44,6 +46,7 @@
   - `close(): void`
 
 **Steps:**
+
 - [ ] 1. Tests:
   - round-trip
   - trims to capacity
@@ -58,11 +61,13 @@
 ### Task 2: Restore helpers, buffer clear and hub sink
 
 **Files:**
+
 - Create `server/src/web/history-restore.ts`.
 - Modify `server/src/web/ring-buffer.ts` and `server/src/web/hub.ts`.
 - Test `server/test/history-restore.test.ts`, `server/test/ring-buffer.test.ts` and `server/test/hub.test.ts`.
 
 **Produces:**
+
 - `resumePoint(events: GroveEvent[]): { lastHeight: number; known: Map<number, string> } | null`
 - `restoreHistory(loaded, deps: { media: MediaIndex; verdict: (launcherId: string) => Disposition | undefined }): GroveEvent[]`:
   - puts the media entries back
@@ -73,6 +78,7 @@
 - `Hub.restore(events: GroveEvent[]): void` pushes into the buffer without calling `onHistory` or sending
 
 **Steps:**
+
 - [ ] 1. Tests:
   - `resumePoint`: plain blocks give the last height; block 5, then reorg(4), then block 4′ gives `known` with 4 → h4′ and no 5; no blocks gives null
   - `restoreHistory`: an ok NFT keeps its media; blocked loses media and is stamped; sensitive is stamped; non-NFT events pass unchanged
@@ -86,10 +92,12 @@
 **Files:** Modify `server/src/ingest/coinset-poller.ts` and `server/src/ingest/types.ts`. Test `server/test/coinset-poller.test.ts`.
 
 **Produces:**
+
 - `PollerOptions.resume?: { lastHeight: number; known: Map<number, string> }`
 - `ChainHandlers.onGap?(): void`
 
 **Steps:**
+
 - [ ] 1. Tests (with the existing fake `RpcView`):
   - with resume at height 100 and peak 103: the blocks applied are 101..103, with no backfill from 103 − 150
   - with resume `known` holding 100 → "a" and the chain's 101 `prevHash` "b": `onReorg` gets the fork the existing logic computes, and no blocks above the fork are reported twice
@@ -101,6 +109,7 @@
 **Files:** Modify `server/src/index.ts`, `deploy/chia-grove.service` and `server/CLAUDE.md`.
 
 **Steps:**
+
 - [ ] 1. Wire it:
   - `HistoryStore.open(HISTORY_DB_PATH, 10000)`
   - `restoreHistory` → `hub.restore`

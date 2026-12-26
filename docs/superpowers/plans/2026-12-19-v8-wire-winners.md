@@ -5,6 +5,7 @@
 **Goal:** Land the v8 wire shape (`rewards`, `trade`, `MomentEvent`) and show who won each block in all six themes.
 
 **Architecture:**
+
 - The poller collects every block record's farmer and pool hashes, and hands each transaction block the winners since the previous one.
 - `classifyBlock` flags offer settlements.
 - The web app gets one shared winners helper, and each theme gets a small mark or text line.
@@ -37,12 +38,14 @@
 **Files:** `shared/src/index.ts`, `server/src/web/history-store.ts`, `web/src/net/seen-blocks.ts`; tests `server/test/history-store.test.ts` and `web/test/seen-blocks.test.ts`.
 
 **Produces:**
+
 - `BlockEvent.rewards?: BlockWin[]`, with `export interface BlockWin { height: number; farmer: string; pool: string }`
 - `SproutEvent.trade?: true`
 - `export interface MomentEvent { type: "moment"; kind: string; height: number; coinId?: string; amount?: string; count?: number }`, added to `GroveEvent`
 - `PROTOCOL_VERSION = 8`, with a v8 comment line
 
 Steps:
+
 - [ ] **Test: "a v7 file loads under v8; v6 and v9 load empty".** Open with `protocol: 7` and append a block. Reopen with `protocol: 8` and the event is still there. Do the same with 6 and with 9, and the reopened store is empty.
 - [ ] **Test: "a moment at or above an applied reorg's fork is dropped, like a sprout".** Mirror the existing sprout orphan test.
 - [ ] Run both and watch them fail.
@@ -54,6 +57,7 @@ Steps:
 ### Task 2: Winners on the server
 
 **Files:**
+
 - `server/src/ingest/types.ts`: `BlockInfo.farmer: string`, `pool: string`, and `BlockData.rewards?: BlockWin[]`
 - `server/src/ingest/coinset-view.ts`: `toBlockInfo` takes the hex of `farmerPuzzleHash` and `poolPuzzleHash`
 - `server/src/ingest/coinset-poller.ts`
@@ -63,6 +67,7 @@ Steps:
 - tests: `coinset-poller.test.ts`, `classify.test.ts`, `block-lookup.test.ts`
 
 The poller keeps `private wins: BlockWin[]`:
+
 - `applyBlock` pushes `{ height, farmer, pool }` after a successful apply, for every height.
 - On a transaction block it passes `rewards: wins` (this block included) in `BlockData`, then empties `wins`.
 - A reorg drops the wins above the fork. A reset (`lastHeight = -1`, gap or deep reorg) empties them.
@@ -71,6 +76,7 @@ The poller keeps `private wins: BlockWin[]`:
 `block-lookup` walks back from `height - 1` with `getBlockInfo` while the records aren't transaction blocks, at most 32 steps. Then it builds the same list.
 
 Steps:
+
 - [ ] **Tests (`FakeRpc` gains farmer/pool per block):**
   - "a transaction block carries the winners since the previous one, its own last": heights 10 (tx), 11, 12, 13 (tx) → block 13's rewards are heights 11, 12, 13.
   - "a reorg drops winners above the fork".
@@ -84,11 +90,13 @@ Steps:
 **Files:** `server/src/classify/classify.ts`; test `server/test/classify.test.ts`, which uses `server/test/fixtures/v8-mainnet.json` (one real XCH, CAT and NFT settlement spend each).
 
 Rules:
+
 - An XCH spend is a trade when `coin.puzzleHash === settlementPaymentHash`.
 - A CAT or NFT spend is a trade when the parsed `p2Puzzle.puzzleHash` is.
 - Set `trade: true` only then, and never set it to false.
 
 Steps:
+
 - [ ] **Tests:**
   - "the mainnet XCH/CAT/NFT settlement spends are flagged trade". Build each `CoinSpend` from the fixture's hex.
   - "an ordinary spend has no trade field" (the existing simulator spends).
@@ -99,6 +107,7 @@ Steps:
 **Files:** create `web/src/themes/shared/winners.ts`; modify `web/src/net/demo.ts`; tests `web/test/winners.test.ts` and `web/test/demo.test.ts` (or the existing demo tests).
 
 **Produces (`winners.ts`, all pure):**
+
 - `isSolo(w: BlockWin): boolean`
 - `farmId(w: BlockWin): string`: the first 6 hex of the farmer hash
 - `winColor(w: BlockWin): THREE.Color`: solo gives gold `#f2c14e`; otherwise HSL(hue from the pool hash's first 6 hex, 0.55, 0.6)
@@ -108,11 +117,13 @@ Steps:
   - more: `3 blocks won · 2 farms · 1 solo`, where the solo part only appears when there is a solo win
 
 Demo:
+
 - `const seed = …; random = mulberry32(seed); winRandom = mulberry32(seed ^ 0x9e3779b9)`.
 - Eight fake farms; one of them is solo (farmer === pool).
 - Each demo block gets `rewards: [{ height, … }]`, with the farm picked by `winRandom`.
 
 Steps:
+
 - [ ] **Tests:**
   - winners: each format above, plus a colour that is stable per pool, and gold for solo.
   - demo: "rewards don't shift the main stream". The same `Math.random` seed gives the same headerHash and spend count as before the change. Pin it with a recorded expected value from the current code, captured before editing.
@@ -121,19 +132,22 @@ Steps:
 ### Task 5: Text themes (board, timelord, gallery)
 
 **Files:**
+
 - `web/src/themes/board/header.ts`, plus its callers in `board.ts`
 - `web/src/themes/timelord/hud.ts`, plus `timelord.ts` (the record keeps `rewards`)
 - `web/src/themes/gallery/pieces.ts`, plus `gallery.ts` (a height → rewards map, capped at 512 heights)
 - tests in the matching `web/test/*` files
 
 **Produces:**
+
 - `boardWinText(rewards?: BlockWin[]): string`, which gives one of `WON BY 9FBDE1`, `SOLO 9FBDE1` or `3 WON 1 SOLO`, else `""`.
 - `blockLabel` / `detailBlockLabel` gain an optional `rewards` argument. The field is appended after three spaces, only if the row still fits `BOARD_COLS`.
 - The narrow board puts it on the head line when it fits `NARROW_COLS`.
-- Timelord: `BlockSummary.rewards?` appends `winnersLine` as one more ` · ` part.
+- Timelord: `BlockSummary.rewards?` appends `winnersLine` as one more `·` part.
 - Gallery: `blockPlaque(height, line)` draws a second, smaller line when `line` isn't empty, which makes the plaque a little taller.
 
 Steps:
+
 - [ ] **Tests:**
   - board: the field shows when it fits, is dropped when it doesn't, and the label is unchanged with no rewards.
   - timelord: the summary has the line when rewards are present, and is unchanged without them.
@@ -143,17 +157,20 @@ Steps:
 ### Task 6: Visual themes (grove, farm, mine)
 
 **Files:**
+
 - grove: a new `web/src/themes/grove/win-motes.ts`, called from `index.ts`'s block handler
 - farm: a new `web/src/themes/farm/win-pennants.ts`, called from `index.ts`'s block case
 - mine: a new `web/src/themes/mine/win-ore.ts`; `mine.ts` widens `onBlockExtra` to pass the event
 - tests: a pure placement or colour function per module
 
 Each mark is one `InstancedMesh` (or `InstancedKind`) of a small fixed capacity, with instance colour from `winColor` and solo drawn larger:
+
 - **grove:** a mote that rises and fades over about 6 s from the block's slot. Live blocks only. It is skipped under reduced motion, and the motes are hidden when idle.
 - **farm:** a pennant per win on the row's end post. It stays with the row, is cleared when the row is re-plowed or reorged, and holds at most 4 per row.
 - **mine:** an ore block per win, seated on the block's cell through the existing `SpecialSeats` (as a cube special), or else at the cell centre on top. It is cleared with the cell on a reorg or lap.
 
 Steps:
+
 - [ ] **Tests:** each module's pure parts: placement, colour, the cap, and a clear on reorg or re-plow. Each also gets "no rewards → nothing placed".
 - [ ] Run them and watch them fail. Implement. Run them and watch them pass. Run the full suite, typecheck and lint. Commit.
 
