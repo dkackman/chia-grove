@@ -5,6 +5,7 @@
 **Goal:** Fee-pressure weather in grove, farm and mine; real-clock light in farm; the real moon phase in grove.
 
 **Architecture:**
+
 - **Pure core:** a pure `themes/shared/conditions.ts` holds the signal, the easing, the clock, the moon and the URL overrides.
 - **Rain:** a shared instanced `themes/shared/rain.ts`.
 - **Themes:** each theme feeds its existing sky/mist modules through new setters.
@@ -37,12 +38,14 @@ These apply to every task:
 ### Task 1: Pure conditions core + demo PRNG + demo fees
 
 **Files:**
+
 - Create: `web/src/themes/shared/conditions.ts`
 - Create: `web/test/conditions.test.ts`
 - Modify: `web/src/net/demo.ts`
 - Modify: `web/test/demo.test.ts` (if it exists; otherwise add the cases to `conditions.test.ts`)
 
 **Produces:**
+
 - `weatherLevel(fees: string, cost: string): number` in [0, 1], computed as `log10(1 + 20·fees/cost) / log10(101)`; 0 when cost ≤ 0 or unparsable.
 - `class WeatherEase`
   - `set(target)`: the first call snaps, later calls retarget.
@@ -54,6 +57,7 @@ These apply to every task:
 - `RAIN_START = 0.5`, `RAIN_FULL = 0.9`, and `rainAmount(w)` (a smoothstep between them).
 
 **Steps:**
+
 - [ ] **1. Tests:**
   - `weatherLevel("0","1e11") = 0`
   - `weatherLevel("2000000000","102451410059") < 0.1`, the live mainnet sample
@@ -76,12 +80,14 @@ These apply to every task:
 ### Task 2: Shared rain
 
 **Files:**
+
 - Create: `web/src/themes/shared/rain.ts`
 - Create: `web/test/rain.test.ts`
 
 **Consumes:** `mulberry32`.
 
 **Produces:**
+
 - `class Rain`
   - `constructor(opts: { cap: number; color: number; width: number; length: number; speed: number; radius: number; height: number; opacity: number; seed: number })`
   - `readonly mesh: THREE.Mesh`
@@ -92,6 +98,7 @@ These apply to every task:
 - `rainCount(intensity, cap, simple): number`: `round(cap · intensity · (simple ? 0.5 : 1))`, clamped.
 
 **Steps:**
+
 - [ ] **1. Tests:**
   - `rainCount(0,1000,false)=0`, `(1,1000,false)=1000`, `(1,1000,true)=500`, `(NaN,…)=0`
   - A `Rain` built in node has `mesh.visible === false`, and after `setIntensity(0.5)` it is visible with `geometry.instanceCount === cap/2`
@@ -108,16 +115,19 @@ These apply to every task:
 ### Task 3: Farm weather
 
 **Files:**
+
 - Modify: `web/src/themes/farm/sky.ts`
 - Modify: `web/src/themes/farm/index.ts`
 - Test: `web/test/farm-sky.test.ts` (create if absent)
 
 **Produces:**
+
 - `FarmSky.setWeather(w)`
 - Pure `farmCover(signalLost: boolean, w: number) = max(lost ? 1 : 0, 0.85·w)`
 - `farmSunDim(w) = 1 − 0.4·w`
 
 **Steps:**
+
 - [ ] **1. Tests:** `farmCover(false,0)=0`, `farmCover(true,0.2)=1`, `farmCover(false,1)=0.85`, `farmSunDim(0)=1`, `farmSunDim(1)=0.6`.
 - [ ] **2.** Run the test. Expected: FAIL.
 - [ ] **3.** Implement:
@@ -133,15 +143,18 @@ These apply to every task:
 ### Task 4: Farm daylight by local clock
 
 **Files:**
+
 - Modify: `web/src/themes/farm/sky.ts`
 - Modify: `web/src/themes/farm/index.ts`
 - Test: `web/test/farm-sky.test.ts`
 
 **Produces:**
+
 - `daylightAt(hour): FarmLight`, with `FarmLight = { zenith, horizon, haze, sun: THREE.Color; key, fill, night: number }`, blended from keyframes at hours 0, 5, 6.5, 9, 16, 18.5, 20, 24 (24 = 0).
 - `FarmSky.setHour(h)`
 
 **Steps:**
+
 - [ ] **1. Tests:**
   - At 12, every colour equals `FARM`'s palette and `key = night = 0`; the multiplier and `fill` are 1.
   - At 0, `night = 1` and `key ≥ 0.3`.
@@ -159,6 +172,7 @@ These apply to every task:
 ### Task 5: Mine weather
 
 **Files:**
+
 - Modify: `web/src/themes/mine/sky.ts`
 - Modify: `web/src/themes/mine/mine.ts`
 - Modify: `web/src/themes/mine/index.ts`
@@ -167,6 +181,7 @@ These apply to every task:
 **Produces:** `MineSky.setWeather(w)` and pure `mineStorm(w) = { day: 1 − 0.35·w, grey: 0.6·w }`.
 
 **Steps:**
+
 - [ ] **1. Tests:** `mineStorm(0)` → day 1, grey 0; `mineStorm(1)` → 0.65 and 0.6.
 - [ ] **2.** Run the test. Expected: FAIL.
 - [ ] **3.** Implement:
@@ -180,6 +195,7 @@ These apply to every task:
 ### Task 6: Grove mist and the real moon
 
 **Files:**
+
 - Modify: `web/src/themes/grove/sky.ts`
 - Modify: `web/src/themes/grove/trees.ts`
 - Modify: `web/src/themes/grove/grove.ts`
@@ -187,11 +203,13 @@ These apply to every task:
 - Test: `web/test/grove-sky.test.ts` (create if absent)
 
 **Produces:**
+
 - `Sky.setMoonPhase(p)` and `Sky.setWeather(w)`; the mist's `setWeather(w)`.
 - Pure `illumination(p) = (1 − cos 2πp)/2`.
 - Pure `groveFog(w) = 0.016·(1 + 0.6·w)`.
 
 **Steps:**
+
 - [ ] **1. Tests:** `illumination(0)=0`, `illumination(0.5)=1`, `illumination(0.25)≈0.5`, `groveFog(0)=0.016`, `groveFog(1)≈0.0256`.
 - [ ] **2.** Run the test. Expected: FAIL.
 - [ ] **3.** Implement:
@@ -208,12 +226,14 @@ These apply to every task:
 ### Task 7: E2E coverage + docs
 
 **Files:**
+
 - Modify: `web/e2e/harness.ts` (`timezoneId: "UTC"`)
 - Create: `web/e2e/conditions.spec.ts`
 - Modify: `web/e2e/render-budgets.json` (via CI)
 - Modify: `web/CLAUDE.md`
 
 **Steps:**
+
 - [ ] **1.** `conditions.spec.ts` covers four desktop cases, `farm-storm` (`weather=1`), `farm-night` (`hour=22`), `mine-storm` and `grove-storm`:
   - Settle, then check budgets under keys like `"farm-storm"` (reuse `checkBudget` by exporting it from a small `budgets.ts` shared with `scenes.spec.ts`).
   - Compare a screenshot on Linux only.

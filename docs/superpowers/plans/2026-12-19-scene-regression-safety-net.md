@@ -34,23 +34,31 @@
 ### Task 1: Stats hook
 
 **Files:**
+
 - Create: `web/src/themes/shared/test-hook.ts`
 - Modify: `web/src/themes/shared/render-loop.ts` (in `start`: set `renderer.info.autoReset = false`; in `frame()`: call `renderer.info.reset()` right before the draw, and `publishStats(renderer)` right after it)
 - Modify: `web/src/themes/shared/load-pool.ts` (one counter: `noteLoadStart()` in `submit`, `noteLoadEnd()` when the job settles, is dropped, or times out, so it counts jobs submitted and not yet finished)
 - Test: `web/test/test-hook.test.ts`
 
 **Interfaces:**
+
 - Produces:
+
   ```ts
   export interface GroveStats {
-    frames: number; calls: number; triangles: number;
-    geometries: number; textures: number; pendingLoads: number;
+    frames: number;
+    calls: number;
+    triangles: number;
+    geometries: number;
+    textures: number;
+    pendingLoads: number;
   }
   export function publishStats(renderer: Pick<THREE.WebGLRenderer, "info">): void; // frames++, copies info, writes window.__groveStats
   export function noteLoadStart(): void;
   export function noteLoadEnd(): void;
   export function readStats(): GroveStats | undefined; // returns window.__groveStats
   ```
+
   `window.__groveStats` is the contract the e2e specs read. Declare it in a `declare global` block in `test-hook.ts`.
 
 - [ ] **Step 1: Write the failing tests** in `web/test/test-hook.test.ts`:
@@ -66,18 +74,25 @@
 ### Task 2: Deterministic scene harness and spike (gate)
 
 **Files:**
+
 - Create: `web/e2e/harness.ts`
 - Create: `web/e2e/spike.spec.ts` (deleted in Task 3)
 - Modify: `playwright.config.ts` (`use.timezoneId: 'UTC'`, `use.locale: 'en-US'`)
 - Modify: `package.json` (pin `@playwright/test` to `1.66.1`; add `"test:e2e:linux": "docker run --rm --platform linux/amd64 -v \"$PWD\":/work -w /work mcr.microsoft.com/playwright:v1.66.1-noble bash -c 'npm ci && npx playwright test'"`, used only for the spike and local debugging, never for baselines)
 
 **Interfaces:**
+
 - Consumes: `window.__groveStats` (Task 1).
 - Produces (in `harness.ts`):
+
   ```ts
-  export const CLOCK_EPOCH: number;            // Date.UTC(2026,0,1,12,0,0)
-  export const SETTLE_MS: number;              // chosen by the spike; start at 3000
-  export async function openScene(page: Page, themeId: string, opts?: { seed?: number }): Promise<void>;
+  export const CLOCK_EPOCH: number; // Date.UTC(2026,0,1,12,0,0)
+  export const SETTLE_MS: number; // chosen by the spike; start at 3000
+  export async function openScene(
+    page: Page,
+    themeId: string,
+    opts?: { seed?: number }
+  ): Promise<void>;
   //   addInitScript(seeded Math.random, mulberry32, default seed 1) → clock.install({time: CLOCK_EPOCH})
   //   → clock.pauseAt(CLOCK_EPOCH) → goto(`/?theme=${themeId}&demo=1`)
   //   → wait (real time) until window.__groveStats is defined
@@ -86,11 +101,17 @@
   //   → clock.runFor(200) (≈12 frames so loaded textures reach the screen)
   export async function stats(page: Page): Promise<GroveStats>;
   ```
+
   mulberry32, injected as the init script body:
+
   ```js
   let a = SEED >>> 0;
-  Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  Math.random = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   ```
 
 - [ ] **Step 1: Write `spike.spec.ts`:**
@@ -104,11 +125,13 @@
 ### Task 3: Screenshot matrix
 
 **Files:**
+
 - Create: `web/e2e/scenes.spec.ts`
 - Delete: `web/e2e/spike.spec.ts`
 - Modify: `playwright.config.ts` (`expect.toHaveScreenshot: { maxDiffPixelRatio: 0.01 }`; `snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}'`, no platform suffix since only Linux compares)
 
 **Interfaces:**
+
 - Consumes: `openScene`, `settle` (Task 2); `THEMES` from `web/src/themes/index.ts`.
 - Produces: screenshot names `<themeId>-desktop.png`, `<themeId>-phone.png`; a `VIEWPORTS` const exported from `harness.ts` (`{ desktop: {width:1280,height:800}, phone: {width:390,height:844, hasTouch:true, isMobile:true} }`) for Task 5.
 
@@ -120,10 +143,12 @@
 ### Task 4: Render budgets
 
 **Files:**
+
 - Modify: `web/e2e/scenes.spec.ts` (budget check in the same test, before the platform skip)
 - Create: `web/e2e/render-budgets.json` (shape: `{ "<themeId>": { "<viewport>": { "calls": n, "triangles": n, "geometries": n, "textures": n } } }`)
 
 **Interfaces:**
+
 - Consumes: `stats` (Task 2).
 - Produces: `render-budgets.json` (Task 6 refreshes it).
 
@@ -135,9 +160,11 @@
 ### Task 5: Tap-to-card and reduced-motion checks
 
 **Files:**
+
 - Create: `web/e2e/interaction.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `openScene`, `settle`, `VIEWPORTS.phone`.
 
 - [ ] **Step 1:** `tap opens the detail card` per theme, phone viewport: after `settle`, tap a 6×10 grid of points over the canvas, and after each tap `clock.runFor(100)` and check `#card.visible`. Expect at least one tap to open it. Themes whose input isn't the shared picker (`selfManagedInput`) get `test.skip` with the reason, unless their own tap path also shows `#card`; check each one rather than assuming.
@@ -148,6 +175,7 @@
 ### Task 6: CI wiring
 
 **Files:**
+
 - Modify: `.github/workflows/ci.yml` (new job `e2e`: `runs-on: ubuntu-latest`, `container: mcr.microsoft.com/playwright:v1.66.1-noble`, steps `npm ci`, `npx playwright test`; upload `test-results/` as an artifact on failure)
 - Create: `.github/workflows/update-baselines.yml` (`workflow_dispatch`; `permissions: contents: write`; same container; checkout `${{ github.ref }}`; `npx playwright test web/e2e/scenes.spec.ts --update-snapshots`; commit `web/e2e/__screenshots__` and `web/e2e/render-budgets.json` as `chore(e2e): update baselines [skip ci]`, only if changed; push to the same branch. The container needs `git config --global --add safe.directory "$GITHUB_WORKSPACE"`.)
 - Modify: `web/CLAUDE.md` (a short "Scene regression tests" section: what runs where, how to refresh baselines: run the workflow on your branch, then pull)
@@ -160,10 +188,12 @@
 ### Task 7: Local perf report
 
 **Files:**
+
 - Create: `scripts/perf-report.ts` (run with `tsx`, already used by the server)
 - Modify: `package.json` (`"perf": "tsx scripts/perf-report.ts"`)
 
 **Interfaces:**
+
 - Consumes: `window.__groveStats` (Task 1). Starts the Vite dev server itself if :5173 isn't up, and stops it at the end.
 
 - [ ] **Step 1:** Implement: `chromium.launch({ headless: false })`, real clock, desktop viewport. For each theme, open demo, wait 3 s, then sample `frames` over 10 s while collecting per-frame intervals from a `requestAnimationFrame` probe injected via `page.evaluate`. Print a table: theme, median ms, p95 ms, calls, triangles. It always exits 0.
