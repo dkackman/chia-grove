@@ -43,6 +43,7 @@ export class BoardNav {
     this.input.type = "text";
     this.input.inputMode = "numeric";
     this.input.placeholder = "block height";
+    this.input.setAttribute("aria-label", "block height");
     this.input.autocomplete = "off";
 
     const submit = document.createElement("button");

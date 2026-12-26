@@ -12,6 +12,8 @@ export interface ThemeEntry {
   label: string;
   /** One line for the scene picker. */
   blurb: string;
+  /** The scene is itself a list of blocks, so the shell's log would only repeat it. */
+  ownLog?: true;
   load(): Promise<Visualization>;
 }
 
@@ -44,6 +46,7 @@ export const THEMES: readonly ThemeEntry[] = [
     id: "board",
     label: "The Big Board",
     blurb: "a split-flap departure board of live spends",
+    ownLog: true,
     load: () => import("./board/index.js").then((m) => m.board),
   },
   {

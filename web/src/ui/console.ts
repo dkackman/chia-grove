@@ -1,5 +1,5 @@
 import type { GroveEvent } from "@grove/shared";
-import { mojosToXch } from "./format.js";
+import { roundedXch } from "./format.js";
 import { storage } from "./storage.js";
 import { SMALL_SCREEN } from "./small-screen.js";
 
@@ -23,7 +23,7 @@ export function formatBlockLine(agg: BlockAgg): string {
   for (const kind of ["cat", "nft", "did"] as const) {
     if (agg[kind] > 0) parts.push(`${agg[kind]} ${kind}`);
   }
-  if (agg.fees !== "0") parts.push(`${mojosToXch(agg.fees)} XCH fees`);
+  if (agg.fees !== "0") parts.push(`${roundedXch(agg.fees)} XCH fees`);
   return parts.join(" · ");
 }
 
@@ -62,7 +62,7 @@ export class BlockConsole {
 
   private render(): void {
     this.body.hidden = this.collapsed;
-    this.toggle.textContent = this.collapsed ? "▤" : "log ✕";
+    this.toggle.textContent = this.collapsed ? "log" : "log ✕";
     this.toggle.setAttribute("aria-expanded", String(!this.collapsed));
     this.toggle.setAttribute("aria-label", this.collapsed ? "Show block log" : "Hide block log");
   }

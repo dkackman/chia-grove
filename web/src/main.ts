@@ -34,6 +34,7 @@ const status = document.getElementById("status") as HTMLDivElement;
 const entry = resolveTheme(location.search, storage.getItem(THEME_STORAGE_KEY));
 // pin the scene in the address bar: share and card links copy location.href
 history.replaceState(history.state, "", withThemeParam(location.href, entry.id));
+document.documentElement.dataset.scene = entry.id; // the shell's accent (style.css)
 let bar: SceneBar | null = null;
 
 // Opt-in sound: the ♪ button or M. A remembered "on" (or one the browser
@@ -69,7 +70,9 @@ addEventListener("keydown", (e) => {
   else if (THEMES[shortcut.index].id !== entry.id) switchTheme(THEMES[shortcut.index].id);
   e.preventDefault();
 });
-const blockConsole = new BlockConsole(document.getElementById("console") as HTMLDivElement);
+const blockConsole = entry.ownLog
+  ? null
+  : new BlockConsole(document.getElementById("console") as HTMLDivElement);
 
 status.setAttribute("role", "status");
 status.setAttribute("aria-live", "polite");
@@ -255,7 +258,7 @@ entry.load().then(
     wireMoments(handle);
     setCardNames(theme.names ?? {});
     wireGuide(theme, handle, bar);
-    feed.onEvent((event) => blockConsole.handle(event));
+    if (blockConsole) feed.onEvent((event) => blockConsole.handle(event));
     feed.start();
   },
   (err: unknown) => {
