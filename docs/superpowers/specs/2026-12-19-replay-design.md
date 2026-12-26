@@ -9,17 +9,20 @@ A visitor arriving now sees the finished scene. Replay lets them watch the last 
 ## Goals, non-goals and anti-goals
 
 **Goals**
+
 - A "replay the last hour" button in the legend, and `?replay=1`, both in all six scenes.
 - The last hour of blocks plays back at about 40× (roughly 90 s), each block landing like a live one. The pace is checked by eye in all six scenes.
 - The status line shows "replay · HH:MM" with the original block time, and "skip to live" ends it at once.
 - Afterwards the scene simply continues live, and the URL loses `?replay`.
 
 **Non-goals**
+
 - No scrubbing or pausing.
 - No replay longer than an hour. The server's 10,000-event buffer covers a few hours, but an hour keeps replay short.
 - No server or protocol change.
 
 **Anti-goals**
+
 - No live event may be lost or reordered: live batches that arrive during a replay queue behind it.
 - No per-theme replay code. Themes already treat a block younger than 120 s as live, and that is all a replay needs.
 
@@ -37,6 +40,7 @@ Starting a replay reloads the page with `?replay=1`. Themes have no reset, and a
 - **Content flags:** a flag in the window is stamped onto its NFT sprout's `mediaFilter` and then dropped, so art is filtered from the first frame. A flag whose sprout is in the backdrop, or isn't in the window, moves to the backdrop.
 
 **Playing it back.** A `ReplayGate` holds the steps.
+
 - **Ticking:** the feed ticks it each animation frame with `dt` (capped at 0.25 s). A hidden tab pauses it, and returning to the tab skips to live.
 - **Rewriting released blocks:**
   - `timestamp` becomes `max(original, now − 5)`, so every theme's live gate (farm, grove and mine at 120 s; timelord at 240 s) plays the fanfare.
@@ -44,10 +48,12 @@ Starting a replay reloads the page with `?replay=1`. Themes have no reset, and a
   - `mempoolIncluded` and `mempoolRemaining` are removed, so stale mempool numbers don't drive hens, firefly dives or timelord's 1.8 s mote hold.
 
 **Live events during a replay.**
+
 - Live ambient and price go straight through.
 - Live blocks, sprouts, reorgs and flags join the gate as further steps (0.4 s apart), so they don't all land at once at the end.
 
 **Ending a replay.**
+
 - **Skip:** releases every remaining step at once, with original timestamps, as quiet history.
 - **Socket drop or reconnect snapshot:** cancels the replay. Blocks are recorded as seen only at dispatch, so the reconnect snapshot carries every unreleased block through the normal path.
 - **When it ends:** main.ts removes `?replay` from the URL and flashes "back to live".

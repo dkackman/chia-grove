@@ -30,12 +30,14 @@
 ### Task 1: Shared colour, demo flags, detail card
 
 **Files:**
+
 - Create: `web/src/themes/shared/trades.ts`
 - Modify: `web/src/net/demo.ts` (in `sprout()`, after the event is built)
 - Modify: `web/src/ui/detail-card.ts`
 - Test: `web/test/trades.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `TRADE_INK: number`
   - `TRADE_HUE: number` (from `new Color(TRADE_INK).getHSL`)
@@ -86,12 +88,14 @@
 ### Task 5: Mine trade coins
 
 **Files:**
+
 - Modify `web/src/themes/mine/win-ore.ts`: generalize into a `SeatMarkers` class, constructed as `(scene, geometry, cap, rotation?)`. Keep `WinOre` as a thin subclass or factory, so the ore tests still pass.
 - Create: `web/src/themes/mine/trade-coins.ts`
 - Wire: `web/src/themes/mine/index.ts`
 - Test: `web/test/mine-trade-coins.test.ts`
 
 **Interfaces:**
+
 - `tradeCoinFor(event: SproutEvent): { id: string; color: THREE.Color; scale: number } | null`: `trade:${coinId}`, `TRADE_INK`, scale 1; null when not a trade.
 - `TradeCoins`: `place(spec, height, chunk, seat)`, `clearAbove(h)`, `clearIds(ids)`, `count`. Geometry `CylinderGeometry(0.38, 0.38, 0.1, 20)` rotated to stand on edge, unlit. Cap `MAX_BLOCK_SLOTS * 2`.
 

@@ -31,11 +31,13 @@
 ### Task 1: Feed "caught up" signal
 
 **Files:**
+
 - Modify: `web/src/net/drain-queue.ts` (`onIdle(fn: () => void): void` — called each time a drain empties the queue)
 - Modify: `web/src/net/feed.ts` (`onCaughtUp(fn: () => void): void` — fires once per snapshot, when the queue has drained it, demo included; fires again after a reconnect's snapshot)
 - Test: `web/test/drain-queue.test.ts` (existing file if present), `web/test/feed-caught-up.test.ts`
 
 **Interfaces:**
+
 - Produces: `DrainQueue.onIdle(fn)`, `GroveFeed.onCaughtUp(fn)`.
 
 - [ ] **Step 1:** Tests: `onIdle fires once after the last item of a batch drains, not per frame` (manual scheduler, 250 items at budget 120 → fires after the 3rd frame exactly once); `onIdle does not fire for a cleared queue`. Feed: in demo mode (`?demo=1` via a stubbed `location`, or by calling the demo sink path the feed uses), `onCaughtUp` fires once after the backlog drains and is not called by later live batches.
@@ -47,6 +49,7 @@
 ### Task 2: Shared deep-link handling, timelord and board
 
 **Files:**
+
 - Create: `web/src/ui/deep-link.ts`. Move `readHeightParam`, `withHeightParam` and `HeightUrl` here from `web/src/themes/timelord/deep-link.ts`, and re-point timelord's imports. Delete the old file and move its tests along with it.
 - Modify: `web/src/themes/types.ts` (`VisualizationHandle.focusHeight?(height: number): boolean`; `readsHeightLink?: boolean`, meaning the theme already reads the URL at start: timelord and the board)
 - Modify: `web/src/themes/shared/test-hook.ts` (`noteFocus(height: number | null)`; `GroveStats.focusedHeight: number | null`)
@@ -56,17 +59,21 @@
 - Test: `web/test/deep-link.test.ts`
 
 **Interfaces:**
+
 - Produces:
+
   ```ts
   export function readLinkHeight(search: string): number | null; // `height`, else `block`, else null
-  export type LinkOutcome = { kind: "focus"; height: number } | { kind: "missing"; height: number } | null;
+  export type LinkOutcome =
+    { kind: "focus"; height: number } | { kind: "missing"; height: number } | null;
   export class BlockLinkTracker {
     constructor(height: number | null);
-    noteBlock(height: number): LinkOutcome;   // after caught up: the pending height arriving → focus
-    caughtUp(): LinkOutcome;                  // pending seen → focus; a later height seen → missing; else null (future: keep waiting)
+    noteBlock(height: number): LinkOutcome; // after caught up: the pending height arriving → focus
+    caughtUp(): LinkOutcome; // pending seen → focus; a later height seen → missing; else null (future: keep waiting)
     clear(): void;
   }
   ```
+
   In main.ts: when the outcome is `focus`, `handle.focusHeight?.(h)`; false → `missing`. When it's `missing`, `flashStatus(\`block ${h} isn't in this scene\`, 4000)`. Skip the initial URL for themes with `readsHeightLink`.
 
 - [ ] **Step 1:** Tests: `readLinkHeight` prefers `height`, falls back to `block`, rejects `-1`, `1.5`, `""` and `abc`. `BlockLinkTracker`: (a) pending seen before caught-up → `caughtUp()` returns focus; (b) only higher heights seen → missing; (c) nothing at or above seen (future) → null, then `noteBlock(pending)` → focus; (d) `noteBlock` before caught-up returns null (it defers); (e) null height → always null. The existing timelord deep-link tests pass from their new location.
@@ -78,6 +85,7 @@
 ### Task 3: Detail card "link to block N"
 
 **Files:**
+
 - Modify: `web/src/ui/detail-card.ts` (`setBlockLinkHandler(fn: (height: number) => void): void`; when a handler is set, the card shows a `link to block N` anchor whose `href` is `withHeightParam(location.href, N)`; a click calls `preventDefault`, then the handler)
 - Modify: `web/src/main.ts` (handler: `history.replaceState` to that href, then `handle.focusHeight?.(N)`; false → the "isn't in this scene" message)
 - Test: `web/test/detail-card-link.test.ts` (jsdom, as the existing card tests do)
@@ -89,24 +97,28 @@
 ### Task 4: Shared focus timer and the grove marker
 
 **Files:**
+
 - Create: `web/src/themes/shared/focus.ts`
 - Create: `web/src/themes/grove/focus-marker.ts` (a soft additive column of light at the cluster, scaled by `level`)
 - Modify: `web/src/themes/grove/grove.ts` (+ `blocks.ts` if `BlockSlots` needs `slotOfHeight(height): number | undefined`)
 - Test: `web/test/focus.test.ts`, `web/test/grove-blocks.test.ts` (extend the existing grove blocks test if present)
 
 **Interfaces:**
+
 - Produces:
+
   ```ts
   export const FOCUS_SECONDS = 20;
   export class FocusTimer {
     start(height: number, t: number): void;
-    level(t: number): number;   // 1 until FOCUS_SECONDS-3, linear to 0 at FOCUS_SECONDS; 0 when idle
+    level(t: number): number; // 1 until FOCUS_SECONDS-3, linear to 0 at FOCUS_SECONDS; 0 when idle
     get height(): number | null; // null once level reaches 0 or after cancel()
     cancel(): void;
     cancelIfAtOrAbove(forkHeight: number): void;
   }
   export function cancelOnInput(target: EventTarget, timer: FocusTimer): void; // pointerdown, wheel, keydown
   ```
+
   Each theme calls `noteFocus(timer.height)` every frame (cheap) so `__groveStats.focusedHeight` tracks it.
 
 - [ ] **Step 1:** Tests: `FocusTimer.level` at t0, t0+16.9, t0+18.5 (≈0.5), t0+20 → 0, and `height` null after; `cancel()` → 0; `cancelIfAtOrAbove` cancels at ≥ and keeps below. Grove: `slotOfHeight` returns the slot for a placed height, undefined for one never placed, and undefined after `rewind` past it.
@@ -117,6 +129,7 @@
 ### Task 5: Farm marker
 
 **Files:**
+
 - Create: `web/src/themes/farm/focus-flag.ts` (a pennant on a post at the row's start, swaying gently; still under reduced motion)
 - Modify: `web/src/themes/farm/index.ts` or the farm module that owns `RowPlanner`
 - Test: `web/test/farm-rows.test.ts` (extend): `rowOfHeight` is undefined for a height whose row has been re-plowed by a later block.
@@ -127,6 +140,7 @@
 ### Task 6: Mine marker
 
 **Files:**
+
 - Modify: `web/src/themes/mine/vfx.ts` (`focusBeacon(position, color)` / `clearFocusBeacon()`: reuse the beacon column, tinted with the cell's colour, separate from mint beacons)
 - Modify: `web/src/themes/mine/index.ts` (height → slot: keep a `Map<height, slot>` updated in the block handler and dropped when the slot is lapped or rewound)
 - Test: `web/test/mine-focus.test.ts` (the map's lap/rewind behaviour, as a small pure class `HeightSlots` if it can't live in an existing tested one)
@@ -136,6 +150,7 @@
 ### Task 7: Gallery: pan to the block and brighten its lamp
 
 **Files:**
+
 - Modify: `web/src/themes/gallery/gallery.ts` (`focusHeight(h)`: find the first hung piece with that height; pan with `manualX` as the docent does, brighten that lamp with the existing hover/heat path while `FocusTimer` is active; return false when no piece from that block is hung)
 - Test: `web/test/gallery-focus.test.ts`, on whatever pure lookup is added (`firstPieceOfHeight(pieces, h)`)
 
@@ -144,21 +159,28 @@
 ### Task 8: Share control
 
 **Files:**
+
 - Modify: `web/src/themes/shared/render-loop.ts` (`export function afterNextDraw(fn: () => void): void`: a module-level one-shot queue flushed inside `drawFrame`'s callback right after the draw; a frame the limiter skips flushes nothing)
 - Create: `web/src/ui/share.ts`
 - Modify: `web/src/ui/legend.ts` (a `share` button beside "tip the grove", and on the collapsed phone header)
 - Test: `web/test/share.test.ts`, `web/test/render-loop-after-draw.test.ts`
 
 **Interfaces:**
+
 - Produces:
+
   ```ts
   export type ShareResult = "shared" | "copied+downloaded" | "downloaded" | "cancelled";
   export async function shareScene(opts: {
-    url: string; title: string; capture: () => Promise<Blob | null>;
-    nav?: Pick<Navigator, "share" | "canShare" | "clipboard">; download?: (blob: Blob, name: string) => void;
+    url: string;
+    title: string;
+    capture: () => Promise<Blob | null>;
+    nav?: Pick<Navigator, "share" | "canShare" | "clipboard">;
+    download?: (blob: Blob, name: string) => void;
   }): Promise<ShareResult>;
   export function captureCanvas(canvas: HTMLCanvasElement): Promise<Blob | null>; // afterNextDraw → canvas.toBlob
   ```
+
   File name: `chia-<theme>-<height or "live">.png`. Status line: "link copied, picture saved" / "picture saved".
 
 - [ ] **Step 1:** Tests: `canShare({files})` true → `share` called with url, title and one PNG file → "shared"; share rejects with `AbortError` → "cancelled", no fallback; no `canShare` → clipboard `writeText(url)` + download → "copied+downloaded"; clipboard rejects → download only → "downloaded"; capture returns null → share/copy the URL without a file. `afterNextDraw`: a callback registered before a skipped frame doesn't run until the next drawn one, and runs exactly once.
@@ -168,6 +190,7 @@
 ### Task 9: End-to-end deep links
 
 **Files:**
+
 - Create: `web/e2e/deep-link.spec.ts`
 - Modify: `web/CLAUDE.md` (a short "Deep links and sharing" section)
 

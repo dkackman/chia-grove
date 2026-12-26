@@ -9,6 +9,7 @@ The outdoor scenes should feel like places with conditions. Weather reflects how
 ## Goals, non-goals and anti-goals
 
 **Goals**
+
 - **Weather in grove, farm and mine,** from fee pressure:
   - farm gets cloud, a dimmer sun and rain
   - mine gets a grey sky and pixel rain
@@ -18,11 +19,13 @@ The outdoor scenes should feel like places with conditions. Weather reflects how
 - **URL overrides** `?weather=0..1` and `?hour=0..24`, for testing, demos and device checks.
 
 **Non-goals**
+
 - Gallery, board and timelord get no conditions. Gallery is indoors; board and timelord are abstract.
 - Mine keeps its own 150 s day/night cycle, which is part of that theme.
 - No protocol change.
 
 **Anti-goals**
+
 - Weather must not replace an existing mapping. Farm's overcast still means "signal lost", grove's moon brightness still means netspace, and the mempool keeps its fireflies, hens and torches.
 - Real time must not change a scene's composition. Farm's sun stays where it is.
 - Real time must not make a scene unreadable. Farm's night has a floor.
@@ -36,11 +39,11 @@ The mempool sits near full with zero-fee spends, so filling it is not congestion
 - `rate = mempoolFees / mempoolCost` (mojo per cost)
 - `weatherLevel = clamp(log10(1 + 20·rate) / log10(101), 0, 1)`
 
-| Fee rate | Level | Weather |
-|---|---|---|
-| 0.02 (mainnet today) | ≈ 0.07 | clear |
-| 0.5 | ≈ 0.5 | cloud |
-| 5 (the usual priority fee when the mempool is full) | 1 | storm |
+| Fee rate                                            | Level  | Weather |
+| --------------------------------------------------- | ------ | ------- |
+| 0.02 (mainnet today)                                | ≈ 0.07 | clear   |
+| 0.5                                                 | ≈ 0.5  | cloud   |
+| 5 (the usual priority fee when the mempool is full) | 1      | storm   |
 
 Rain starts at level 0.5 and is full at 0.9.
 
@@ -51,27 +54,32 @@ Rain starts at level 0.5 and is full at 0.9.
 ## Per theme
 
 **Farm**
+
 - `uCloudCover = max(signal lost ? 1 : 0, 0.85·w)`. The cloud shadows on the ground follow automatically.
 - The sun dims by up to 40% with weather, on top of the existing signal-lost dim.
 - Rain is light grey streaks.
 
 **Mine**
+
 - Daylight drops by up to 35% with weather, on top of the signal-lost halving.
 - The sky, fog and cloud colours ease toward storm grey.
 - Rain is wider, shorter and blue, in pixel style.
 
 **Grove**
+
 - Mist alpha and bank height grow with weather, fog density grows up to 1.6×, and the disc and halo are veiled by up to 40%.
 - The moon light and the netspace brightness are unchanged.
 - No rain.
 
 **Farm's daylight**
+
 - `daylightAt(hour)` blends keyframes for night, dawn, day and dusk across the dome colours, fog, sun colour and the key and fill intensities.
 - Midday is exactly today's look.
 - At night the disc becomes a pale moon and the dome shows stars, but the key light keeps a readable floor.
 - The clock is sampled once a minute.
 
 **Grove's moon phase**
+
 - The phase comes from the date (synodic period 29.530588853 days, new moon on 2000-01-06 18:14 UTC).
 - The disc gets a lit hemisphere, plus faint earthshine on the dark side.
 
