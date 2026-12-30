@@ -6,13 +6,6 @@ or closed below. Only genuinely open items stay here.
 
 ## Open
 
-- [ ] **Per-theme browser smoke test.** Only `web/e2e/board-hover.spec.ts`
-      exists. A Playwright spec that opens each `?theme=<id>&demo=1`, waits a
-      few seconds and asserts no console/WebGL errors plus a non-blank canvas
-      would catch what unit tests can't (shader compile failures, color-space
-      regressions, an empty scene). Demo mode now goes through the real
-      `DrainQueue`/`SeenBlocks` path and emits a periodic reorg, so such a test
-      exercises snapshot pacing, replay detection and reorg handling too.
 - [ ] **`LOCAL_NSFW_ENFORCE_CLEAN` — standing caution, not a bug.** Not set in
       production (confirmed 2026-07-13). If it is ever enabled, a confident-clean
       local verdict is permanent and propagates to every NFT sharing identical
@@ -27,3 +20,7 @@ or closed below. Only genuinely open items stay here.
 - Closed: the content filter failing open is a deliberate, signed-off policy
   for a visualizer (see `server/CLAUDE.md` and the header of
   `server/src/content-filter/index.ts`).
+- Closed: the per-theme browser smoke test. `web/e2e/interaction.spec.ts` opens
+  all six scenes in demo mode and fails on a blank canvas or any page or console
+  error, which is where Three.js reports shader compile failures;
+  `web/e2e/scenes.spec.ts` adds render budgets and, on Linux, screenshots.
