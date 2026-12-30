@@ -20,7 +20,8 @@ or closed below. Only genuinely open items stay here.
 - Closed: the content filter failing open is a deliberate, signed-off policy
   for a visualizer (see `server/CLAUDE.md` and the header of
   `server/src/content-filter/index.ts`).
-- Closed: the per-theme browser smoke test. `web/e2e/interaction.spec.ts` opens
-  all six scenes in demo mode and fails on a blank canvas or any page or console
-  error, which is where Three.js reports shader compile failures;
-  `web/e2e/scenes.spec.ts` adds render budgets and, on Linux, screenshots.
+- Closed: the per-theme browser smoke test. For all six scenes in demo mode,
+  `web/e2e/interaction.spec.ts` (reduced motion) and `web/e2e/moments.spec.ts`
+  fail on any page or console error, which is where Three.js reports shader
+  compile failures. `web/e2e/scenes.spec.ts` checks render budgets and, on Linux
+  (so in CI), compares screenshots, which catches a blank or wrong-looking scene.
